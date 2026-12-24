@@ -22,6 +22,7 @@ Der Knopf mit den Hochhäusern steht links bei den Token-Werkzeugen und ein zwei
 - Eigene Figuren: Jeder Spieler bewegt seinen Charakter, die Spielleitung alle. NSCs kann sie vor den Spielern verbergen.
 - Entfernungen in Kilometern auf der Straße oder als Luftlinie, beim Ziehen einer Figur und mit „Messen“
 - Szenen an Orten: Die Spielleitung verknüpft Orte mit ihren Szenen. Kommt dort die Figur eines Spielers an, wird sie gefragt, ob die Szene für alle aufgeht oder nur für die, die dort sind.
+- Spielbare Karten (Foundry 14): Szenen mit einer Ebene je Etage, Wänden, Türen und Licht. Auch sie kommen aus einem eigenen Paket, das nicht hier liegt.
 - Datum für alle und Notizen für die Spielleitung, gespeichert in der Welt
 
 Texte, Bilder und Grundrisse aus den Quellenbüchern sind **nicht** enthalten und werden hier auch nicht angeboten. Sie kommen aus einem eigenen Paket, das die Spielleitung in der Karte über „Paket laden“ einspielt. Ohne Paket zeigt die Karte Namen, Lage und Farben.

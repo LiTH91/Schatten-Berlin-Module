@@ -3,6 +3,7 @@ import {SEITE,SKRIPTE} from './karte/seite.js';
 import {ladePaket} from './paket.js';
 import {figuren} from './figuren.js';
 import {szenen} from './szenen.js';
+import {karten} from './karten.js';
 
 const ID='schatten-berlin-karte', ORT=new URL('.',import.meta.url).href; // so stimmt der Pfad auch hinter einem Vorsatz oder bei einem Anbieter
 const {ApplicationV2}=foundry.applications.api;
@@ -27,7 +28,7 @@ const speicher={
   doc(pfad){const id=pfad.split('/')[1];return{set:d=>id==='stand'?schreibe(()=>game.settings.set(ID,'datum',d.datum)):notiz(id,d),delete:()=>notiz(id,null)}}
 };
 
-const FIGUREN=figuren(ID,schreibe), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,paket:()=>paket(),fenster:()=>offen()});
+const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),fenster:()=>offen()});
 
 /* ---------- Paket mit Texten und Bildern. Es liegt bei der Welt, nicht im Modul, und übersteht so jede Aktualisierung. ---------- */
 const paket=()=>{const P=game.settings.get(ID,'paket');return P?.dateien?.['spiel.json']?P:null};
@@ -37,7 +38,7 @@ async function lade(datei,sag){
   if(!game.user.isGM)return;if(laedt)throw new Error('Das Paket wird gerade schon geladen.');
   if(game.user.can?.('FILES_UPLOAD')===false)throw new Error('Dir fehlt in dieser Welt das Recht „Dateien hochladen“. Du findest es unter „Benutzerrechte konfigurieren“.');
   laedt=true;
-  try{const P=await ladePaket(datei,`worlds/${game.world.id}/${ID}`,sag);await game.settings.set(ID,'paket',P);ui.notifications.info('Texte und Bilder sind geladen.')}
+  try{const P=await ladePaket(datei,`worlds/${game.world.id}/${ID}`,sag);const K=P.art==='schatten-berlin-karten';await game.settings.set(ID,K?'karten':'paket',P);ui.notifications.info(K?'Die spielbaren Karten sind geladen.':'Texte und Bilder sind geladen.')}
   finally{laedt=false}
 }
 
@@ -89,10 +90,15 @@ const knopf=async()=>{
 
 // Für ein Makro der Spielleitung: game.modules.get('schatten-berlin-karte').api.grundrisse()
 async function grundrisse(){
+  return makro(()=>SZENEN.grundrisse());
+}
+// Ebenso für die spielbaren Karten: api.karten()
+const alleKarten=()=>makro(()=>SZENEN.alleKarten());
+async function makro(f){
   const halt=!game.user.isGM?'Szenen kann nur die Spielleitung anlegen.':!paket()?'Die Grundrisse gehören zum Paket. Bitte lade zuerst in der Karte das Paket.':'';
   if(halt){ui.notifications.warn(halt);return 0}
   try{
-    if(!offen())await oeffnen();await SZENEN.bereit();return await SZENEN.grundrisse();
+    if(!offen())await oeffnen();await SZENEN.bereit();return await f();
   }catch(e){console.error(ID,e);ui.notifications.error(e.message);return 0}
 }
 
@@ -105,6 +111,7 @@ Hooks.once('init',()=>{
   game.settings.register(ID,'szenen',{scope:'world',config:false,type:Object,default:{},onChange:()=>SZENEN.melde()}); // Ort: Szene
   game.settings.register(ID,'ruf',{scope:'world',config:false,type:Object,default:{},onChange:r=>SZENEN.gerufen(r)}); // wer jetzt in welche Szene kommt
   game.settings.register(ID,'paket',{scope:'world',config:false,type:Object,default:{},onChange:()=>{offen()?.neu()}});
+  game.settings.register(ID,'karten',{scope:'world',config:false,type:Object,default:{},onChange:()=>{KARTEN.vergiss();offen()?.neu()}}); // Paket mit den spielbaren Karten
   game.keybindings?.register(ID,'oeffnen',{name:'Schatten-Berlin öffnen oder schließen',editable:[],onDown:()=>{knopf();return true}});
 });
 // Der Knopf steht bei den Token-Werkzeugen, die auch Spieler sehen
@@ -130,4 +137,4 @@ Hooks.on('renderActorDirectory',(app,el)=>{
     li.draggable=true;li.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',JSON.stringify({type:'Actor',uuid:a.uuid})));
   }
 });
-Hooks.once('ready',()=>{const m=game.modules.get(ID);if(m)m.api={oeffnen,grundrisse}});
+Hooks.once('ready',()=>{const m=game.modules.get(ID);if(m)m.api={oeffnen,grundrisse,karten:alleKarten}});

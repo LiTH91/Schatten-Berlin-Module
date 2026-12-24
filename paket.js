@@ -1,5 +1,8 @@
-// Das private Paket: eine ZIP-Datei mit Texten, Bildern und Grundrissen. Entpackt wird im Browser, hochgeladen über Foundrys eigene Dateiverwaltung.
-const PASST=/^(?:spiel\.json|leitung\.json|(?:bilder|plaene)\/[\w-]+\.webp)$/, GROESSTE=12e6;
+// Die privaten Pakete: je eine ZIP-Datei, eine mit Texten, Bildern und Grundrissen, eine mit den spielbaren Karten. Entpackt wird im Browser, hochgeladen über Foundrys eigene Dateiverwaltung.
+const ARTEN={
+  'schatten-berlin':{passt:/^(?:spiel\.json|leitung\.json|(?:bilder|plaene)\/[\w-]+\.webp)$/,muss:['spiel.json','leitung.json'],ordner:['bilder','plaene'],unter:''},
+  'schatten-berlin-karten':{passt:/^(?:karten\.json|(?:karten|tueren)\/[\w-]+\.webp)$/,muss:['karten.json'],ordner:['karten','tueren'],unter:'/karten'}
+}, GROESSTE=12e6;
 const nein=t=>{throw new Error(t)};
 
 // Liest das Verzeichnis am Ende der ZIP-Datei. Liefert Name → Funktion, die den Inhalt entpackt.
@@ -20,26 +23,27 @@ async function entpacken(datei){
   return M;
 }
 
-/** Prüft das Paket und legt es unter `ziel` ab. Liefert {stand, dateien: Name → Adresse}. `sag` meldet den Fortschritt. */
+/** Prüft das Paket und legt es unter `ziel` ab. Liefert {art, stand, kennung, dateien: Name → Adresse}. `sag` meldet den Fortschritt. */
 export async function ladePaket(datei,ziel,sag){
   sag('Das Paket wird gelesen.');
-  const Z=await entpacken(datei), pfad=[...Z.keys()].find(n=>/^(?:[^/]+\/)?paket\.json$/.test(n)), fremd='Das ist nicht das Paket mit den Texten und Bildern. Gesucht ist die Datei „schatten-berlin-paket.zip“.';
+  const Z=await entpacken(datei), pfad=[...Z.keys()].find(n=>/^(?:[^/]+\/)?paket\.json$/.test(n)), fremd='Das ist kein Paket für diese Karte. Gesucht ist „schatten-berlin-paket.zip“ oder „schatten-berlin-karten.zip“.';
   if(!pfad)nein(fremd);
   const vor=pfad.slice(0,-'paket.json'.length), text=async n=>new TextDecoder().decode(await Z.get(vor+n)());
   let P;try{P=JSON.parse(await text('paket.json'))}catch{nein(fremd)}
-  if(P?.art!=='schatten-berlin'||!/^\d{4}-\d\d-\d\d$/.test(P.stand)||!/^[0-9a-f]{8}$/.test(P.kennung)||!Array.isArray(P.dateien))nein(fremd);
+  const A=Object.hasOwn(ARTEN,P?.art??'')?ARTEN[P.art]:null;
+  if(!A||!/^\d{4}-\d\d-\d\d$/.test(P.stand)||!/^[0-9a-f]{8}$/.test(P.kennung)||!Array.isArray(P.dateien))nein(fremd);
   if(P.format!==1)nein('Dieses Paket gehört zu einer neueren Fassung des Moduls. Bitte aktualisiere zuerst das Modul.');
-  if(P.dateien.some(n=>!PASST.test(n)||!Z.has(vor+n))||!['spiel.json','leitung.json'].every(n=>P.dateien.includes(n)))nein('Im Paket fehlen Dateien. Bitte lade die ZIP-Datei noch einmal herunter.');
-  for(const n of['spiel.json','leitung.json'])try{JSON.parse(await text(n))}catch{nein('Das Paket ist beschädigt. Bitte lade die ZIP-Datei noch einmal herunter.')}
+  if(P.dateien.some(n=>!A.passt.test(n)||!Z.has(vor+n))||!A.muss.every(n=>P.dateien.includes(n)))nein('Im Paket fehlen Dateien. Bitte lade die ZIP-Datei noch einmal herunter.');
+  for(const n of A.muss)try{JSON.parse(await text(n))}catch{nein('Das Paket ist beschädigt. Bitte lade die ZIP-Datei noch einmal herunter.')}
 
   // Jede Fassung bekommt ihren eigenen Ordner. Geht unterwegs etwas schief, bleibt die bisherige unberührt.
-  const FP=foundry.applications.apps.FilePicker.implementation, wurzel=`${ziel}/${P.kennung}`, dateien={};
+  const FP=foundry.applications.apps.FilePicker.implementation, wurzel=`${ziel}${A.unter}/${P.kennung}`, dateien={};
   const ordner=async p=>{ // legt an, was fehlt
     const oben=p.slice(0,p.lastIndexOf('/')), da=await FP.browse('data',oben);
     if(!da.dirs.some(d=>decodeURIComponent(d)===p))await FP.createDirectory('data',p);
   };
   const warum=e=>nein(`Der Server hat das Paket nicht angenommen${e?.message?` (${e.message})`:''}. Bitte prüfe, ob du in dieser Welt Dateien hochladen darfst, und versuche es noch einmal.`);
-  try{for(const p of[ziel,wurzel,`${wurzel}/bilder`,`${wurzel}/plaene`])await ordner(p)}catch(e){warum(e)}
+  try{for(const p of[ziel,...(A.unter?[ziel+A.unter]:[]),wurzel,...A.ordner.map(o=>`${wurzel}/${o}`)])await ordner(p)}catch(e){warum(e)}
   const liste=P.dateien.slice().sort((a,b)=>a.endsWith('.json')-b.endsWith('.json'));let fertig=0;
   const einer=async()=>{for(let n;n=liste.shift();){
     const i=n.lastIndexOf('/'), f=new File([await Z.get(vor+n)()],n.slice(i+1),{type:n.endsWith('.json')?'application/json':'image/webp'});let r;
@@ -48,5 +52,5 @@ export async function ladePaket(datei,ziel,sag){
     dateien[n]=r.path;sag(`Das Paket wird hochgeladen, ${++fertig} von ${P.dateien.length} Dateien. Bitte lass das Fenster so lange offen.`);
   }};
   try{await Promise.all([einer(),einer(),einer()])}catch(e){liste.length=0;warum(e)}
-  return{stand:P.stand,dateien};
+  return{art:P.art,stand:P.stand,kennung:P.kennung,dateien};
 }

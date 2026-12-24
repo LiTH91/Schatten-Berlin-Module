@@ -1,4 +1,4 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.5.0, Stufe 3)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.6.0, Stufe 3)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
 Von selbst legt das Modul keine Szenen und keine Journale an.
@@ -65,6 +65,17 @@ Szenen an Orten
       game.modules.get('schatten-berlin-karte').api.grundrisse();
   Vorhandene Szenen und Verknüpfungen bleiben dabei, wie sie sind.
 - Auf den Plänen stehen Legende und Beschriftung aus dem Buch. Bitte ansehen, bevor die Spieler sie sehen.
+
+Spielbare Karten (brauchen Foundry 14)
+- Sie kommen aus einer eigenen Datei, "schatten-berlin-karten.zip". Die lädt die Spielleitung in "Leitung" unter "Stadt"
+  mit "Neues Paket laden". Die Texte und Bilder bleiben dabei erhalten.
+- Danach steht auf der Seite des Orts in "Leitung" der Knopf "Spielbare Karte anlegen". Alle auf einmal geht mit diesem
+  Skript-Makro: game.modules.get('schatten-berlin-karte').api.karten();
+- Angelegt werden eine Szene mit einer Ebene je Etage, mit Wänden, Türen und Licht, und ein Journal mit Originalplan und
+  Legende. Das Journal sieht zuerst nur die Spielleitung, seine Seiten hängen als Pins auf der Karte.
+- Betritt eine Figur das Podest einer Treppe, fragt Foundry nach der Ebene.
+- Ein Feld ist ein Meter. Eine geänderte Szene überschreibt das Modul nie. Für eine frische Fassung die alte Szene löschen
+  und den Knopf noch einmal anklicken.
 
 Was Spieler herausfinden können
 Die Karte der Spieler lädt die Geheimnisse gar nicht erst. Nach "Paket laden" liegen sie aber im Ordner der Welt

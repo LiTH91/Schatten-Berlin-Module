@@ -5,7 +5,7 @@ const NAH=.5; // so weit darf eine Figur vom Ort entfernt stehen, in Karteneinhe
 const MASS={babylon:21.5,engel:52.5,funpark:6.45,hauergasse:13.4,kasbah:36.5,keller:13.4,osram:5.6,schrapnell:43.5,schule:11.3,vesuv:21.75};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`), und=L=>L.length<2?L.join():`${L.slice(0,-1).join(', ')} und ${L.at(-1)}`;
 
-export function szenen(ID,nacheinander,{figuren,paket,fenster}){
+export function szenen(ID,nacheinander,{figuren,karten,paket,fenster}){
   const hoerer=new Set(), stand=new Map(); // stand: wo jede Figur zuletzt war, damit nur eine Ankunft zählt und nicht jede Änderung am Akteur
   const alle=()=>game.settings.get(ID,'szenen')??{};
   const setzen=(ort,v)=>nacheinander(()=>{const A={...alle()};if(v)A[ort]=v;else delete A[ort];return game.settings.set(ID,'szenen',A)});
@@ -55,18 +55,29 @@ export function szenen(ID,nacheinander,{figuren,paket,fenster}){
   }
 
   // Alle Grundrisse auf einmal, für den Knopf in der Karte und für ein Makro. Welche es gibt und wo, weiß nur die offene Karte.
-  let plaene=[], fertig=null;
+  let plaene=[], orte=[], fertig=null;
   async function grundrisse(){
     if(!plaene.length)throw new Error('Die Grundrisse gehören zum Paket. Bitte lade zuerst in der Karte das Paket.');
     let neu=0;for(const {o,datei,name} of plaene){const vorher=game.scenes.size;const s=await ausPlan(datei,name);if(game.scenes.size>vorher)neu++;if(!alle()[o.id]||!game.scenes.get(alle()[o.id].s))await setzen(o.id,{s:s.id,n:o.n,x:o.x,y:o.y})}
     ui.notifications.info(neu?`${neu} Grundrisse liegen jetzt als Szenen im Ordner „Schatten-Berlin“ und sind mit ihren Orten verknüpft.`:'Alle Grundrisse sind schon als Szenen da.');return neu;
   }
+  // Spielbare Karten: Szene und Journal anlegen und den Ort damit verknüpfen. Hängt dort noch der bloße Grundriss, tritt die Karte an seine Stelle.
+  async function spielbar(o,id){
+    const {szene:s,neu}=await karten.anlegen(id), v=alle()[o.id], jetzt=v&&game.scenes.get(v.s);
+    if(!jetzt||jetzt.getFlag(ID,'plan'))await setzen(o.id,{s:s.id,n:o.n,x:o.x,y:o.y});return{name:s.name,neu};
+  }
+  async function alleKarten(){
+    const L=await karten.liste();if(!L.length)throw new Error('Es ist noch kein Kartenpaket geladen. Lade „schatten-berlin-karten.zip“ in der Karte unter „Leitung“ und „Stadt“.');
+    let neu=0;for(const k of L){const o=orte.find(o=>o.nr===k.nr);if(o&&(await spielbar(o,k.id)).neu)neu++}
+    ui.notifications.info(neu?`${neu===1?'Eine spielbare Karte ist':neu+' spielbare Karten sind'} angelegt und mit dem Ort verknüpft.`:'Alle spielbaren Karten sind schon da.');return neu;
+  }
   const bereit=()=>new Promise((ja,nein)=>{if(plaene.length)return ja();const z=setTimeout(()=>nein(new Error('Die Karte ist nicht rechtzeitig fertig geworden. Bitte versuch es noch einmal.')),30000);fertig=()=>{clearTimeout(z);ja()}});
 
-  return{melde,gerufen,bereit,grundrisse,leeren(){hoerer.clear();plaene=[]},fuerKarte:{
-    plaene(P){plaene=P;fertig?.();fertig=null}, grundrisse,
+  return{melde,gerufen,bereit,grundrisse,alleKarten,leeren(){hoerer.clear();plaene=[]},fuerKarte:{
+    plaene(P,O){plaene=P;orte=O;fertig?.();fertig=null}, grundrisse,
+    karten:()=>karten.liste(), spielbar,
     hoere(f){hoerer.add(f)}, sag:(t,art='info')=>ui.notifications[art](t),
-    alle:()=>Object.entries(alle()).map(([ort,v])=>({ort,...v,szene:game.scenes.get(v.s)?.name??''})),
+    alle:()=>Object.entries(alle()).map(([ort,v])=>({ort,...v,szene:game.scenes.get(v.s)?.name??'',spielbar:!!game.scenes.get(v.s)?.getFlag(ID,'karte')})),
     liste:()=>game.scenes.map(s=>({id:s.id,name:s.name})).sort((a,b)=>a.name.localeCompare(b.name,'de')),
     setze:(o,id)=>setzen(o.id,{s:szene(id).id,n:o.n,x:o.x,y:o.y}), loese:ort=>setzen(ort,null),
     async plan(o,datei,name){const s=await ausPlan(datei,name);await setzen(o.id,{s:s.id,n:o.n,x:o.x,y:o.y});return s.name},

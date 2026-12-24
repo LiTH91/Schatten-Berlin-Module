@@ -2,15 +2,16 @@
 // aus der Seitenleiste von Foundry auf den Ort zieht.
 if(BRUECKE.szenen){
 const S=BRUECKE.szenen, K=window.KARTE, {el,setz,esc,punktBei,naechster,karte,ebene}=window.WERKZEUG, T=document.getElementById('tafel');
+let karten=[]; // Orte mit spielbarer Karte im Kartenpaket
 const marken=el('g',{});ebene.prepend(marken);
 const knopf=(tu,t,v='')=>`<button data-sz="${tu}" data-v="${esc(v)}">${esc(t)}</button>`;
 function zeichne(){
   const A=S.alle();marken.textContent='';if(K.leit)for(const v of A)setz(el('path',{d:'M-17-17H13L17-13V17H-17Z'},el('g',{class:'fmarke szmarke'},marken)).parentNode,v.x,v.y);
   document.getElementById('szene')?.remove();const o=K.ort, h=T.querySelector('h2');if(!K.leit)return;
   if(!o){if(h?.textContent==='Grundrisse'){const s=document.createElement('section');s.id='szene';s.innerHTML=`<b>Szenen in Foundry</b><p>Legt jeden Plan im richtigen Maßstab als Szene an und verknüpft ihn mit seinem Ort.</p><div>${knopf('alle','Alle Grundrisse als Szenen anlegen')}</div>`;h.after(s)}return}
-  const v=A.find(v=>v.ort===o.id), plan=Object.keys(PLAENE).find(k=>PLAENE[k][2]===o.nr), s=document.createElement('section');s.id='szene';
-  s.innerHTML=`<b>Szene in Foundry</b>${v?`<p>${v.szene?esc(v.szene):'Die verknüpfte Szene gibt es nicht mehr.'}</p><div>${v.szene?knopf('ansehen','Nur für mich öffnen')+knopf('oeffne','Für alle öffnen'):''}${knopf('loese','Verknüpfung lösen')}</div>`
-    :`<p>Kommt hier die Figur eines Spielers an, fragt dich Foundry, ob die Szene aufgehen soll.</p><select id="szenenwahl" aria-label="Szene für diesen Ort"><option value="">Szene wählen</option>${S.liste().map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select>${plan?`<div>${knopf('plan','Grundriss als Szene anlegen',plan)}</div>`:''}`}`;
+  const v=A.find(v=>v.ort===o.id), plan=Object.keys(PLAENE).find(k=>PLAENE[k][2]===o.nr), spiel=karten.find(k=>k.nr===o.nr), s=document.createElement('section');s.id='szene';
+  s.innerHTML=`<b>Szene in Foundry</b>${v?`<p>${v.szene?esc(v.szene):'Die verknüpfte Szene gibt es nicht mehr.'}</p><div>${v.szene?knopf('ansehen','Nur für mich öffnen')+knopf('oeffne','Für alle öffnen'):''}${knopf('loese','Verknüpfung lösen')}${spiel&&!v.spielbar?knopf('spielbar','Spielbare Karte anlegen',spiel.id):''}</div>`
+    :`<p>Kommt hier die Figur eines Spielers an, fragt dich Foundry, ob die Szene aufgehen soll.</p><select id="szenenwahl" aria-label="Szene für diesen Ort"><option value="">Szene wählen</option>${S.liste().map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select>${plan||spiel?`<div>${spiel?knopf('spielbar','Spielbare Karte anlegen',spiel.id):''}${plan?knopf('plan','Grundriss als Szene anlegen',plan):''}</div>`:''}`}`;
   (T.querySelector('.titel+p')??T.querySelector('.titel')??T.firstElementChild).after(s);
 }
 const versuch=async f=>{try{await f();zeichne()}catch(e){S.sag(e?.message||'Das hat nicht geklappt.','error');zeichne()}};
@@ -18,6 +19,7 @@ const verbinde=(o,id)=>versuch(async()=>{await S.setze(o,id);S.sag(`${o.n} öffn
 const TU={
   alle:()=>S.grundrisse(),
   ansehen:o=>S.ansehen(o.id), oeffne:o=>S.oeffne(o.id), loese:o=>S.loese(o.id),
+  async spielbar(o,k){const {name,neu}=await S.spielbar(o,k);S.sag(neu?`Die Szene „${name}“ ist angelegt, mit Wänden, Türen, Licht und einem Journal, das nur du siehst.`:`Die Szene „${name}“ gibt es schon.`)},
   async plan(o,k){const n=await S.plan(o,PLAENE[k][1],PLAENE[k][0]);S.sag(`Die Szene „${n}“ ist angelegt und mit ${o.n} verknüpft. Auf dem Plan stehen auch Legende und Beschriftung, sieh ihn dir an, bevor die Spieler ihn sehen.`)}
 };
 T.addEventListener('click',e=>{const b=e.target.closest('[data-sz]'),o=K.ort;if(!b)return;b.disabled=true;versuch(()=>TU[b.dataset.sz](o,b.dataset.v))});
@@ -30,5 +32,6 @@ for(const wo of[karte,T])wo.addEventListener('drop',e=>{
   const o=wo===T?K.ort:naechster(punktBei(e),20*K.sicht.z);if(!o)return S.sag('Lass die Szene direkt auf einem Ort los. Am besten zoomst du vorher näher heran.','warn');verbinde(o,m[1]);
 });
 const vorher=K.beiSeite;K.beiSeite=()=>{vorher?.();zeichne()};S.hoere(zeichne);zeichne();
-S.plaene(Object.values(PLAENE).map(([name,datei,nr])=>({name,datei,o:K.orte.find(o=>o.nr===nr)})));
+S.plaene(Object.values(PLAENE).map(([name,datei,nr])=>({name,datei,o:K.orte.find(o=>o.nr===nr)})),K.orte);
+S.karten().then(L=>{karten=L;zeichne()}).catch(e=>S.sag(e.message,'warn'));
 }
