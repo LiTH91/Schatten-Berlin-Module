@@ -10,7 +10,7 @@ const laenge=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)*METER;
 const weite=m=>m<950?`${Math.round(m/10)*10} m`:m<9950?`${(m/1000).toFixed(1).replace('.',',')} km`:`${Math.round(m/1000)} km`;
 const punktBei=e=>{const r=svg.getBoundingClientRect(),s=K.sicht;return{x:s.x+(e.clientX-r.left)*s.z,y:s.y+(e.clientY-r.top)*s.z}};
 const drin=p=>({x:klemm(p.x,0,GEO.w),y:klemm(p.y,0,GEO.h)});
-const naechster=(p,grenze)=>{let b=null,d=grenze;for(const o of PLAETZE){const e=Math.hypot(o[4]-p.x,o[5]-p.y);if(e<d){d=e;b=o}}return b&&{n:b[1],x:b[4],y:b[5],d}};
+const naechster=(p,grenze)=>{let b=null,d=grenze;for(const o of K.orte){const e=Math.hypot(o.x-p.x,o.y-p.y);if(e<d){d=e;b=o}}return b&&{...b,d}};
 // Von nahem rastet eine Figur an Orten ein, damit sie genau dort steht
 const rasten=p=>K.sicht.z<.42?naechster(p,12*K.sicht.z):null;
 function gebiet(p){const q=svg.createSVGPoint();q.x=p.x;q.y=p.y;return[...svg.querySelectorAll('path.bz')].find(b=>b.isPointInFill(q))?.dataset.geh.split('/')[1]}
@@ -163,6 +163,6 @@ karte.addEventListener('drop',async e=>{
 });
 
 K.beiSicht=()=>{if(K.sicht.z!==zStand)ordne()};K.beiSeite=zeichne;
-F.hoere(zeichne);zeichne();
+F.hoere(zeichne);zeichne();window.WERKZEUG={el,setz,esc,punktBei,naechster,karte,ebene:E}; // für szenen.js
 setTimeout(()=>WEGE.lade().catch(e=>F.sag(e.message+' Entfernungen sind solange Luftlinie.')),1500); // erst soll die Karte stehen
 }

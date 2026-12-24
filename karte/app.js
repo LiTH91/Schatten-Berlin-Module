@@ -190,7 +190,7 @@ function zugfaehrt(){
 }
 window.KARTE={flieg:(...a)=>flieg(...a),setz:(...a)=>setzSicht(...a),zug:()=>zugfaehrt(),get sicht(){return sicht},
   // Für die Figuren im Foundry-Fenster: gewählter Ort, Ansicht und zwei Rufe, wenn sich Ausschnitt oder Seite ändern
-  get ort(){const [a,id]=teile(hier());return a==='ort'?ortVon.get(id):null},get leit(){return leit()},beiSicht:null,beiSeite:null};
+  get ort(){const [a,id]=teile(hier());return a==='ort'?ortVon.get(id):null},get orte(){return ORT},get leit(){return leit()},beiSicht:null,beiSeite:null};
 const halt=()=>{cancelAnimationFrame(flug);flug=0;ziel=rad=null};
 const ruhig=matchMedia('(prefers-reduced-motion:reduce)'); // wer weniger Bewegung will, bekommt keine
 function flieg(x,y,z){

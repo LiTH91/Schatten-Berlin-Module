@@ -1,7 +1,7 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.4.0, Stufe 2)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.5.0, Stufe 3)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
-Das Modul legt keine Szenen und keine Journale an.
+Von selbst legt das Modul keine Szenen und keine Journale an.
 
 Das ist eine Testfassung. Bitte zuerst in einer leeren Testwelt ausprobieren.
 
@@ -50,6 +50,21 @@ Figuren und Entfernungen
 - "Messen" zeigt Entfernungen in Kilometern: Punkte nacheinander anklicken. Ein Klick mit gedrückter Umschalttaste
   misst das Stück als Luftlinie. Ein Doppelklick beendet die Strecke, Escape beendet das Messen.
 - Der Straßenweg ist der schnellste Weg wie bei einem Navi. Einbahnstraßen, Sperren und Verkehr kennt er nicht.
+
+Szenen an Orten
+- Die Spielleitung kann jeden Ort mit einer Szene ihrer Welt verknüpfen: in "Leitung" den Ort öffnen und unter
+  "Szene in Foundry" eine auswählen, oder die Szene aus der Seitenleiste von Foundry auf den Ort ziehen.
+  Verknüpfte Orte haben in "Leitung" einen gelben Rahmen. Spieler sehen davon nichts.
+- Kommt dort die Figur eines Spielers an, fragt Foundry die Spielleitung, ob die Szene aufgehen soll: "Nur wer dort ist"
+  holt die Spieler, deren Figuren dort stehen, und die Spielleitung. "Alle" aktiviert die Szene für die ganze Runde.
+  NSCs und verborgene Figuren lösen keine Frage aus.
+- Nach "Nur wer dort ist" bleibt die aktive Szene, wie sie war. Lädt ein Spieler seine Seite neu, landet er wieder in ihr.
+- Zu zehn Orten gibt es im Paket einen Grundriss. "Grundriss als Szene anlegen" macht daraus eine Szene im richtigen
+  Maßstab, ohne Raster und ohne Wände. Alle auf einmal: "Leitung", "Stadt", "Grundrisse", "Alle Grundrisse als Szenen
+  anlegen", oder mit diesem Skript-Makro der Spielleitung:
+      game.modules.get('schatten-berlin-karte').api.grundrisse();
+  Vorhandene Szenen und Verknüpfungen bleiben dabei, wie sie sind.
+- Auf den Plänen stehen Legende und Beschriftung aus dem Buch. Bitte ansehen, bevor die Spieler sie sehen.
 
 Was Spieler herausfinden können
 Die Karte der Spieler lädt die Geheimnisse gar nicht erst. Nach "Paket laden" liegen sie aber im Ordner der Welt

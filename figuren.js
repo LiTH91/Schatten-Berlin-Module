@@ -22,7 +22,10 @@ export function figuren(ID,nacheinander){
   const melde=()=>{if(!hoerer.size)return;const s=JSON.stringify([liste(),eigene()]);if(s===letzte)return;letzte=s;for(const f of hoerer)f()};
   for(const h of['updateActor','createActor','deleteActor','updateUser'])Hooks.on(h,()=>queueMicrotask(melde));
 
-  return{melde,leeren:()=>{hoerer.clear();letzte=''},fuerKarte:{
+  // Wem eine Figur gehört: dem Spieler, dessen Charakter sie ist, sonst allen Spielern mit Besitzrecht
+  const nutzer=a=>{const S=game.users.filter(u=>!u.isGM),C=S.filter(u=>u.character?.id===a.id);return C.length?C:S.filter(u=>besitzt(u,a))};
+
+  return{melde,lage:aus,nutzer,leeren:()=>{hoerer.clear();letzte=''},fuerKarte:{
     get leitung(){return game.user.isGM}, liste, eigene, hoere(f){hoerer.add(f)}, sag:(t,art='warn')=>ui.notifications[art](t),
     suche(q){q=q.trim().toLowerCase();return game.user.isGM&&q?game.actors.filter(a=>a.name.toLowerCase().includes(q)&&!flagge(a)).slice(0,8).map(aus):[]},
     kenne:id=>game.actors.get(id)?aus(game.actors.get(id)):null,
