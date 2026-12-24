@@ -1,4 +1,4 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.7.1, Stufe 3)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.7.2, Stufe 3)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
 Von selbst legt das Modul keine Szenen und keine Journale an.
@@ -74,7 +74,10 @@ Spielbare Karten (brauchen Foundry 14)
   diesem Skript-Makro: game.modules.get('schatten-berlin-karte').api.karten();
 - Angelegt werden eine Szene mit einer Ebene je Etage, mit Wänden, Türen und Licht, und ein Journal mit Originalplan und
   Legende. Das Journal sieht zuerst nur die Spielleitung, seine Seiten hängen als Pins auf der Karte.
-- Betritt eine Figur das Podest einer Treppe, fragt Foundry nach der Ebene.
+- Bringt ein neueres Kartenpaket andere Texte mit, fragt Foundry nach dem Laden, ob es sie in den vorhandenen Journalen
+  ersetzen soll. Die Pins bleiben, eigene zusätzliche Seiten auch.
+- Treppen sind am Boden leicht orange eingefärbt, Aufzüge türkis. Betritt eine Figur so ein Feld, fragt Foundry nach der
+  Ebene. Die Felder sind normale Foundry-Zeichnungen, die Spielleitung kann sie ändern oder löschen.
 - Enthalten sind Schrapnell, Blauer Engel, Kasbah, Das Babylon und das Vesuv-Automatencasino. Das Kartenpaket braucht
   mindestens Fassung 3.7.0 des Moduls, also zuerst das Modul aktualisieren und dann das Paket laden.
 - Vorhänge versperren den Blick, aber nicht den Weg. Geheimtüren sieht nur die Spielleitung, sie öffnet sie mit einem

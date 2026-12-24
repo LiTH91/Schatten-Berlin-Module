@@ -94,12 +94,21 @@ async function grundrisse(){
 }
 // Ebenso für die spielbaren Karten: api.karten()
 const alleKarten=()=>makro(()=>SZENEN.alleKarten());
-// Nach dem Laden des Kartenpakets: ein Klick legt alle an, die es in dieser Welt noch nicht gibt
+// Nach dem Laden des Kartenpakets: ein Klick legt alle an, die es in dieser Welt noch nicht gibt, ein zweiter erneuert die Texte in vorhandenen Journalen
+async function frage(id,text,ja,nein,tu,danach){
+  const D=foundry.applications.api.DialogV2;await foundry.applications.instances.get(id)?.close({animate:false});
+  new D({id,window:{title:'Schatten-Berlin',icon:'fa-solid fa-city'},position:{width:440},content:text,buttons:[
+    {action:'ja',label:ja,icon:'fa-solid fa-map',default:true,callback:()=>{tu().then(danach)}},{action:'nein',label:nein,callback:()=>{danach?.()}}]}).render({force:true});
+}
 async function frageKarten(){
-  const n=game.release.generation>=14&&paket()?(await KARTEN.liste()).filter(k=>!KARTEN.szene(k.id)).length:0;if(!n)return;
-  const D=foundry.applications.api.DialogV2, id='sb-karten';await foundry.applications.instances.get(id)?.close({animate:false});
-  new D({id,window:{title:'Schatten-Berlin',icon:'fa-solid fa-city'},position:{width:440},content:`<p>${n===1?'Eine spielbare Karte ist':n+' spielbare Karten sind'} neu. ${n===1?'Soll sie':'Sollen sie alle'} jetzt als Szene angelegt werden?</p>`,buttons:[
-    {action:'ja',label:n===1?'Anlegen':'Alle anlegen',icon:'fa-solid fa-map',default:true,callback:()=>{alleKarten()}},{action:'nein',label:'Später',callback:()=>{}}]}).render({force:true});
+  if(!(game.release.generation>=14))return;
+  const n=paket()?(await KARTEN.liste()).filter(k=>!KARTEN.szene(k.id)).length:0, texte=()=>frageTexte().catch(e=>console.error(ID,e));if(!n)return texte();
+  await frage('sb-karten',`<p>${n===1?'Eine spielbare Karte ist':n+' spielbare Karten sind'} neu. ${n===1?'Soll sie':'Sollen sie alle'} jetzt als Szene angelegt werden?</p>`,n===1?'Anlegen':'Alle anlegen','Später',alleKarten,texte);
+}
+async function frageTexte(){
+  const V=await KARTEN.veraltet();if(!V.length)return;
+  await frage('sb-texte',`<p>Das Paket bringt andere Texte für ${V.length===1?'das Journal':'die Journale'} ${new Intl.ListFormat('de').format(V.map(v=>v.name))} mit. Sollen sie ersetzt werden?</p><p>Was du in diesen Seiten selbst geändert hast, geht dabei verloren. Eigene zusätzliche Seiten bleiben.</p>`,'Texte ersetzen','Behalten',
+    async()=>{try{for(const v of V)await KARTEN.erneuere(v.id);ui.notifications.info('Die Texte der Karten sind auf dem neuen Stand.')}catch(e){console.error(ID,e);ui.notifications.error(e.message)}});
 }
 async function makro(f){
   const halt=!game.user.isGM?'Szenen kann nur die Spielleitung anlegen.':!paket()?'Die Grundrisse gehören zum Paket. Bitte lade zuerst in der Karte das Paket.':'';
