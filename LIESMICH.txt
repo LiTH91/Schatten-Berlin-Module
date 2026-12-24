@@ -1,0 +1,54 @@
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.1.1, Stufe 1)
+
+Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
+Das Modul legt keine Szenen und keine Journale an.
+
+Das Modul wurde bisher nur in einer nachgebauten Umgebung getestet, nicht in echtem Foundry.
+Bitte zuerst in einer leeren Testwelt ausprobieren.
+
+Einrichten
+1. Im Startfenster von Foundry (vor dem Öffnen einer Welt) "Add-on Modules" und dort "Install Module" anklicken.
+2. Unten bei "Manifest URL" diese Adresse einfügen und "Install" anklicken:
+   https://github.com/LiTH91/Schatten-Berlin-Module/releases/latest/download/module.json
+3. Die Welt öffnen und rechts im Zahnrad-Reiter unter "Module verwalten" (englisch "Manage Modules")
+   Schatten-Berlin 2080 einschalten.
+Neue Fassungen holst du später im selben Fenster mit "Update".
+
+Texte und Bilder laden (einmal je Welt, macht die Spielleitung in Foundry)
+Im Modul selbst stecken nur Karte, Straßen und Namen. Texte, Bilder und Grundrisse kommen aus der Datei
+"schatten-berlin-paket.zip", die du getrennt bekommst.
+1. Karte öffnen und "Paket laden" anklicken.
+2. Die Datei "schatten-berlin-paket.zip" auswählen, ohne sie zu entpacken.
+   Safari auf dem Mac entpackt Downloads von selbst. Dann den Ordner per Rechtsklick wieder "komprimieren".
+3. Warten, bis "Texte und Bilder sind geladen" erscheint. Danach sehen auch die Spieler die Texte, aber keine Geheimnisse.
+Eine neue Fassung des Pakets lädst du in "Leitung" unter "Stadt". Datum und Notizen bleiben dabei erhalten,
+ebenso bei einer Aktualisierung des Moduls.
+
+Benutzen
+- Der Knopf mit den Hochhäusern steht links bei den Token-Werkzeugen und ein zweites Mal rechts oben bei den Journalen.
+  Er öffnet und schließt die Karte. Unter "Steuerung konfigurieren" kannst du auch eine Taste dafür festlegen.
+- Das Fenster lässt sich verschieben, in der Größe ziehen und einklappen.
+- Spieler sehen nur die Ansicht "Spiel". Die Spielleitung kann oben rechts zu "Leitung" wechseln, dafür braucht es
+  zwei Klicks. Dort stehen Geheimnisse, Grundrisse und eigene Notizen.
+- Das Datum stellt die Spielleitung in "Leitung" ein. Alle sehen es sofort.
+- Notizen werden in der Welt gespeichert. Alle Spielleitungen dieser Welt teilen sie sich.
+- Unter "Einstellungen konfigurieren" kann die Spielleitung die Karte für Spieler sperren und wieder freigeben.
+
+Was Spieler herausfinden können
+Die Karte der Spieler lädt die Geheimnisse gar nicht erst. Nach "Paket laden" liegen sie aber im Ordner der Welt
+(worlds/<Welt>/schatten-berlin-karte), ebenso die Notizen. Wer mit den Entwicklerwerkzeugen des Browsers gezielt
+danach sucht, kann beides finden.
+
+Von einer älteren Fassung
+Fassung 3.0.0 oder 3.1.0 von Hand entpackt: Das Modul in Foundry deinstallieren und über die Adresse neu installieren.
+Datum, Notizen und ein schon geladenes Paket bleiben in der Welt erhalten.
+Fassung 2.x: Dies ist ein eigenes Modul, es ersetzt das alte nicht. Wer das alte benutzt hat, lässt es eingeschaltet,
+solange die alten Szenen und Journale gebraucht werden.
+
+Was ist offiziell?
+Über jedem Text steht, ob er offiziell ist, mit Buch und Seitenzahl. Mehr dazu in der Karte unter "Stadt", "Über diese Karte".
+
+Rechte
+Inoffizielles Fanprojekt, ohne Verbindung zu den Rechteinhabern von Shadowrun. Namen und Marken gehören ihren Inhabern.
+Straßen, Gewässer und Gleise: OpenStreetMap-Mitwirkende über Overture Maps (ODbL). Symbole: Font Awesome Free (CC BY 4.0).
+Schriften: Barlow, Barlow Condensed, Saira und Saira Stencil One (SIL Open Font License 1.1, siehe karte/schriften/OFL.txt).

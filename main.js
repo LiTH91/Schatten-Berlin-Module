@@ -1,0 +1,101 @@
+// Schatten-Berlin in Foundry: ein Knopf für alle öffnet die Karte in einem Fenster. Die Karte läuft für sich in einem iframe.
+import {SEITE,SKRIPTE} from './karte/seite.js';
+import {ladePaket} from './paket.js';
+
+const ID='schatten-berlin-karte', ORT=new URL('.',import.meta.url).href; // so stimmt der Pfad auch hinter einem Vorsatz oder bei einem Anbieter
+const {ApplicationV2}=foundry.applications.api;
+
+/* ---------- Speicher: Datum für alle, Notizen nur für die Leitung. Die Karte spricht ihn an wie ihren eigenen. ---------- */
+const hoerer=new Set();
+const stand=()=>{
+  const docs=[], dazu=(id,d)=>docs.push({id,data:()=>d}), datum=game.settings.get(ID,'datum');
+  dazu('stand',{v:2,datum});
+  if(game.user.isGM)for(const [id,d] of Object.entries(game.settings.get(ID,'notizen')??{}))dazu(id,d);
+  return{docs,metadata:{fromCache:false,hasPendingWrites:false}};
+};
+const melde=()=>{for(const f of hoerer)f(stand())};
+let reihe=Promise.resolve(); // nacheinander, damit sich zwei schnelle Änderungen nicht überholen
+const schreibe=f=>{
+  if(!game.user.isGM)return Promise.reject({code:'invalid_argument'});
+  const p=reihe.then(f);reihe=p.catch(()=>{});return p;
+};
+const notiz=(id,d)=>schreibe(()=>{const N={...game.settings.get(ID,'notizen')};if(d)N[id]=d;else delete N[id];return game.settings.set(ID,'notizen',N)});
+const speicher={
+  collection:()=>({onSnapshot(f){hoerer.add(f);queueMicrotask(()=>f(stand()));return()=>hoerer.delete(f)}}),
+  doc(pfad){const id=pfad.split('/')[1];return{set:d=>id==='stand'?schreibe(()=>game.settings.set(ID,'datum',d.datum)):notiz(id,d),delete:()=>notiz(id,null)}}
+};
+
+/* ---------- Paket mit Texten und Bildern. Es liegt bei der Welt, nicht im Modul, und übersteht so jede Aktualisierung. ---------- */
+const paket=()=>{const P=game.settings.get(ID,'paket');return P?.dateien?.['spiel.json']?P:null};
+const adresse=p=>new URL(p,document.baseURI).href;
+let laedt=false;
+async function lade(datei,sag){
+  if(!game.user.isGM)return;if(laedt)throw new Error('Das Paket wird gerade schon geladen.');
+  if(game.user.can?.('FILES_UPLOAD')===false)throw new Error('Dir fehlt in dieser Welt das Recht „Dateien hochladen“. Du findest es unter „Benutzerrechte konfigurieren“.');
+  laedt=true;
+  try{const P=await ladePaket(datei,`worlds/${game.world.id}/${ID}`,sag);await game.settings.set(ID,'paket',P);ui.notifications.info('Texte und Bilder sind geladen.')}
+  finally{laedt=false}
+}
+
+/* ---------- Fenster ---------- */
+class Karte extends ApplicationV2{
+  static DEFAULT_OPTIONS={id:ID,window:{title:'Schatten-Berlin 2080',icon:'fa-solid fa-city',resizable:true},position:{width:1200,height:800}};
+  bruecke=null;
+  get rahmen(){return this.element?.querySelector('iframe')}
+  // Spieler laden nur die Datei ohne Geheimnisse
+  async _renderHTML(){
+    const P=paket();if(this.rahmen||!P)return{P:null};
+    try{const r=await fetch(adresse(P.dateien[game.user.isGM?'leitung.json':'spiel.json']));if(!r.ok)throw Error(r.status);return{P,daten:await r.text()}}
+    catch(e){console.error(ID,e);if(game.user.isGM)ui.notifications.warn('Texte und Bilder der Karte sind nicht mehr lesbar. Bitte lade das Paket noch einmal.');return{P:null}}
+  }
+  _replaceHTML({P,daten},inhalt){
+    if(this.rahmen)return; // einmal geladen, bleibt sie, wie sie ist
+    const i=inhalt.ownerDocument.createElement('iframe'), skript=f=>`<script src="${ORT}karte/${f}"><\/script>`;
+    this.bruecke={spiel:!game.user.isGM,vor:`${game.world.id}.`,use:async n=>n==='db'?speicher:null,paket:P?.stand??null,daten,lade};
+    i.title='Karte von Berlin 2080';i.sbBruecke=this.bruecke;
+    i.sbBilder=new Proxy({},{get:(_,f)=>typeof f==='string'&&P?adresse(P.dateien[f.includes('/')?f:'bilder/'+f]??''):undefined});
+    i.srcdoc=SEITE.replaceAll('{{ORT}}',`${ORT}karte/`).replace('{{SKRIPTE}}',()=>'<script>window.BRUECKE=frameElement.sbBruecke;window.BILDER=frameElement.sbBilder<\/script>'+SKRIPTE.map(skript).join(''));
+    inhalt.replaceChildren(i);
+  }
+  // Nach einem neuen Paket: dieselbe Karte noch einmal, jetzt mit Texten
+  async neu(){this.sichern();hoerer.clear();this.rahmen?.remove();await this.render({force:true})}
+  sichern(){try{this.bruecke?.sichern?.()}catch{}}
+  async _onFirstRender(...a){
+    await super._onFirstRender?.(...a);const E=this.element, W=E.ownerDocument.defaultView;
+    E.addEventListener('pointerdown',e=>{
+      if(!e.target.closest('.window-header,.window-resize-handle'))return;
+      E.classList.add('sb-zieht');const los=()=>{E.classList.remove('sb-zieht');for(const t of['pointerup','pointercancel','blur'])W.removeEventListener(t,los,true)};
+      for(const t of['pointerup','pointercancel','blur'])W.addEventListener(t,los,true);
+    },true);
+  }
+  async close(o){this.sichern();hoerer.clear();return super.close(o)}
+}
+const offen=()=>foundry.applications.instances.get(ID);
+async function oeffnen(){
+  const da=offen();if(da){if(da.minimized)await da.maximize();da.bringToFront?.();return da}
+  if(!game.user.isGM&&!game.settings.get(ID,'spieler')){ui.notifications.info('Die Spielleitung hat die Karte von Berlin noch nicht freigegeben.');return null}
+  const w=Math.round(Math.min(1500,innerWidth*.78)),h=Math.round(Math.min(1000,innerHeight*.86));
+  return new Karte({position:{width:w,height:h}}).render({force:true});
+}
+// Der Knopf öffnet und schließt. Ein eingeklapptes Fenster holt er zurück.
+const knopf=()=>{const da=offen();return da&&!da.minimized?da.close():oeffnen()};
+
+/* ---------- Anmeldung bei Foundry ---------- */
+Hooks.once('init',()=>{
+  game.settings.register(ID,'spieler',{name:'Spieler dürfen die Karte öffnen',hint:'Spieler sehen nie die Geheimnisse, deine Notizen oder die Grundrisse.',scope:'world',config:true,type:Boolean,default:true,onChange:an=>{if(!an&&!game.user.isGM)offen()?.close()}});
+  game.settings.register(ID,'datum',{scope:'world',config:false,type:String,default:'2080-12-24',onChange:melde});
+  game.settings.register(ID,'notizen',{scope:'world',config:false,type:Object,default:{},onChange:melde});
+  game.settings.register(ID,'paket',{scope:'world',config:false,type:Object,default:{},onChange:()=>{offen()?.neu()}});
+  game.keybindings?.register(ID,'oeffnen',{name:'Schatten-Berlin öffnen oder schließen',editable:[],onDown:()=>{knopf();return true}});
+});
+// Der Knopf steht bei den Token-Werkzeugen, die auch Spieler sehen
+Hooks.on('getSceneControlButtons',c=>{
+  const T=c.tokens?.tools;if(T)T.schattenBerlin={name:'schattenBerlin',title:'Schatten-Berlin öffnen',icon:'fa-solid fa-city',order:Object.keys(T).length,button:true,visible:true,onChange:()=>{knopf()}};
+});
+// Und ein zweites Mal oben in der Seitenleiste bei den Journalen, falls gerade keine Szene offen ist
+Hooks.on('renderJournalDirectory',(app,el)=>{
+  const E=el?.querySelector?el:el?.[0];if(!E||E.querySelector('.sb-knopf'))return;
+  const b=E.ownerDocument.createElement('button');b.type='button';b.className='sb-knopf';b.innerHTML='<i class="fa-solid fa-city"></i> <span>Schatten-Berlin</span>';b.addEventListener('click',()=>{knopf()});
+  const ziel=E.querySelector('.directory-header .header-actions, .directory-header .action-buttons')??E.querySelector('.directory-header');if(ziel)ziel.append(b);else E.prepend(b);
+});
+Hooks.once('ready',()=>{const m=game.modules.get(ID);if(m)m.api={oeffnen}});

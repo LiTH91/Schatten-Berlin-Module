@@ -1,0 +1,32 @@
+# Schatten-Berlin 2080
+
+Interaktive Stadtkarte von Berlin im Jahr 2080 für Shadowrun, als Modul für Foundry VTT 13 und 14. Ein Knopf öffnet die Karte in einem Fenster, für die Spielleitung und für die Spieler.
+
+**Testfassung:** Das Modul wurde bisher nur in einer nachgebauten Umgebung geprüft. Bitte zuerst in einer leeren Testwelt ausprobieren.
+
+## Installieren
+
+1. Im Startfenster von Foundry „Add-on Modules“ und dort „Install Module“ anklicken.
+2. Unten bei „Manifest URL“ diese Adresse einfügen und „Install“ anklicken:
+   ```
+   https://github.com/LiTH91/Schatten-Berlin-Module/releases/latest/download/module.json
+   ```
+3. Die Welt öffnen und unter „Module verwalten“ Schatten-Berlin 2080 einschalten.
+
+Der Knopf mit den Hochhäusern steht links bei den Token-Werkzeugen und ein zweites Mal rechts oben bei den Journalen.
+
+## Was enthalten ist
+
+- Karte mit Bezirken, Straßennetz, Bahnlinien und den Namen der Orte
+- Suche, Filter nach Art des Ortes und vier Färbungen der Bezirke
+- Datum für alle und Notizen für die Spielleitung, gespeichert in der Welt
+
+Texte, Bilder und Grundrisse aus den Quellenbüchern sind **nicht** enthalten und werden hier auch nicht angeboten. Sie kommen aus einem eigenen Paket, das die Spielleitung in der Karte über „Paket laden“ einspielt. Ohne Paket zeigt die Karte Namen, Lage und Farben.
+
+## Rechte
+
+Inoffizielles Fanprojekt, ohne Verbindung zu den Rechteinhabern von Shadowrun. Namen und Marken gehören ihren Inhabern.
+
+- Straßen, Gewässer und Gleise (`karte/netz.js`): © OpenStreetMap-Mitwirkende über Overture Maps, verändert, [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
+- Symbole: Font Awesome Free (CC BY 4.0)
+- Schriften: Barlow, Barlow Condensed, Saira und Saira Stencil One (SIL Open Font License 1.1, siehe `karte/schriften/OFL.txt`)
