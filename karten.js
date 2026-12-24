@@ -32,20 +32,21 @@ export function karten(ID,{paket}){
       for(const [x,y,r,color,s] of E.lichter)lichter.push({x,y,levels:L,elevation:E.unten,config:{dim:r,bright:Math.round(r*40)/100,color,alpha:Math.round(s*45)/100,luminosity:.5,attenuation:.6}});
       for(const [x,y,nr] of E.pins){const s=j.pages.find(p=>p.name===nr||p.name.startsWith(nr+' '));if(s)notizen.push({entryId:j.id,pageId:s.id,x,y,levels:L,elevation:E.unten,iconSize:40,fontSize:24,text:s.name,texture:{src:'icons/svg/book.svg'}})}
     }
-    return{name:k.name,folder:mappe,active:false,navigation:false,width:k.breite,height:k.hoehe,padding:0,tokenVision:true,journal:j.id,flags:{[ID]:{karte:ort}},
+    return{name:`${k.name} (spielbar)`,folder:mappe,active:false,navigation:false,width:k.breite,height:k.hoehe,padding:0,tokenVision:true,journal:j.id,flags:{[ID]:{karte:ort}},
       grid:{type:CONST.GRID_TYPES.SQUARE,size:k.raster,distance:1,units:'m',alpha:.15,color:'#ffffff'},environment:{darknessLevel:.5,globalLight:{enabled:false}},
       initialLevel:e(k.start),levels:k.ebenen.map((E,i)=>({_id:e(E.id),name:E.name,sort:i*1000,elevation:{bottom:E.unten,top:E.oben},background:{src:datei(E.bild),color:'#0c0c10'}})),
       walls:waende,lights:lichter,notes:notizen,
       regions:k.uebergaenge.map(u=>({name:u.name,color:'#2be4f0',levels:u.ebenen.map(e),shapes:[{type:'rectangle',x:u.x,y:u.y,width:u.b,height:u.h}],behaviors:[{name:'Ebene wechseln',type:'changeLevel',system:{movementActions:Object.keys(CONFIG.Token?.movement?.actions??{}).filter(a=>a!=='displace')}}]}))};
   }
   return{
-    lager, vergiss(){geladen=null},
+    lager, vergiss(){geladen=null}, szene:id=>game.scenes.find(s=>s.getFlag(ID,'karte')===id),
+    async benenne({id,name}){const s=this.szene(id);if(s?.name===name)await s.update({name:`${name} (spielbar)`})}, // hieß bis 3.7.0 wie der Grundriss
     // Welche Orte eine spielbare Karte haben: Nummer des Orts → Schlüssel und Name
     liste:async()=>Object.entries(await alle()).map(([id,k])=>({id,nr:k.ort,name:k.name})),
     async anlegen(id){
       if(!(game.release.generation>=14))throw new Error('Die spielbaren Karten brauchen Foundry 14, weil sie mehrere Ebenen in einer Szene nutzen.');
       const k=(await alle())[id];if(!k)throw new Error('Diese Karte ist nicht im geladenen Kartenpaket.');
-      const da=game.scenes.find(s=>s.getFlag(ID,'karte')===id);if(da)return{szene:da,neu:false};
+      const da=this.szene(id);if(da)return{szene:da,neu:false};
       const j=await journal(k,id);return{szene:await getDocumentClass('Scene').create(szene(k,id,j,(await ordner('Scene')).id)),neu:true};
     }
   };

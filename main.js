@@ -38,7 +38,7 @@ async function lade(datei,sag){
   if(!game.user.isGM)return;if(laedt)throw new Error('Das Paket wird gerade schon geladen.');
   if(game.user.can?.('FILES_UPLOAD')===false)throw new Error('Dir fehlt in dieser Welt das Recht „Dateien hochladen“. Du findest es unter „Benutzerrechte konfigurieren“.');
   laedt=true;
-  try{const P=await ladePaket(datei,`worlds/${game.world.id}/${ID}`,sag);const K=P.art==='schatten-berlin-karten';await game.settings.set(ID,K?'karten':'paket',P);ui.notifications.info(K?'Die spielbaren Karten sind geladen.':'Texte und Bilder sind geladen.')}
+  try{const P=await ladePaket(datei,`worlds/${game.world.id}/${ID}`,sag);const K=P.art==='schatten-berlin-karten';await game.settings.set(ID,K?'karten':'paket',P);ui.notifications.info(K?'Die spielbaren Karten sind geladen.':'Texte und Bilder sind geladen.');if(K)frageKarten().catch(e=>console.error(ID,e))}
   finally{laedt=false}
 }
 
@@ -94,6 +94,13 @@ async function grundrisse(){
 }
 // Ebenso für die spielbaren Karten: api.karten()
 const alleKarten=()=>makro(()=>SZENEN.alleKarten());
+// Nach dem Laden des Kartenpakets: ein Klick legt alle an, die es in dieser Welt noch nicht gibt
+async function frageKarten(){
+  const n=game.release.generation>=14&&paket()?(await KARTEN.liste()).filter(k=>!KARTEN.szene(k.id)).length:0;if(!n)return;
+  const D=foundry.applications.api.DialogV2, id='sb-karten';await foundry.applications.instances.get(id)?.close({animate:false});
+  new D({id,window:{title:'Schatten-Berlin',icon:'fa-solid fa-city'},position:{width:440},content:`<p>${n===1?'Eine spielbare Karte ist':n+' spielbare Karten sind'} neu. ${n===1?'Soll sie':'Sollen sie alle'} jetzt als Szene angelegt werden?</p>`,buttons:[
+    {action:'ja',label:n===1?'Anlegen':'Alle anlegen',icon:'fa-solid fa-map',default:true,callback:()=>{alleKarten()}},{action:'nein',label:'Später',callback:()=>{}}]}).render({force:true});
+}
 async function makro(f){
   const halt=!game.user.isGM?'Szenen kann nur die Spielleitung anlegen.':!paket()?'Die Grundrisse gehören zum Paket. Bitte lade zuerst in der Karte das Paket.':'';
   if(halt){ui.notifications.warn(halt);return 0}

@@ -44,13 +44,19 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,fenster}){
 
   // Aus einem Grundriss wird eine Szene im richtigen Maßstab, ohne Wände. Foundry 14 legt den Hintergrund in eine Ebene der Szene.
   // Gibt es die Szene zu diesem Plan schon, bleibt es bei der einen. active:false, weil Foundry sonst die erste Szene einer Welt sofort allen zeigt.
+  // „(Grundriss)“ und „(spielbar)“ im Namen halten die beiden Szenen eines Orts auseinander. Ältere Fassungen haben beide gleich genannt.
+  // Der Zusatz kommt nur an Namen, die noch so heißen, wie das Modul sie angelegt hat.
+  const grundriss=datei=>game.scenes.find(s=>s.getFlag(ID,'plan')===datei), benenne=async(s,name)=>{if(s?.name===name)await s.update({name:`${name} (Grundriss)`})};
+  async function namen(){ // räumt beim Öffnen der Karte die gleichen Namen aus älteren Fassungen auf
+    if(game.users.activeGM?.id!==game.user.id)return;for(const p of plaene)await benenne(grundriss(p.datei),p.name);for(const k of await karten.liste())await karten.benenne(k);
+  }
   async function ausPlan(datei,name){
-    const da=game.scenes.find(s=>s.getFlag(ID,'plan')===datei);if(da)return da;
+    const da=grundriss(datei);if(da){await benenne(da,name);return da}
     const pfad=paket()?.dateien[`plaene/${datei}`];if(!pfad)throw new Error('Dieser Grundriss ist nicht im geladenen Paket.');
     const bild=new Image;bild.src=new URL(pfad,document.baseURI).href;await bild.decode().catch(()=>{throw new Error('Der Grundriss ließ sich nicht laden.')});
     const m=MASS[datei.replace(/\.\w+$/,'')]??20, feld=bild.naturalWidth/m*50>8000?25:50, k=feld/m;
     const O=getDocumentClass('Folder'), ordner=game.folders.find(f=>f.type==='Scene'&&f.getFlag(ID,'ordner'))??await O.create({name:'Schatten-Berlin',type:'Scene',flags:{[ID]:{ordner:true}}});
-    const grund={src:pfad}, d={name,folder:ordner.id,active:false,navigation:false,flags:{[ID]:{plan:datei}},width:Math.round(bild.naturalWidth*k),height:Math.round(bild.naturalHeight*k),padding:0,tokenVision:false,grid:{type:CONST.GRID_TYPES.GRIDLESS,size:feld,distance:1,units:'m'}};
+    const grund={src:pfad}, d={name:`${name} (Grundriss)`,folder:ordner.id,active:false,navigation:false,flags:{[ID]:{plan:datei}},width:Math.round(bild.naturalWidth*k),height:Math.round(bild.naturalHeight*k),padding:0,tokenVision:false,grid:{type:CONST.GRID_TYPES.GRIDLESS,size:feld,distance:1,units:'m'}};
     return getDocumentClass('Scene').create(game.release.generation>=14?{...d,levels:[{name:'Grundriss',background:grund}]}:{...d,background:grund});
   }
 
@@ -69,13 +75,13 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,fenster}){
   async function alleKarten(){
     const L=await karten.liste();if(!L.length)throw new Error('Es ist noch kein Kartenpaket geladen. Lade „schatten-berlin-karten.zip“ in der Karte unter „Leitung“ und „Stadt“.');
     let neu=0;for(const k of L){const o=orte.find(o=>o.nr===k.nr);if(o&&(await spielbar(o,k.id)).neu)neu++}
-    ui.notifications.info(neu?`${neu===1?'Eine spielbare Karte ist':neu+' spielbare Karten sind'} angelegt und mit dem Ort verknüpft.`:'Alle spielbaren Karten sind schon da.');return neu;
+    ui.notifications.info(neu?`${neu===1?'Eine spielbare Karte ist':neu+' spielbare Karten sind'} angelegt und mit dem Ort verknüpft. Im Ordner „Schatten-Berlin“ steht hinter dem Namen „(spielbar)“.`:'Alle spielbaren Karten sind schon da.');return neu;
   }
   const bereit=()=>new Promise((ja,nein)=>{if(plaene.length)return ja();const z=setTimeout(()=>nein(new Error('Die Karte ist nicht rechtzeitig fertig geworden. Bitte versuch es noch einmal.')),30000);fertig=()=>{clearTimeout(z);ja()}});
 
   return{melde,gerufen,bereit,grundrisse,alleKarten,leeren(){hoerer.clear();plaene=[]},fuerKarte:{
-    plaene(P,O){plaene=P;orte=O;fertig?.();fertig=null}, grundrisse,
-    karten:()=>karten.liste(), spielbar,
+    plaene(P,O){plaene=P;orte=O;fertig?.();fertig=null;namen().catch(e=>console.error(ID,e))}, grundrisse,
+    karten:()=>karten.liste(), hatKarte:id=>!!karten.szene(id), alleKarten, spielbar,
     hoere(f){hoerer.add(f)}, sag:(t,art='info')=>ui.notifications[art](t),
     alle:()=>Object.entries(alle()).map(([ort,v])=>({ort,...v,szene:game.scenes.get(v.s)?.name??'',spielbar:!!game.scenes.get(v.s)?.getFlag(ID,'karte')})),
     liste:()=>game.scenes.map(s=>({id:s.id,name:s.name})).sort((a,b)=>a.name.localeCompare(b.name,'de')),
