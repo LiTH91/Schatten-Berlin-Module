@@ -1,10 +1,9 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.1.1, Stufe 1)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.1.2, Stufe 1)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
 Das Modul legt keine Szenen und keine Journale an.
 
-Das Modul wurde bisher nur in einer nachgebauten Umgebung getestet, nicht in echtem Foundry.
-Bitte zuerst in einer leeren Testwelt ausprobieren.
+Das ist eine Testfassung. Bitte zuerst in einer leeren Testwelt ausprobieren.
 
 Einrichten
 1. Im Startfenster von Foundry (vor dem Öffnen einer Welt) "Add-on Modules" und dort "Install Module" anklicken.

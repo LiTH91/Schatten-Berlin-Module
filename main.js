@@ -78,7 +78,10 @@ async function oeffnen(){
   return new Karte({position:{width:w,height:h}}).render({force:true});
 }
 // Der Knopf öffnet und schließt. Ein eingeklapptes Fenster holt er zurück.
-const knopf=()=>{const da=offen();return da&&!da.minimized?da.close():oeffnen()};
+const knopf=async()=>{
+  try{const da=offen();await(da&&!da.minimized?da.close():oeffnen())}
+  catch(e){console.error(ID,e);ui.notifications.error(`Die Karte von Berlin ließ sich nicht öffnen: ${e.message}`)}
+};
 
 /* ---------- Anmeldung bei Foundry ---------- */
 Hooks.once('init',()=>{
@@ -92,7 +95,12 @@ Hooks.once('init',()=>{
 Hooks.on('getSceneControlButtons',c=>{
   const T=c.tokens?.tools;if(T)T.schattenBerlin={name:'schattenBerlin',title:'Schatten-Berlin öffnen',icon:'fa-solid fa-city',order:Object.keys(T).length,button:true,visible:true,onChange:()=>{knopf()}};
 });
-// Und ein zweites Mal oben in der Seitenleiste bei den Journalen, falls gerade keine Szene offen ist
+// Ohne geladene Szene verwirft Foundry jeden Klick in dieser Leiste. Die Karte braucht keine Szene, also hört der Knopf dann selbst zu.
+Hooks.on('renderSceneControls',(app,el)=>{
+  const b=(el?.querySelector?el:el?.[0])?.querySelector('[data-tool="schattenBerlin"]');if(!b||b.sbHoert)return;
+  b.sbHoert=true;b.addEventListener('click',()=>{if(!canvas?.ready)knopf()});
+});
+// Ein zweites Mal steht der Knopf oben in der Seitenleiste bei den Journalen
 Hooks.on('renderJournalDirectory',(app,el)=>{
   const E=el?.querySelector?el:el?.[0];if(!E||E.querySelector('.sb-knopf'))return;
   const b=E.ownerDocument.createElement('button');b.type='button';b.className='sb-knopf';b.innerHTML='<i class="fa-solid fa-city"></i> <span>Schatten-Berlin</span>';b.addEventListener('click',()=>{knopf()});

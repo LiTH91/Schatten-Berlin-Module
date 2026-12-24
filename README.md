@@ -2,7 +2,7 @@
 
 Interaktive Stadtkarte von Berlin im Jahr 2080 für Shadowrun, als Modul für Foundry VTT 13 und 14. Ein Knopf öffnet die Karte in einem Fenster, für die Spielleitung und für die Spieler.
 
-**Testfassung:** Das Modul wurde bisher nur in einer nachgebauten Umgebung geprüft. Bitte zuerst in einer leeren Testwelt ausprobieren.
+**Testfassung:** Bitte zuerst in einer leeren Testwelt ausprobieren.
 
 ## Installieren
 
