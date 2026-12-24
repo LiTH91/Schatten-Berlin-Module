@@ -23,7 +23,7 @@ export function figuren(ID,nacheinander){
   for(const h of['updateActor','createActor','deleteActor','updateUser'])Hooks.on(h,()=>queueMicrotask(melde));
 
   return{melde,leeren:()=>{hoerer.clear();letzte=''},fuerKarte:{
-    leitung:game.user.isGM, liste, eigene, hoere(f){hoerer.add(f)}, sag:(t,art='warn')=>ui.notifications[art](t),
+    get leitung(){return game.user.isGM}, liste, eigene, hoere(f){hoerer.add(f)}, sag:(t,art='warn')=>ui.notifications[art](t),
     suche(q){q=q.trim().toLowerCase();return game.user.isGM&&q?game.actors.filter(a=>a.name.toLowerCase().includes(q)&&!flagge(a)).slice(0,8).map(aus):[]},
     kenne:id=>game.actors.get(id)?aus(game.actors.get(id)):null,
     async setze(id,{x,y},verborgen){x=rund(x);y=rund(y);
