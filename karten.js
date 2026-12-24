@@ -18,7 +18,7 @@ export function karten(ID,{paket}){
     if(plan)P.unshift({name:'Originalplan',type:'image',src:plan,sort:1000,title:{show:false,level:1}});
     return getDocumentClass('JournalEntry').create({name:k.name,folder:(await ordner('JournalEntry')).id,ownership:{default:0},pages:P,flags:{[ID]:{karte:ort}}});
   }
-  const TUER={latte:'woodCreaky',innen:'woodBasic',stahl:'metal',feuer:'industrial',glas:'slidingModern'};
+  const TUER={latte:'woodCreaky',innen:'woodBasic',stahl:'metal',feuer:'industrial',glas:'slidingModern',edel:'woodBasic',weiss:'woodBasic',milch:'slidingModern'};
   function szene(k,ort,j,mappe){
     const e=id=>kennung(ort,id), waende=[], lichter=[], notizen=[], W=(c,levels,mehr={})=>waende.push({c,levels,...mehr});
     for(const E of k.ebenen){
@@ -26,7 +26,9 @@ export function karten(ID,{paket}){
       for(const c of E.waende)W(c,L);
       for(const c of E.fenster)W(c,L,{sight:0,light:0,sound:0}); // Glas: durchsehen ja, durchgehen nein
       for(const c of E.gelaender)W(c,L,{sight:0,light:0,sound:0});
-      for(const t of E.tueren)W(t.c,L,{door:1,ds:t.zu?2:0,doorSound:TUER[t.art],...(t.art==='glas'?{sight:0,light:0}:{}),animation:{type:'swing',texture:datei(`tueren/${t.art}.webp`),direction:t.dreh}});
+      for(const c of E.vorhaenge??[])W(c,L,{move:0,sound:0}); // Vorhang: durchgehen ja, durchsehen nein
+      // Geheimtür: verschlossen, ohne Türblatt, Foundry zeigt sie nur dem GM
+      for(const t of E.tueren)W(t.c,L,{door:t.geheim?2:1,ds:t.zu?2:0,doorSound:TUER[t.art],...(t.art==='glas'?{sight:0,light:0}:t.art==='milch'?{light:0}:{}),...(t.geheim?{}:{animation:{type:'swing',texture:datei(`tueren/${t.art}.webp`),direction:t.dreh}})});
       for(const [x,y,r,color,s] of E.lichter)lichter.push({x,y,levels:L,elevation:E.unten,config:{dim:r,bright:Math.round(r*40)/100,color,alpha:Math.round(s*45)/100,luminosity:.5,attenuation:.6}});
       for(const [x,y,nr] of E.pins){const s=j.pages.find(p=>p.name===nr||p.name.startsWith(nr+' '));if(s)notizen.push({entryId:j.id,pageId:s.id,x,y,levels:L,elevation:E.unten,iconSize:40,fontSize:24,text:s.name,texture:{src:'icons/svg/book.svg'}})}
     }

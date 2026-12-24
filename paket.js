@@ -1,7 +1,7 @@
 // Die privaten Pakete: je eine ZIP-Datei, eine mit Texten, Bildern und Grundrissen, eine mit den spielbaren Karten. Entpackt wird im Browser, hochgeladen über Foundrys eigene Dateiverwaltung.
 const ARTEN={
   'schatten-berlin':{passt:/^(?:spiel\.json|leitung\.json|(?:bilder|plaene)\/[\w-]+\.webp)$/,muss:['spiel.json','leitung.json'],ordner:['bilder','plaene'],unter:''},
-  'schatten-berlin-karten':{passt:/^(?:karten\.json|(?:karten|tueren)\/[\w-]+\.webp)$/,muss:['karten.json'],ordner:['karten','tueren'],unter:'/karten'}
+  'schatten-berlin-karten':{passt:/^(?:karten\.json|(?:karten|tueren)\/[\w-]+\.webp)$/,muss:['karten.json'],ordner:['karten','tueren'],unter:'/karten',format:2}
 }, GROESSTE=12e6;
 const nein=t=>{throw new Error(t)};
 
@@ -32,7 +32,7 @@ export async function ladePaket(datei,ziel,sag){
   let P;try{P=JSON.parse(await text('paket.json'))}catch{nein(fremd)}
   const A=Object.hasOwn(ARTEN,P?.art??'')?ARTEN[P.art]:null;
   if(!A||!/^\d{4}-\d\d-\d\d$/.test(P.stand)||!/^[0-9a-f]{8}$/.test(P.kennung)||!Array.isArray(P.dateien))nein(fremd);
-  if(P.format!==1)nein('Dieses Paket gehört zu einer neueren Fassung des Moduls. Bitte aktualisiere zuerst das Modul.');
+  if(!(P.format<=(A.format??1)))nein('Dieses Paket gehört zu einer neueren Fassung des Moduls. Bitte aktualisiere zuerst das Modul.');
   if(P.dateien.some(n=>!A.passt.test(n)||!Z.has(vor+n))||!A.muss.every(n=>P.dateien.includes(n)))nein('Im Paket fehlen Dateien. Bitte lade die ZIP-Datei noch einmal herunter.');
   for(const n of A.muss)try{JSON.parse(await text(n))}catch{nein('Das Paket ist beschädigt. Bitte lade die ZIP-Datei noch einmal herunter.')}
 
