@@ -1,4 +1,4 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.3.1, Stufe 2)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.4.0, Stufe 2)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
 Das Modul legt keine Szenen und keine Journale an.
@@ -39,10 +39,12 @@ Figuren und Entfernungen
   Akteure, die ihm gehören, zum Beispiel Drohnen.
 - Beim Ziehen zeichnet die Karte den Weg auf der Straße ein und zeigt daneben Kilometer, Luftlinie und Ort.
   Mit gedrückter Umschalttaste wird daraus die Luftlinie, zum Beispiel für Drohnen. Escape bricht ab.
-- Ist ein Ort ausgewählt, setzt "Zu: ..." die Figur genau dorthin. Akteure lassen sich auch aus der Seitenleiste
-  von Foundry auf die Karte ziehen.
-- Die Spielleitung bewegt alle Figuren. NSCs setzt sie in "Leitung" dazu, mit oder ohne Akteur. Sie sind zuerst
-  verborgen, bis sie "Spielern zeigen" anklickt. Verborgene Figuren erscheinen auch bei ihr nur in "Leitung".
+- Wie bei einer Szene: Jeder kann seine eigenen Akteure aus der Seitenleiste von Foundry auf die Karte ziehen, oder
+  eine Zeile aus der Liste "Figuren". Ein eigenes Recht in Foundry braucht er dafür nicht, der Akteur muss ihm gehören.
+- Ist ein Ort ausgewählt, setzt "Zu: ..." die Figur genau dorthin.
+- Die Spielleitung bewegt alle Figuren. NSCs, die sie in "Leitung" dazusetzt oder hineinzieht, sind zuerst verborgen,
+  bis sie "Spielern zeigen" anklickt. Zieht sie einen NSC in "Spiel" auf die Karte, sehen ihn alle sofort.
+  Verborgene Figuren erscheinen auch bei ihr nur in "Leitung".
 - Den Namen eines NSC sehen Spieler nur, wenn sein Token in Foundry so eingestellt ist, dass alle ihn sehen.
   NSCs ohne Akteur zeigen ihren Namen immer.
 - "Messen" zeigt Entfernungen in Kilometern: Punkte nacheinander anklicken. Ein Klick mit gedrückter Umschalttaste

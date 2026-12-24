@@ -124,15 +124,15 @@ function zeile(f){
   const o=K.ort, dort=o&&f.da&&Math.hypot(o.x-f.x,o.y-f.y)<.02, name=esc(f.name||'Unbekannt');
   const text=f.da?`<button class="fw" data-fig-tu="hin" data-id="${esc(f.id)}" title="Auf der Karte zeigen"><b>${name}</b><small>${esc(wo(f))}</small></button>`:`<span class="fw"><b>${name}</b><small>Nicht auf der Karte</small></span>`;
   const tu=!f.mein?'':(f.da?'':knopf('setze',f.id,'Auf die Karte'))+(o&&!dort?knopf('dorthin',f.id,`Zu: ${o.n.length>22?o.n.slice(0,21)+'…':o.n}`):'')+(f.da&&F.leitung&&!f.spieler&&K.leit?knopf(f.verborgen?'zeige':'verbirg',f.id,f.verborgen?'Spielern zeigen':'Verbergen'):'')+(f.da?knopf('weg',f.id,'Entfernen'):'');
-  return`<div class="fzeile${an===f.id?' an':''}">${bild(f)}${text}${tu?`<div class="ft">${tu}</div>`:''}</div>`}
+  return`<div class="fzeile${an===f.id?' an':''}"${f.mein?` draggable="true" data-zug="${esc(f.id)}"`:''}>${bild(f)}${text}${tu?`<div class="ft">${tu}</div>`:''}</div>`}
 function tafel(){
   const A=F.eigene(),ich=new Set(A.map(f=>f.id)),B=L.filter(f=>!ich.has(f.id)&&f.spieler),N=L.filter(f=>!ich.has(f.id)&&!f.spieler);
   $('figliste').innerHTML=(A.length?`<h3>${F.leitung?'Charaktere der Spieler':'Deine Figuren'}</h3>${A.map(zeile).join('')}`:`<p>${F.leitung?'Noch hat kein Spieler einen Charakter. Das stellst du in Foundry in der Benutzerkonfiguration des Spielers ein.':'Dir ist noch kein Charakter zugewiesen. Das stellt die Spielleitung in Foundry in deiner Benutzerkonfiguration ein.'}</p>`)
     +(B.length?`<h3>${F.leitung?'Weitere Figuren von Spielern':'Andere aus der Runde'}</h3>${B.map(zeile).join('')}`:'')+(N.length?`<h3>${F.leitung?'NSCs':'Sonst auf der Karte'}</h3>${N.map(zeile).join('')}`:'')
-    +(F.leitung&&!K.leit?'<p>NSCs setzt du in „Leitung“ dazu. Verborgene siehst du auch nur dort.</p>':'')+(L.some(f=>f.mein)?'<p>Zieh eine Figur auf der Karte, um sie zu bewegen. Mit gedrückter Umschalttaste siehst du die Luftlinie statt der Straße.</p>':'');
+    +(A.length||F.leitung?'<p>Zieh eine Figur aus dieser Liste oder einen Akteur aus der Seitenleiste von Foundry auf die Karte.</p>':'')+(F.leitung?'<p>NSCs, die du in „Leitung“ ablegst, sind erst verborgen. In „Spiel“ sehen alle sie sofort.</p>':'')+(L.some(f=>f.mein)?'<p>Mit gedrückter Umschalttaste siehst du beim Bewegen die Luftlinie statt der Straße.</p>':'');
   if(F.leitung){$('figneu').hidden=!K.leit;treffer()}
 }
-function treffer(){const q=$('figsuche').value.trim(),A=F.suche(q);$('figtreffer').innerHTML=q?A.map(f=>`<div class="fzeile">${bild(f)}<span class="fw"><b>${esc(f.name)}</b></span><div class="ft">${knopf('nsc',f.id,'Verborgen dazusetzen')}</div></div>`).join('')+`<p>${knopf('frei','',`„${q.slice(0,40)}“ ohne Akteur dazusetzen`)}</p>`:''}
+function treffer(){const q=$('figsuche').value.trim(),A=F.suche(q);$('figtreffer').innerHTML=q?A.map(f=>`<div class="fzeile" draggable="true" data-zug="${esc(f.id)}">${bild(f)}<span class="fw"><b>${esc(f.name)}</b></span><div class="ft">${knopf('nsc',f.id,'Verborgen dazusetzen')}</div></div>`).join('')+`<p>${knopf('frei','',`„${q.slice(0,40)}“ ohne Akteur dazusetzen`)}</p>`:''}
 function oeffne(ein){T.hidden=!ein;karte.classList.toggle('figoffen',ein);if(ein&&mess)messen(false);werk.children[0].setAttribute('aria-pressed',ein);if(ein)tafel();else if(an){an=null;zeichne()}}
 // Versatz in Pixeln von der Kartenmitte zur Mitte dessen, was die Tafel frei lässt
 function versatz(){if(T.hidden)return[0,0];const r=svg.getBoundingClientRect(),t=T.getBoundingClientRect(),l=t.left-r.left,o=t.top-r.top;return l>150?[(l-r.width)/2,0]:o>150?[0,(o-r.height)/2]:[0,0]}
@@ -148,13 +148,18 @@ const TU={
 karte.addEventListener('click',async e=>{const b=e.target.closest('[data-fig-tu]');if(!b)return;const tastatur=!e.detail,id=b.dataset.id;try{await TU[b.dataset.figTu](id);zeichne();if(tastatur&&id&&!b.isConnected)T.querySelector(`[data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true})}catch(e){fehler(e)}});
 $('figsuche')?.addEventListener('input',treffer);
 
-/* ---------- Akteure aus der Seitenleiste von Foundry auf die Karte ziehen ---------- */
-karte.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('text/plain')){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
+/* ---------- Auf die Karte ziehen: Akteure aus der Seitenleiste von Foundry oder Zeilen aus der Tafel ---------- */
+T.addEventListener('dragstart',e=>{const id=e.target.closest?.('[data-zug]')?.dataset.zug;if(id)e.dataTransfer.setData('text/plain',JSON.stringify(id.startsWith('a-')?{type:'Actor',uuid:'Actor.'+id.slice(2)}:{type:'SchattenBerlinFigur',id}))});
+const nimmt=an=>karte.classList.toggle('nimmt',an);
+karte.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('text/plain')){e.preventDefault();e.dataTransfer.dropEffect='copy';nimmt(!e.target.closest('#figtafel'))}});
+karte.addEventListener('dragleave',e=>{if(!karte.contains(e.relatedTarget))nimmt(false)});addEventListener('dragend',()=>nimmt(false));
 karte.addEventListener('drop',async e=>{
-  let d;try{d=JSON.parse(e.dataTransfer.getData('text/plain'))}catch{return}if(d?.type!=='Actor')return;e.preventDefault();
-  const m=/^Actor\.(\w+)$/.exec(d.uuid??''),f=m&&F.kenne(m[1]);if(!f)return F.sag('Dieser Akteur liegt nicht in der Welt. Bitte importiere ihn zuerst aus dem Kompendium.');
-  if(!f.mein)return F.sag('Dieser Akteur gehört dir nicht.');if(F.leitung&&!f.spieler&&!f.da&&!K.leit)return F.sag('NSCs setzt du in „Leitung“ auf die Karte. Dort sind sie für die Spieler erst einmal verborgen.');
-  const p=drin(punktBei(e)),o=rasten(p);an=f.id;try{await F.setze(f.id,o??p,f.da||f.spieler?undefined:true);zeichne()}catch(e){fehler(e)}
+  nimmt(false);let d;try{d=JSON.parse(e.dataTransfer.getData('text/plain'))}catch{return}if(!['Actor','SchattenBerlinFigur'].includes(d?.type))return;e.preventDefault();if(e.target.closest('#figtafel'))return;
+  const m=/^Actor\.(\w+)$/.exec(d.uuid??''),f=d.type==='Actor'?m&&F.kenne(m[1]):L.find(f=>f.id===d.id);if(!f)return F.sag('Dieser Akteur liegt nicht in der Welt. Bitte importiere ihn zuerst aus dem Kompendium.');
+  if(!f.mein)return F.sag('Dieser Akteur gehört dir nicht.');
+  // Ein neuer NSC ist verborgen, wenn der GM ihn in „Leitung“ ablegt. In „Spiel“ sehen ihn alle, denn das ist die Ansicht der Spieler.
+  const neu=!f.da&&!f.spieler&&F.leitung,p=drin(punktBei(e)),o=rasten(p);an=f.id;
+  try{await F.setze(f.id,o??p,neu?K.leit:!f.da||f.spieler?false:undefined);zeichne();if(neu)F.sag(K.leit?`${f.name} steht verborgen auf der Karte.`:`${f.name} steht auf der Karte, alle können die Figur sehen.`,'info')}catch(e){fehler(e)}
 });
 
 K.beiSicht=()=>{if(K.sicht.z!==zStand)ordne()};K.beiSeite=zeichne;

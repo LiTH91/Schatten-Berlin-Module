@@ -6,6 +6,7 @@
 .fig.verborgen image,.fig.verborgen .fb{opacity:.5}.fig.verborgen .fr{stroke:#ecc420;stroke-dasharray:7 5}.fig.verborgen .fz{fill:#ecc420}
 .fweg{fill:none;vector-effect:non-scaling-stroke;pointer-events:none}.fweg.w1{stroke:#07080b;stroke-width:6}.fweg{stroke-linejoin:round}.fweg.w0{stroke:#fff;stroke-width:2.5}.fweg.luft.w0{stroke-width:2;stroke-dasharray:8 6}.fmarke{pointer-events:none}.fmarke circle{fill:#fff;stroke:#07080b;stroke-width:2}
 .fmarke rect{fill:#0d0c0e;stroke:none}#svg .fmarke text{font:700 17px/1 var(--eng);fill:#fff;text-anchor:start;stroke:none}#svg .fmarke .fo{font-size:13.5px;font-weight:500;fill:var(--leise)}
+#karte.nimmt::after{content:"";position:absolute;inset:0;border:4px solid var(--pink);pointer-events:none;z-index:4}.fzeile[draggable=true] img,.fzeile[draggable=true] i{cursor:grab}
 #figtafel{position:absolute;right:116px;bottom:12px;z-index:5;box-sizing:border-box;width:min(330px,calc(100% - 132px));max-height:calc(100% - 76px);overflow:auto;background:#0d0c0e;border-top:3px solid var(--pink);padding:12px 14px 14px}
 #figtafel header{display:flex;align-items:center;justify-content:space-between;background:none;border:0;padding:0;margin:0}#figtafel header b{font:600 18px/1.25 var(--titel);font-stretch:125%;text-transform:uppercase}#figtafel header button{min-height:36px;padding:0 10px}
 #figtafel h3{font:600 15px/1.2 var(--eng);text-transform:uppercase;color:var(--leise);margin:14px 0 4px;border:0;padding:0}#figtafel p{margin:6px 0;font-size:15px;color:var(--leise)}

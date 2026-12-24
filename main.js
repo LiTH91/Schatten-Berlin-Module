@@ -110,4 +110,12 @@ Hooks.on('renderJournalDirectory',(app,el)=>{
   const b=E.ownerDocument.createElement('button');b.type='button';b.className='sb-knopf';b.innerHTML='<i class="fa-solid fa-city"></i> <span>Schatten-Berlin</span>';b.addEventListener('click',()=>{knopf()});
   const ziel=E.querySelector('.directory-header .header-actions, .directory-header .action-buttons')??E.querySelector('.directory-header');if(ziel)ziel.append(b);else E.prepend(b);
 });
+// Foundry lässt Akteure in der Seitenleiste nur ziehen, wer Token anlegen darf, also meist nur den GM. Für die Karte reicht der eigene Akteur.
+// Auf einer Szene ändert das nichts, dort prüft Foundry das Recht beim Ablegen noch einmal.
+Hooks.on('renderActorDirectory',(app,el)=>{
+  for(const li of(el?.querySelectorAll?el:el?.[0])?.querySelectorAll('[data-entry-id]')??[]){
+    const a=game.actors?.get(li.dataset.entryId);if(!a?.isOwner||li.draggable)continue;
+    li.draggable=true;li.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',JSON.stringify({type:'Actor',uuid:a.uuid})));
+  }
+});
 Hooks.once('ready',()=>{const m=game.modules.get(ID);if(m)m.api={oeffnen}});
