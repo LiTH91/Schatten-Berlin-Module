@@ -9,7 +9,7 @@ Interaktive Stadtkarte von Berlin im Jahr 2080 für Shadowrun, als Modul für Fo
 1. Im Startfenster von Foundry „Add-on Modules“ und dort „Install Module“ anklicken.
 2. Unten bei „Manifest URL“ diese Adresse einfügen und „Install“ anklicken:
    ```
-   https://github.com/LiTH91/Schatten-Berlin-Module/releases/latest/download/module.json
+   https://raw.githubusercontent.com/LiTH91/Schatten-Berlin-Module/main/module.json
    ```
 3. Die Welt öffnen und unter „Module verwalten“ Schatten-Berlin 2080 einschalten.
 

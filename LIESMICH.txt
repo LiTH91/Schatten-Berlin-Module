@@ -9,7 +9,7 @@ Bitte zuerst in einer leeren Testwelt ausprobieren.
 Einrichten
 1. Im Startfenster von Foundry (vor dem Öffnen einer Welt) "Add-on Modules" und dort "Install Module" anklicken.
 2. Unten bei "Manifest URL" diese Adresse einfügen und "Install" anklicken:
-   https://github.com/LiTH91/Schatten-Berlin-Module/releases/latest/download/module.json
+   https://raw.githubusercontent.com/LiTH91/Schatten-Berlin-Module/main/module.json
 3. Die Welt öffnen und rechts im Zahnrad-Reiter unter "Module verwalten" (englisch "Manage Modules")
    Schatten-Berlin 2080 einschalten.
 Neue Fassungen holst du später im selben Fenster mit "Update".
