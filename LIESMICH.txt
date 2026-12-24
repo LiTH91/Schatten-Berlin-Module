@@ -1,4 +1,4 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.1.2, Stufe 1)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.2.0, Stufe 2)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
 Das Modul legt keine Szenen und keine Journale an.
@@ -33,10 +33,24 @@ Benutzen
 - Notizen werden in der Welt gespeichert. Alle Spielleitungen dieser Welt teilen sie sich.
 - Unter "Einstellungen konfigurieren" kann die Spielleitung die Karte für Spieler sperren und wieder freigeben.
 
+Figuren und Entfernungen
+- "Figuren" unten rechts zeigt alle Figuren. Jeder Spieler setzt seinen Charakter selbst auf die Karte und zieht ihn
+  mit der Maus. Welcher Charakter das ist, steht in Foundry in der Benutzerkonfiguration des Spielers. Dazu kommen
+  Akteure, die ihm gehören, zum Beispiel Drohnen.
+- Beim Ziehen steht daneben, wie weit der Weg in Luftlinie ist und wo die Figur gerade steht. Escape bricht ab.
+- Ist ein Ort ausgewählt, setzt "Zu: ..." die Figur genau dorthin. Akteure lassen sich auch aus der Seitenleiste
+  von Foundry auf die Karte ziehen.
+- Die Spielleitung bewegt alle Figuren. NSCs setzt sie in "Leitung" dazu, mit oder ohne Akteur. Sie sind zuerst
+  verborgen, bis sie "Spielern zeigen" anklickt. Verborgene Figuren erscheinen auch bei ihr nur in "Leitung".
+- Den Namen eines NSC sehen Spieler nur, wenn sein Token in Foundry so eingestellt ist, dass alle ihn sehen.
+  NSCs ohne Akteur zeigen ihren Namen immer.
+- "Messen" zeigt Entfernungen in Kilometern: Punkte nacheinander anklicken. Ein Doppelklick beendet die Strecke,
+  Escape beendet das Messen.
+
 Was Spieler herausfinden können
 Die Karte der Spieler lädt die Geheimnisse gar nicht erst. Nach "Paket laden" liegen sie aber im Ordner der Welt
 (worlds/<Welt>/schatten-berlin-karte), ebenso die Notizen. Wer mit den Entwicklerwerkzeugen des Browsers gezielt
-danach sucht, kann beides finden.
+danach sucht, kann beides finden, und auch verborgene Figuren.
 
 Von einer älteren Fassung
 Fassung 3.0.0 oder 3.1.0 von Hand entpackt: Das Modul in Foundry deinstallieren und über die Adresse neu installieren.

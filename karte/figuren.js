@@ -1,0 +1,151 @@
+// Figuren und Entfernungen auf der Karte. Läuft nur im Foundry-Fenster; was eine Figur ist und wer sie bewegen darf, weiß das Modul (BRUECKE.figuren).
+{
+const F=BRUECKE.figuren, K=window.KARTE, METER=60; // eine Karteneinheit sind 60 Meter
+const $=i=>document.getElementById(i), svg=$('svg'), karte=$('karte');
+const el=(n,a,p)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',n);for(const k in a)e.setAttribute(k,a[k]);p?.append(e);return e};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ruhig=matchMedia('(prefers-reduced-motion:reduce)'), klemm=(v,a,b)=>Math.max(a,Math.min(b,v));
+const setz=(g,x,y)=>{g.style.setProperty('--x',x);g.style.setProperty('--y',y)};
+const laenge=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)*METER;
+const weite=m=>m<950?`${Math.round(m/10)*10} m`:m<9950?`${(m/1000).toFixed(1).replace('.',',')} km`:`${Math.round(m/1000)} km`;
+const punktBei=e=>{const r=svg.getBoundingClientRect(),s=K.sicht;return{x:s.x+(e.clientX-r.left)*s.z,y:s.y+(e.clientY-r.top)*s.z}};
+const drin=p=>({x:klemm(p.x,0,GEO.w),y:klemm(p.y,0,GEO.h)});
+const naechster=(p,grenze)=>{let b=null,d=grenze;for(const o of PLAETZE){const e=Math.hypot(o[4]-p.x,o[5]-p.y);if(e<d){d=e;b=o}}return b&&{n:b[1],x:b[4],y:b[5],d}};
+// Von nahem rastet eine Figur an Orten ein, damit sie genau dort steht
+const rasten=p=>K.sicht.z<.42?naechster(p,12*K.sicht.z):null;
+function gebiet(p){const q=svg.createSVGPoint();q.x=p.x;q.y=p.y;return[...svg.querySelectorAll('path.bz')].find(b=>b.isPointInFill(q))?.dataset.geh.split('/')[1]}
+function wo(p){ // „Alexanderplatz, Mitte“ oder „nahe Alexanderplatz, Mitte“
+  const b=gebiet(p), g=b?BEZIRKE[b]?.n??ZONEN[b]?.[0]:'außerhalb der Stadt', o=naechster(p,700/METER);
+  return[o&&(o.d*METER<60?o.n:'nahe '+o.n),g].filter(Boolean).join(', ')}
+const fehler=e=>{F.sag(e?.message||'Das hat nicht geklappt.');zeichne()};
+
+/* ---------- Zeichnen ---------- */
+const E=el('g',{},svg), eWeg=el('g',{},E), eFig=el('g',{},E), eMarke=el('g',{},E);
+el('path',{d:'M-18-52H12L18-46V-16H-18Z'},el('clipPath',{id:'figurform'},E));
+const KANTE='M-20-54H13L20-47V-14H-20Z';
+let L=[], zug=null, an=null, zStand=0;const steht=new Map(); // steht: wo eine Figur gerade gezeichnet ist
+const ort=f=>zug?.weit&&zug.f.id===f.id?zug.p:steht.get(f.id)??f;
+const unterwegs=new Map(); // gerade losgelassen, aber noch nicht in der Welt angekommen
+const sichtbare=()=>F.liste().filter(f=>!f.verborgen||K.leit||!F.leitung).map(f=>({...f,...unterwegs.get(f.id)})); // in „Spiel“ sieht auch der GM nichts Verborgenes
+function zeichne(){
+  L=sichtbare();const da=new Set(L.map(f=>f.id));for(const k of[...steht.keys()])if(!da.has(k))steht.delete(k);
+  eFig.textContent='';
+  for(const f of L){
+    if(!steht.has(f.id))steht.set(f.id,{x:f.x,y:f.y});
+    const g=el('g',{class:`fig${f.mein?' mein':''}${f.verborgen?' verborgen':''}${an===f.id?' an':''}`,'data-fig':f.id,style:`--f:${/^#[0-9a-f]{6}$/i.test(f.farbe)?f.farbe:'#cfc8cb'}`},eFig),k=el('g',{class:'fk'});
+    el('path',{class:'fz'},g);g.append(k);el('path',{class:'fr',d:KANTE},k);
+    const buchstaben=()=>el('text',{class:'fb',y:-27},k).textContent=kurz(f);
+    if(f.bild)el('image',{href:f.bild,x:-18,y:-52,width:36,height:36,'clip-path':'url(#figurform)',preserveAspectRatio:'xMidYMin slice'},k).addEventListener('error',e=>{e.target.remove();buchstaben()});else buchstaben();
+    if(f.name)el('text',{class:'fn',y:-61},k).textContent=f.name.length>26?f.name.slice(0,25)+'…':f.name;
+  }
+  ordne();gleite();if(!$('figtafel').hidden)tafel();
+}
+// Stehen Figuren eng beieinander, rücken die Bilder nebeneinander. Die Spitze zeigt weiter auf den genauen Ort.
+function ordne(){
+  const z=zStand=K.sicht.z,R=[...eFig.children].map(g=>({g,f:L.find(f=>f.id===g.dataset.fig)})),frei=new Set(R);
+  for(const r of R){r.p=ort(r.f);setz(r.g,r.p.x,r.p.y)}
+  for(const r of R){if(!frei.has(r))continue;const T=[r];frei.delete(r);if(!(zug?.weit&&zug.f.id===r.f.id))for(let i=0;i<T.length;i++)for(const q of frei)if(!(zug?.weit&&zug.f.id===q.f.id)&&Math.abs(q.p.x-T[i].p.x)<44*z&&Math.abs(q.p.y-T[i].p.y)<44*z){T.push(q);frei.delete(q)}
+    const mx=T.reduce((s,q)=>s+q.p.x,0)/T.length,my=T.reduce((s,q)=>s+q.p.y,0)/T.length,n=Math.min(5,Math.ceil(Math.sqrt(T.length*2)));
+    T.sort((a,b)=>a.p.x-b.p.x).forEach((q,i)=>{const zeile=Math.floor(i/n),m=Math.min(n,T.length-zeile*n),x=T.length>1?(mx-q.p.x)/z+(i%n-(m-1)/2)*45:0,y=T.length>1?(my-q.p.y)/z-zeile*46:0;
+      q.g.children[1].setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)})`);q.g.children[0].setAttribute('d',`M${(x-6).toFixed(1)} ${(y-14).toFixed(1)}L0 0L${(x+6).toFixed(1)} ${(y-14).toFixed(1)}Z`);q.g.classList.toggle('eng',T.length>1)})}
+}
+// Bewegt jemand anderes eine Figur, gleitet sie an ihren neuen Platz
+let lauf=0;
+function gleite(){
+  cancelAnimationFrame(lauf);const W=L.map(f=>({f,a:{...steht.get(f.id)}})).filter(({f,a})=>a.x!==f.x||a.y!==f.y);if(!W.length)return;
+  const t0=performance.now(),los=t=>{const u=ruhig.matches?1:klemm((t-t0)/500,0,1),s=u*u*(3-2*u);for(const {f,a} of W)steht.set(f.id,{x:a.x+(f.x-a.x)*s,y:a.y+(f.y-a.y)*s});ordne();if(u<1)lauf=requestAnimationFrame(los)};los(t0);
+}
+// Linie mit Punkten und einem Schild am Ende
+function strecke(P,zeilen){
+  eWeg.textContent='';eMarke.textContent='';if(!P.length)return;
+  const d=P.map((p,i)=>`${i?'L':'M'}${p.x} ${p.y}`).join('');for(const k of['w1','w0'])el('path',{d,class:'fweg '+k},eWeg);
+  for(const p of P)setz(el('circle',{r:4},el('g',{class:'fmarke'},eMarke)).parentNode,p.x,p.y);
+  if(!zeilen)return;const p=P.at(-1),s=K.sicht,g=el('g',{class:'fmarke'},eMarke),T=zeilen.filter(Boolean).map((t,i)=>{const e=el('text',{class:i?'fo':'fm',y:0},null);e.textContent=t;return e});setz(g,p.x,p.y);
+  const r=el('rect',{},g);g.append(...T);const w=Math.max(...T.map(t=>t.getComputedTextLength()))+16,h=T.length>1?44:28,links=(p.x-s.x)/s.z+w+24>s.w/s.z,unten=(p.y-s.y)/s.z+h+20<s.h/s.z,x=links?-w-14:14,y=unten?10:-h-64;
+  for(const k in{x,y,width:w,height:h})r.setAttribute(k,{x,y,width:w,height:h}[k]);T.forEach((t,i)=>{t.setAttribute('x',x+8);t.setAttribute('y',y+(i?37:20))});
+}
+
+/* ---------- Ziehen ---------- */
+let klickWeg=false, unten=null;
+svg.addEventListener('pointerdown',e=>{
+  klickWeg=false;unten=[e.clientX,e.clientY];if(e.button||mess)return;const g=e.target.closest?.('.fig');if(!g||zug)return;
+  e.stopPropagation();const f=L.find(f=>f.id===g.dataset.fig),r=svg.getBoundingClientRect(),s=K.sicht,p=ort(f);$('tip').hidden=true;
+  zug={f,zeiger:e.pointerId,x0:e.clientX,y0:e.clientY,ab:[e.clientX-(r.left+(p.x-s.x)/s.z),e.clientY-(r.top+(p.y-s.y)/s.z)],von:{x:f.x,y:f.y},p:{x:f.x,y:f.y},weit:false};
+  try{svg.setPointerCapture(e.pointerId)}catch{}
+},true);
+addEventListener('pointermove',e=>{
+  if(mess&&e.pointerType==='mouse'&&!e.buttons)return messBild(messPunkt(e));
+  if(!zug||e.pointerId!==zug.zeiger)return;e.stopImmediatePropagation();
+  if(!zug.weit){if(Math.hypot(e.clientX-zug.x0,e.clientY-zug.y0)<6)return;if(!zug.f.mein){if(!zug.gesagt)F.sag('Diese Figur bewegt nur, wem sie gehört.');zug.gesagt=true;return}zug.weit=true;karte.classList.add('figzug');eFig.querySelector(`[data-fig="${CSS.escape(zug.f.id)}"]`)?.classList.add('zug')}
+  const p=drin(punktBei({clientX:e.clientX-zug.ab[0],clientY:e.clientY-zug.ab[1]})),o=rasten(p);zug.p=o?{x:o.x,y:o.y}:p;
+  ordne();strecke([zug.von,zug.p],[weite(laenge(zug.von,zug.p)),wo(zug.p)]);
+},true);
+const lass=e=>{
+  if(!zug||(e.pointerId!==undefined&&e.pointerId!==zug.zeiger))return;e.stopImmediatePropagation?.();const {f,p,weit,gesagt}=zug;klickWeg=true;karte.classList.remove('figzug');strecke([]);
+  if(weit&&e.type==='pointerup'){steht.set(f.id,p);unterwegs.set(f.id,p);zug=null;const an=()=>{if(unterwegs.get(f.id)===p)unterwegs.delete(f.id)};F.setze(f.id,p).then(()=>{an();zeichne()},e=>{an();fehler(e)});zeichne()}
+  else{zug=null;zeichne();if(e.type==='pointerup'&&!gesagt){an=f.id;oeffne(true);zeichne();T.querySelector('.an')?.scrollIntoView({block:'nearest'})}}
+};
+addEventListener('pointerup',lass,true);addEventListener('pointercancel',lass,true);
+svg.addEventListener('click',e=>{
+  if(klickWeg){klickWeg=false;e.stopPropagation();return}
+  if(!mess)return;e.stopPropagation();if(unten&&Math.hypot(e.clientX-unten[0],e.clientY-unten[1])>6)return;
+  if(e.detail>1){mess.fertig=mess.P.length>1;messBild();return}if(mess.fertig)mess={P:[]};mess.P.push(messPunkt(e));messBild();
+},true);
+svg.addEventListener('dblclick',e=>{if(mess||e.target.closest?.('.fig'))e.stopPropagation()},true);
+
+/* ---------- Messen ---------- */
+let mess=null;
+const messPunkt=e=>{const g=e.target.closest?.('.fig'),f=g&&L.find(f=>f.id===g.dataset.fig);if(f)return{x:f.x,y:f.y};const p=drin(punktBei(e)),o=rasten(p);return o?{x:o.x,y:o.y}:p};
+function messBild(maus){
+  if(!mess)return strecke([]);const P=mess.fertig||!maus||!mess.P.length?mess.P:[...mess.P,maus];if(P.length<2)return strecke(P);
+  const S=P.slice(1).map((p,i)=>laenge(P[i],p));strecke(P,[weite(S.reduce((a,b)=>a+b,0)),S.length>1?`letztes Stück ${weite(S.at(-1))}`:'Luftlinie'])}
+function messen(ein){if(ein)oeffne(false);mess=ein?{P:[]}:null;karte.classList.toggle('misst',ein);$('werk').children[1].setAttribute('aria-pressed',ein);messBild();if(ein)F.sag('Klicke auf der Karte zwei oder mehr Punkte an. Escape beendet das Messen.','info')}
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(zug)lass({type:'abbruch'});else if(mess)mess.P.length?(mess={P:[]},messBild()):messen(false);else if(!$('figtafel').hidden)oeffne(false)});
+
+/* ---------- Tafel mit allen Figuren ---------- */
+const werk=document.createElement('div');werk.id='werk';werk.innerHTML='<button data-fig-tu="tafel" aria-pressed="false" aria-controls="figtafel">Figuren</button><button data-fig-tu="messen" aria-pressed="false" title="Entfernungen messen">Messen</button>';karte.append(werk);
+const T=document.createElement('section');T.id='figtafel';T.hidden=true;T.setAttribute('aria-label','Figuren');
+T.innerHTML=`<header><b>Figuren</b><button data-fig-tu="zu">Schließen</button></header>${F.leitung?'<div id="figneu" hidden><h3>NSC dazusetzen</h3><input id="figsuche" type="search" placeholder="Name des Akteurs oder freier Name" aria-label="NSC suchen oder benennen" autocomplete="off"><div id="figtreffer"></div></div>':''}<div id="figliste"></div>`;karte.append(T);
+const kurz=f=>(f.name||'?').trim().slice(0,2).toUpperCase(), bild=f=>f.bild?`<img src="${esc(f.bild)}" alt="" data-kurz="${esc(kurz(f))}">`:`<i>${esc(kurz(f))}</i>`;
+T.addEventListener('error',e=>{if(!e.target.dataset?.kurz)return;const i=document.createElement('i');i.textContent=e.target.dataset.kurz;e.target.replaceWith(i)},true);
+const knopf=(tu,id,t)=>`<button data-fig-tu="${tu}" data-id="${esc(id)}">${esc(t)}</button>`;
+function zeile(f){
+  const o=K.ort, dort=o&&f.da&&Math.hypot(o.x-f.x,o.y-f.y)<.02, name=esc(f.name||'Unbekannt');
+  const text=f.da?`<button class="fw" data-fig-tu="hin" data-id="${esc(f.id)}" title="Auf der Karte zeigen"><b>${name}</b><small>${esc(wo(f))}</small></button>`:`<span class="fw"><b>${name}</b><small>Nicht auf der Karte</small></span>`;
+  const tu=!f.mein?'':(f.da?'':knopf('setze',f.id,'Auf die Karte'))+(o&&!dort?knopf('dorthin',f.id,`Zu: ${o.n.length>22?o.n.slice(0,21)+'…':o.n}`):'')+(f.da&&F.leitung&&!f.spieler&&K.leit?knopf(f.verborgen?'zeige':'verbirg',f.id,f.verborgen?'Spielern zeigen':'Verbergen'):'')+(f.da?knopf('weg',f.id,'Entfernen'):'');
+  return`<div class="fzeile${an===f.id?' an':''}">${bild(f)}${text}${tu?`<div class="ft">${tu}</div>`:''}</div>`}
+function tafel(){
+  const A=F.eigene(),ich=new Set(A.map(f=>f.id)),B=L.filter(f=>!ich.has(f.id)&&f.spieler),N=L.filter(f=>!ich.has(f.id)&&!f.spieler);
+  $('figliste').innerHTML=(A.length?`<h3>${F.leitung?'Charaktere der Spieler':'Deine Figuren'}</h3>${A.map(zeile).join('')}`:`<p>${F.leitung?'Noch hat kein Spieler einen Charakter. Das stellst du in Foundry in der Benutzerkonfiguration des Spielers ein.':'Dir ist noch kein Charakter zugewiesen. Das stellt die Spielleitung in Foundry in deiner Benutzerkonfiguration ein.'}</p>`)
+    +(B.length?`<h3>${F.leitung?'Weitere Figuren von Spielern':'Andere aus der Runde'}</h3>${B.map(zeile).join('')}`:'')+(N.length?`<h3>${F.leitung?'NSCs':'Sonst auf der Karte'}</h3>${N.map(zeile).join('')}`:'')
+    +(F.leitung&&!K.leit?'<p>NSCs setzt du in „Leitung“ dazu. Verborgene siehst du auch nur dort.</p>':'')+(L.some(f=>f.mein)?'<p>Zieh eine Figur auf der Karte, um sie zu bewegen.</p>':'');
+  if(F.leitung){$('figneu').hidden=!K.leit;treffer()}
+}
+function treffer(){const q=$('figsuche').value.trim(),A=F.suche(q);$('figtreffer').innerHTML=q?A.map(f=>`<div class="fzeile">${bild(f)}<span class="fw"><b>${esc(f.name)}</b></span><div class="ft">${knopf('nsc',f.id,'Verborgen dazusetzen')}</div></div>`).join('')+`<p>${knopf('frei','',`„${q.slice(0,40)}“ ohne Akteur dazusetzen`)}</p>`:''}
+function oeffne(ein){T.hidden=!ein;karte.classList.toggle('figoffen',ein);if(ein&&mess)messen(false);werk.children[0].setAttribute('aria-pressed',ein);if(ein)tafel();else if(an){an=null;zeichne()}}
+// Versatz in Pixeln von der Kartenmitte zur Mitte dessen, was die Tafel frei lässt
+function versatz(){if(T.hidden)return[0,0];const r=svg.getBoundingClientRect(),t=T.getBoundingClientRect(),l=t.left-r.left,o=t.top-r.top;return l>150?[(l-r.width)/2,0]:o>150?[0,(o-r.height)/2]:[0,0]}
+const fliege=(x,y)=>{const z=Math.min(K.sicht.z,.2),[a,b]=versatz();K.flieg(x-a*z,y-b*z,z)};
+const mitte=()=>{if(K.ort)return{x:K.ort.x,y:K.ort.y};const s=K.sicht,[a,b]=versatz(),p={x:s.cx+a*s.z,y:s.cy+b*s.z};return gebiet(p)?p:naechster(p,1/0)}; // neue Figuren stehen am gewählten Ort oder in der Mitte des sichtbaren Ausschnitts. Liegt dort nur Umland, beim nächsten Ort
+const TU={
+  tafel(){oeffne(T.hidden)}, zu(){oeffne(false)}, messen(){messen(!mess)},
+  hin(id){const f=L.find(f=>f.id===id);if(!f)return;an=id;zeichne();fliege(f.x,f.y)},
+  setze(id){an=id;return F.setze(id,drin(mitte()))}, dorthin(id){const o=K.ort;an=id;return F.setze(id,o).then(()=>fliege(o.x,o.y))},
+  verbirg(id){return F.verbirg(id,true)}, zeige(id){return F.verbirg(id,false)}, weg(id){if(an===id)an=null;return F.weg(id)},
+  nsc(id){$('figsuche').value='';an=id;return F.setze(id,drin(mitte()),true)}, frei(){const n=$('figsuche').value;$('figsuche').value='';return F.neu(n,drin(mitte()),true)}
+};
+karte.addEventListener('click',async e=>{const b=e.target.closest('[data-fig-tu]');if(!b)return;const tastatur=!e.detail,id=b.dataset.id;try{await TU[b.dataset.figTu](id);zeichne();if(tastatur&&id&&!b.isConnected)T.querySelector(`[data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true})}catch(e){fehler(e)}});
+$('figsuche')?.addEventListener('input',treffer);
+
+/* ---------- Akteure aus der Seitenleiste von Foundry auf die Karte ziehen ---------- */
+karte.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('text/plain')){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
+karte.addEventListener('drop',async e=>{
+  let d;try{d=JSON.parse(e.dataTransfer.getData('text/plain'))}catch{return}if(d?.type!=='Actor')return;e.preventDefault();
+  const m=/^Actor\.(\w+)$/.exec(d.uuid??''),f=m&&F.kenne(m[1]);if(!f)return F.sag('Dieser Akteur liegt nicht in der Welt. Bitte importiere ihn zuerst aus dem Kompendium.');
+  if(!f.mein)return F.sag('Dieser Akteur gehört dir nicht.');if(F.leitung&&!f.spieler&&!f.da&&!K.leit)return F.sag('NSCs setzt du in „Leitung“ auf die Karte. Dort sind sie für die Spieler erst einmal verborgen.');
+  const p=drin(punktBei(e)),o=rasten(p);an=f.id;try{await F.setze(f.id,o??p,f.da||f.spieler?undefined:true);zeichne()}catch(e){fehler(e)}
+});
+
+K.beiSicht=()=>{if(K.sicht.z!==zStand)ordne()};K.beiSeite=zeichne;
+F.hoere(zeichne);zeichne();
+}

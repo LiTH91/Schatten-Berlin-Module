@@ -19,6 +19,8 @@ Der Knopf mit den Hochhäusern steht links bei den Token-Werkzeugen und ein zwei
 
 - Karte mit Bezirken, Straßennetz, Bahnlinien und den Namen der Orte
 - Suche, Filter nach Art des Ortes und vier Färbungen der Bezirke
+- Eigene Figuren: Jeder Spieler bewegt seinen Charakter, die Spielleitung alle. NSCs kann sie vor den Spielern verbergen.
+- Entfernungen in Kilometern, beim Ziehen einer Figur und mit „Messen“
 - Datum für alle und Notizen für die Spielleitung, gespeichert in der Welt
 
 Texte, Bilder und Grundrisse aus den Quellenbüchern sind **nicht** enthalten und werden hier auch nicht angeboten. Sie kommen aus einem eigenen Paket, das die Spielleitung in der Karte über „Paket laden“ einspielt. Ohne Paket zeigt die Karte Namen, Lage und Farben.

@@ -1,6 +1,7 @@
 // Schatten-Berlin in Foundry: ein Knopf für alle öffnet die Karte in einem Fenster. Die Karte läuft für sich in einem iframe.
 import {SEITE,SKRIPTE} from './karte/seite.js';
 import {ladePaket} from './paket.js';
+import {figuren} from './figuren.js';
 
 const ID='schatten-berlin-karte', ORT=new URL('.',import.meta.url).href; // so stimmt der Pfad auch hinter einem Vorsatz oder bei einem Anbieter
 const {ApplicationV2}=foundry.applications.api;
@@ -24,6 +25,8 @@ const speicher={
   collection:()=>({onSnapshot(f){hoerer.add(f);queueMicrotask(()=>f(stand()));return()=>hoerer.delete(f)}}),
   doc(pfad){const id=pfad.split('/')[1];return{set:d=>id==='stand'?schreibe(()=>game.settings.set(ID,'datum',d.datum)):notiz(id,d),delete:()=>notiz(id,null)}}
 };
+
+const FIGUREN=figuren(ID,schreibe);
 
 /* ---------- Paket mit Texten und Bildern. Es liegt bei der Welt, nicht im Modul, und übersteht so jede Aktualisierung. ---------- */
 const paket=()=>{const P=game.settings.get(ID,'paket');return P?.dateien?.['spiel.json']?P:null};
@@ -51,14 +54,14 @@ class Karte extends ApplicationV2{
   _replaceHTML({P,daten},inhalt){
     if(this.rahmen)return; // einmal geladen, bleibt sie, wie sie ist
     const i=inhalt.ownerDocument.createElement('iframe'), skript=f=>`<script src="${ORT}karte/${f}"><\/script>`;
-    this.bruecke={spiel:!game.user.isGM,vor:`${game.world.id}.`,use:async n=>n==='db'?speicher:null,paket:P?.stand??null,daten,lade};
+    this.bruecke={spiel:!game.user.isGM,vor:`${game.world.id}.`,use:async n=>n==='db'?speicher:null,paket:P?.stand??null,daten,lade,figuren:FIGUREN.fuerKarte};
     i.title='Karte von Berlin 2080';i.sbBruecke=this.bruecke;
     i.sbBilder=new Proxy({},{get:(_,f)=>typeof f==='string'&&P?adresse(P.dateien[f.includes('/')?f:'bilder/'+f]??''):undefined});
     i.srcdoc=SEITE.replaceAll('{{ORT}}',`${ORT}karte/`).replace('{{SKRIPTE}}',()=>'<script>window.BRUECKE=frameElement.sbBruecke;window.BILDER=frameElement.sbBilder<\/script>'+SKRIPTE.map(skript).join(''));
     inhalt.replaceChildren(i);
   }
   // Nach einem neuen Paket: dieselbe Karte noch einmal, jetzt mit Texten
-  async neu(){this.sichern();hoerer.clear();this.rahmen?.remove();await this.render({force:true})}
+  async neu(){this.sichern();hoerer.clear();FIGUREN.leeren();this.rahmen?.remove();await this.render({force:true})}
   sichern(){try{this.bruecke?.sichern?.()}catch{}}
   async _onFirstRender(...a){
     await super._onFirstRender?.(...a);const E=this.element, W=E.ownerDocument.defaultView;
@@ -68,7 +71,7 @@ class Karte extends ApplicationV2{
       for(const t of['pointerup','pointercancel','blur'])W.addEventListener(t,los,true);
     },true);
   }
-  async close(o){this.sichern();hoerer.clear();return super.close(o)}
+  async close(o){this.sichern();hoerer.clear();FIGUREN.leeren();return super.close(o)}
 }
 const offen=()=>foundry.applications.instances.get(ID);
 async function oeffnen(){
@@ -88,6 +91,7 @@ Hooks.once('init',()=>{
   game.settings.register(ID,'spieler',{name:'Spieler dürfen die Karte öffnen',hint:'Spieler sehen nie die Geheimnisse, deine Notizen oder die Grundrisse.',scope:'world',config:true,type:Boolean,default:true,onChange:an=>{if(!an&&!game.user.isGM)offen()?.close()}});
   game.settings.register(ID,'datum',{scope:'world',config:false,type:String,default:'2080-12-24',onChange:melde});
   game.settings.register(ID,'notizen',{scope:'world',config:false,type:Object,default:{},onChange:melde});
+  game.settings.register(ID,'figuren',{scope:'world',config:false,type:Object,default:{},onChange:()=>FIGUREN.melde()}); // nur die ohne Akteur
   game.settings.register(ID,'paket',{scope:'world',config:false,type:Object,default:{},onChange:()=>{offen()?.neu()}});
   game.keybindings?.register(ID,'oeffnen',{name:'Schatten-Berlin öffnen oder schließen',editable:[],onDown:()=>{knopf();return true}});
 });

@@ -165,7 +165,7 @@ function setzSicht(x,y,z){ // z = Karteneinheiten je Pixel, x und y = Mitte
   sicht={x:x-w/2,y:y-h/2,w,h,z,cx:x,cy:y};
   svg.setAttribute('viewBox',`${sicht.x} ${sicht.y} ${w} ${h}`);svg.style.setProperty('--z',z);svg.style.setProperty('--f',(.04+.15*Math.min(1,Math.sqrt(z/.6))).toFixed(3));svg.classList.toggle('nah',z<.42);svg.classList.toggle('fern',z>2.2);svg.classList.toggle('ueberblick',ueberblick());
   zuegeWeg();if(!lichtTakt)lichtTakt=requestAnimationFrame(schiebe);
-  if(!takt)takt=requestAnimationFrame(()=>{takt=0;if(druckt)spaeter=true;else{punkte();beschriften()}});
+  if(!takt)takt=requestAnimationFrame(()=>{takt=0;KARTE.beiSicht?.();if(druckt)spaeter=true;else{punkte();beschriften()}});
 }
 // Die Lichter liegen als Bild unter der Karte, rundum etwas größer als der Ausschnitt. In Bewegung wird das Bild nur mitgeschoben und selten neu gemalt, im Stillstand scharf.
 let lichtTakt=0, lichtRuhe=0, minuten=0, lbild=null, gemalt=0, geschoben=0;const LRAND=90;
@@ -188,7 +188,9 @@ function zugfaehrt(){
     return{offset:Math.min(1,a/k.w),opacity:!i||i===T.length-1||p[2]?0:1,transform:`translate(${((p[0]-s.x)/s.z).toFixed(1)}px,${((p[1]-s.y)/s.z).toFixed(1)}px) rotate(${w.toFixed(3)}rad)`}});
   const f=e.animate(F,{duration:klemm(k.w*(s.z<.1?15:24),2500,26000)});zuege.add(f);f.onfinish=f.oncancel=()=>{zuege.delete(f);e.remove()};
 }
-window.KARTE={flieg:(...a)=>flieg(...a),setz:(...a)=>setzSicht(...a),zug:()=>zugfaehrt(),get sicht(){return sicht}};
+window.KARTE={flieg:(...a)=>flieg(...a),setz:(...a)=>setzSicht(...a),zug:()=>zugfaehrt(),get sicht(){return sicht},
+  // Für die Figuren im Foundry-Fenster: gewählter Ort, Ansicht und zwei Rufe, wenn sich Ausschnitt oder Seite ändern
+  get ort(){const [a,id]=teile(hier());return a==='ort'?ortVon.get(id):null},get leit(){return leit()},beiSicht:null,beiSeite:null};
 const halt=()=>{cancelAnimationFrame(flug);flug=0;ziel=rad=null};
 const ruhig=matchMedia('(prefers-reduced-motion:reduce)'); // wer weniger Bewegung will, bekommt keine
 function flieg(x,y,z){
@@ -298,7 +300,7 @@ function beschriften(){const H0=ueberblick()?[]:haufen;
     for(const h of H0)box.push([h.x-13*z,h.y-13*z,h.x+13*z,h.y+13*z]);
     for(const h of H0){const o=h.o[0];if(h.o.length>1||(a==='ort'&&o.id===id)||o.x<sicht.x||o.x>sicht.x+sicht.w||o.y<sicht.y||o.y>sicht.y+sicht.h)continue;
       const w=(o.n.length*6.6+6)*z;for(const s of[1,-1])if(frei(o.x+s*(15*z+w/2),o.y,w,17*z)){const g=el('g',{class:'sch','data-geh':'ort/'+o.id},eb.txt);setz(g,o.x,o.y);el('text',{x:s*15,y:5,class:s>0?'pn':'pn li'},g).textContent=o.n;break}}}
-  if(z<.15)for(const [n,x,y,l] of BAHN.st){if(x<sicht.x||x>sicht.x+sicht.w||y<sicht.y||y>sicht.y+sicht.h)continue;const w=(Math.max(n.length*6.2,l.length*6)+8)*z;for(const [s,dy] of[[1,0],[-1,0],[1,18],[-1,18]])if(frei(x+s*(9*z+w/2),y+dy*z,w,26*z)){const g=el('g',{class:'sch hn'},eb.hst);setz(g,x,y);el('text',{x:s*9,y:dy+1,class:s>0?'pn':'pn li'},g).textContent=n;el('text',{x:s*9,y:dy+13,class:s>0?'hl':'hl li'},g).textContent=l;break}}
+  if(z<.15)for(const [n,x,y,l] of BAHN.st){if(!l||x<sicht.x||x>sicht.x+sicht.w||y<sicht.y||y>sicht.y+sicht.h)continue;const w=(Math.max(n.length*6.2,l.length*6)+8)*z;for(const [s,dy] of[[1,0],[-1,0],[1,18],[-1,18]])if(frei(x+s*(9*z+w/2),y+dy*z,w,26*z)){const g=el('g',{class:'sch hn'},eb.hst);setz(g,x,y);if(n)el('text',{x:s*9,y:dy+1,class:s>0?'pn':'pn li'},g).textContent=n;el('text',{x:s*9,y:dy+(n?13:5),class:s>0?'hl':'hl li'},g).textContent=l;break}}
 }
 const misch=(a,b,t)=>{const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),x=p(a),y=p(b);return'#'+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,'0')).join('')};
 const STUFEN=['AAA','AA','A','B','C','D','E','Z'], siWert=b=>{const l=BEZIRKE[b].si.split(' bis ').map(s=>STUFEN.indexOf(s));return l.reduce((a,c)=>a+c,0)/l.length}, siFarbe=w=>w<3.5?misch('#4fa59a','#d6a532',w/3.5):misch('#d6a532','#b3202f',(w-3.5)/3.5);
@@ -500,7 +502,7 @@ function zeichne(oben,m){
   if(oben&&!V.q&&!ruhig.matches)T.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:160,easing:'ease-out'});
   T.querySelectorAll('details').forEach(d=>{if(auf.has(d.querySelector('b').textContent))d.open=true});
   if(!oben||m){T.scrollTop=y;if(sel){const x=$('notiz');x?.focus({preventScroll:true});x?.setSelectionRange(...sel)}}else T.scrollTop=0;
-  kopf();faerben();
+  kopf();faerben();KARTE.beiSeite?.();
 }
 const tagText=d=>new Date(d+'T00:00:00Z').toLocaleDateString('de-DE',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long',year:'numeric'});
 function kopf(){
