@@ -1,7 +1,7 @@
 // Die privaten Pakete: je eine ZIP-Datei, eine mit Texten, Bildern und Grundrissen, eine mit den spielbaren Karten. Entpackt wird im Browser, hochgeladen über Foundrys eigene Dateiverwaltung.
 const ARTEN={
   'schatten-berlin':{passt:/^(?:spiel\.json|leitung\.json|(?:bilder|plaene)\/[\w-]+\.webp)$/,muss:['spiel.json','leitung.json'],ordner:['bilder','plaene'],unter:''},
-  'schatten-berlin-karten':{passt:/^(?:karten\.json|(?:karten|tueren)\/[\w-]+\.webp)$/,muss:['karten.json'],ordner:['karten','tueren'],unter:'/karten',format:2}
+  'schatten-berlin-karten':{passt:/^(?:karten\.json|(?:karten|tueren)\/[\w-]+\.webp)$/,muss:['karten.json'],ordner:['karten','tueren'],unter:'/karten',format:3}
 }, GROESSTE=12e6;
 const nein=t=>{throw new Error(t)};
 

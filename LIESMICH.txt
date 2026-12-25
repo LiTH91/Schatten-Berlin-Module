@@ -1,4 +1,4 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.7.2, Stufe 3)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.7.3, Stufe 3)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
 Von selbst legt das Modul keine Szenen und keine Journale an.
@@ -76,10 +76,14 @@ Spielbare Karten (brauchen Foundry 14)
   Legende. Das Journal sieht zuerst nur die Spielleitung, seine Seiten hängen als Pins auf der Karte.
 - Bringt ein neueres Kartenpaket andere Texte mit, fragt Foundry nach dem Laden, ob es sie in den vorhandenen Journalen
   ersetzen soll. Die Pins bleiben, eigene zusätzliche Seiten auch.
-- Treppen sind am Boden leicht orange eingefärbt, Aufzüge türkis. Betritt eine Figur so ein Feld, fragt Foundry nach der
-  Ebene. Die Felder sind normale Foundry-Zeichnungen, die Spielleitung kann sie ändern oder löschen.
-- Enthalten sind Schrapnell, Blauer Engel, Kasbah, Das Babylon und das Vesuv-Automatencasino. Das Kartenpaket braucht
-  mindestens Fassung 3.7.0 des Moduls, also zuerst das Modul aktualisieren und dann das Paket laden.
+- Treppen und Leitern sind am Boden leicht orange eingefärbt, Aufzüge türkis. Betritt eine Figur so ein Feld, fragt
+  Foundry nach der Ebene. Die Felder sind normale Foundry-Zeichnungen, die Spielleitung kann sie ändern oder löschen.
+  Bei verborgenen Zugängen sieht nur sie die Markierung.
+- Enthalten sind Schrapnell, Blauer Engel, Kasbah, Das Babylon und das Vesuv-Automatencasino, dazu drei ganze Gelände mit
+  mehreren Karten: die Emma-Goldman-Schule (4), der Spreeland Funpark (5) und die Osramhöfe (10).
+- Bei einem Gelände stehen alle Karten in "Leitung" auf der Seite des Orts zum Aufklappen, jede mit "Für mich" und
+  "Für alle" zum Öffnen. Kommt dort eine Figur an, geht die Übersichtskarte auf: Schulhof, Platz des Funparks oder Hof I.
+- Das Kartenpaket braucht mindestens Fassung 3.7.3 des Moduls, also zuerst das Modul aktualisieren und dann das Paket laden.
 - Vorhänge versperren den Blick, aber nicht den Weg. Geheimtüren sieht nur die Spielleitung, sie öffnet sie mit einem
   Klick auf das Türzeichen. Milchglas lässt Licht durch, aber keinen Blick.
 - Im Ordner "Schatten-Berlin" steht hinter dem Namen "(spielbar)" oder "(Grundriss)". Szenen aus älteren Fassungen, die

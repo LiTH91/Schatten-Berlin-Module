@@ -19,10 +19,10 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,fenster}){
     if(wer&&!wer.includes(game.user.id))return;const z=game.scenes.get(s);if(!z)return;
     fenster()?.minimize();if(zeig&&game.scenes.viewed?.id!==s)z.view();
   }
+  const fuerAlle=async s=>{const schon=s.active;if(!schon)await s.activate();return ruf(s.id,null,schon)}; // eine schon aktive Szene holt Foundry nicht noch einmal nach vorn
   async function oeffne(ort,nurDort){
     const v=alle()[ort];if(!v)return;const s=szene(v.s);
-    if(nurDort)return ruf(s.id,[...new Set([game.user.id,...dort(v).flatMap(a=>figuren.nutzer(a).map(u=>u.id))])],true);
-    const schon=s.active;if(!schon)await s.activate();return ruf(s.id,null,schon); // eine schon aktive Szene holt Foundry nicht noch einmal nach vorn
+    return nurDort?ruf(s.id,[...new Set([game.user.id,...dort(v).flatMap(a=>figuren.nutzer(a).map(u=>u.id))])],true):fuerAlle(s);
   }
   const meldeFehler=e=>{console.error(ID,e);ui.notifications.error(e.message)};
   async function frage(ort){
@@ -74,14 +74,16 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,fenster}){
   }
   async function alleKarten(){
     const L=await karten.liste();if(!L.length)throw new Error('Es ist noch kein Kartenpaket geladen. Lade „schatten-berlin-karten.zip“ in der Karte unter „Leitung“ und „Stadt“.');
-    let neu=0;for(const k of L){const o=orte.find(o=>o.nr===k.nr);if(o&&(await spielbar(o,k.id)).neu)neu++}
-    ui.notifications.info(neu?`${neu===1?'Eine spielbare Karte ist':neu+' spielbare Karten sind'} angelegt und mit dem Ort verknüpft. Im Ordner „Schatten-Berlin“ steht hinter dem Namen „(spielbar)“.`:'Alle spielbaren Karten sind schon da.');return neu;
+    const M=L.map(k=>({k,o:orte.find(o=>o.nr===k.nr)})).filter(m=>m.o), n=M.filter(m=>!karten.szene(m.k.id)).length, b=n>1?ui.notifications.info(`${n} Karten werden angelegt.`,{progress:true}):null; // Balken, denn viele Karten dauern
+    let neu=0;try{for(const {k,o} of M){if(!karten.szene(k.id))b?.update?.({pct:neu/n,message:`Karte ${neu+1} von ${n} wird angelegt: ${k.name}`});if((await spielbar(o,k.id)).neu)neu++}}finally{b?.update?.({pct:1})}
+    ui.notifications.info(neu?`${neu===1?'Eine spielbare Karte ist':neu+' spielbare Karten sind'} angelegt und am Ort auf der Karte verknüpft. Im Ordner „Schatten-Berlin“ steht hinter dem Namen „(spielbar)“.`:'Alle spielbaren Karten sind schon da.');return neu;
   }
   const bereit=()=>new Promise((ja,nein)=>{if(plaene.length)return ja();const z=setTimeout(()=>nein(new Error('Die Karte ist nicht rechtzeitig fertig geworden. Bitte versuch es noch einmal.')),30000);fertig=()=>{clearTimeout(z);ja()}});
 
   return{melde,gerufen,bereit,grundrisse,alleKarten,leeren(){hoerer.clear();plaene=[]},fuerKarte:{
     plaene(P,O){plaene=P;orte=O;fertig?.();fertig=null;namen().catch(e=>console.error(ID,e))}, grundrisse,
     karten:()=>karten.liste(), hatKarte:id=>!!karten.szene(id), alleKarten, spielbar,
+    async karteAnsehen(id){await karten.szene(id).view();fenster()?.minimize()}, karteOeffnen:id=>fuerAlle(karten.szene(id)),
     hoere(f){hoerer.add(f)}, sag:(t,art='info')=>ui.notifications[art](t),
     alle:()=>Object.entries(alle()).map(([ort,v])=>({ort,...v,szene:game.scenes.get(v.s)?.name??'',spielbar:!!game.scenes.get(v.s)?.getFlag(ID,'karte')})),
     liste:()=>game.scenes.map(s=>({id:s.id,name:s.name})).sort((a,b)=>a.name.localeCompare(b.name,'de')),

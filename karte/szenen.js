@@ -5,6 +5,9 @@ const S=BRUECKE.szenen, K=window.KARTE, {el,setz,esc,punktBei,naechster,karte,eb
 let karten=[]; // Orte mit spielbarer Karte im Kartenpaket
 const marken=el('g',{});ebene.prepend(marken);
 const knopf=(tu,t,v='')=>`<button data-sz="${tu}" data-v="${esc(v)}">${esc(t)}</button>`;
+// Große Gelände haben mehrere Karten: je Zeile eine, der gemeinsame Anfang des Namens steht nicht jedes Mal davor
+let auf=false; // bleibt offen, wenn sich etwas ändert
+const mehrere=L=>`<details${auf?' open':''}><summary>${L.length} spielbare Karten</summary><ul>${L.map(k=>`<li><span>${esc(k.name.replace(/^[^:]+: /,''))}</span>${S.hatKarte(k.id)?knopf('karteIch','Für mich',k.id)+knopf('karteAlle','Für alle',k.id):knopf('spielbar','Anlegen',k.id)}</li>`).join('')}</ul></details>`;
 function zeichne(){
   const A=S.alle();marken.textContent='';if(K.leit)for(const v of A)setz(el('path',{d:'M-17-17H13L17-13V17H-17Z'},el('g',{class:'fmarke szmarke'},marken)).parentNode,v.x,v.y);
   document.getElementById('szene')?.remove();const o=K.ort, h=T.querySelector('h2');if(!K.leit)return;
@@ -12,9 +15,9 @@ function zeichne(){
     const neu=karten.filter(k=>!S.hatKarte(k.id)).length;
     if(h?.textContent==='Stadt'&&karten.length){const s=document.createElement('section');s.id='szene';s.innerHTML=`<b>Spielbare Karten in Foundry</b><p>${karten.length-neu} von ${karten.length} ${karten.length===1?'ist':'sind'} als Szene angelegt.</p>${neu?`<div>${knopf('karten','Alle spielbaren Karten anlegen')}</div>`:''}`;h.after(s)}
     if(h?.textContent==='Grundrisse'){const s=document.createElement('section');s.id='szene';s.innerHTML=`<b>Szenen in Foundry</b><p>Legt jeden Plan im richtigen Maßstab als Szene an und verknüpft ihn mit seinem Ort.</p><div>${knopf('alle','Alle Grundrisse als Szenen anlegen')}</div>`;h.after(s)}return}
-  const v=A.find(v=>v.ort===o.id), plan=Object.keys(PLAENE).find(k=>PLAENE[k][2]===o.nr), spiel=karten.find(k=>k.nr===o.nr), s=document.createElement('section');s.id='szene';
-  s.innerHTML=`<b>Szene in Foundry</b>${v?`<p>${v.szene?esc(v.szene):'Die verknüpfte Szene gibt es nicht mehr.'}</p><div>${v.szene?knopf('ansehen','Nur für mich öffnen')+knopf('oeffne','Für alle öffnen'):''}${knopf('loese','Verknüpfung lösen')}${spiel&&!v.spielbar?knopf('spielbar','Spielbare Karte anlegen',spiel.id):''}</div>`
-    :`<p>Kommt hier die Figur eines Spielers an, fragt dich Foundry, ob die Szene aufgehen soll.</p><select id="szenenwahl" aria-label="Szene für diesen Ort"><option value="">Szene wählen</option>${S.liste().map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select>${plan||spiel?`<div>${spiel?knopf('spielbar','Spielbare Karte anlegen',spiel.id):''}${plan?knopf('plan','Grundriss als Szene anlegen',plan):''}</div>`:''}`}`;
+  const v=A.find(v=>v.ort===o.id), plan=Object.keys(PLAENE).find(k=>PLAENE[k][2]===o.nr), spiel=karten.filter(k=>k.nr===o.nr), eine=spiel.length===1?spiel[0]:null, s=document.createElement('section');s.id='szene';
+  s.innerHTML=`<b>Szene in Foundry</b>${v?`<p>${v.szene?esc(v.szene):'Die verknüpfte Szene gibt es nicht mehr.'}</p><div>${v.szene?knopf('ansehen','Nur für mich öffnen')+knopf('oeffne','Für alle öffnen'):''}${knopf('loese','Verknüpfung lösen')}${eine&&!v.spielbar?knopf('spielbar','Spielbare Karte anlegen',eine.id):''}</div>`
+    :`<p>Kommt hier die Figur eines Spielers an, fragt dich Foundry, ob die Szene aufgehen soll.</p><select id="szenenwahl" aria-label="Szene für diesen Ort"><option value="">Szene wählen</option>${S.liste().map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select>${plan||eine?`<div>${eine?knopf('spielbar','Spielbare Karte anlegen',eine.id):''}${plan?knopf('plan','Grundriss als Szene anlegen',plan):''}</div>`:''}`}${spiel.length>1?mehrere(spiel):''}`;
   (T.querySelector('.titel+p')??T.querySelector('.titel')??T.firstElementChild).after(s);
 }
 const versuch=async f=>{try{await f();zeichne()}catch(e){S.sag(e?.message||'Das hat nicht geklappt.','error');zeichne()}};
@@ -23,9 +26,11 @@ const TU={
   alle:()=>S.grundrisse(), karten:()=>S.alleKarten(),
   ansehen:o=>S.ansehen(o.id), oeffne:o=>S.oeffne(o.id), loese:o=>S.loese(o.id),
   async spielbar(o,k){const {name,neu}=await S.spielbar(o,k);S.sag(neu?`Die Szene „${name}“ ist angelegt, mit Wänden, Türen, Licht und einem Journal, das nur du siehst.`:`Die Szene „${name}“ gibt es schon.`)},
+  karteIch:(o,k)=>S.karteAnsehen(k), karteAlle:(o,k)=>S.karteOeffnen(k),
   async plan(o,k){const n=await S.plan(o,PLAENE[k][1],PLAENE[k][0]);S.sag(`Die Szene „${n}“ ist angelegt und mit ${o.n} verknüpft. Auf dem Plan stehen auch Legende und Beschriftung, sieh ihn dir an, bevor die Spieler ihn sehen.`)}
 };
 T.addEventListener('click',e=>{const b=e.target.closest('[data-sz]'),o=K.ort;if(!b)return;b.disabled=true;versuch(()=>TU[b.dataset.sz](o,b.dataset.v))});
+T.addEventListener('click',e=>{const d=e.target.closest('#szene summary')?.parentNode;if(d)auf=!d.open});
 T.addEventListener('change',e=>{if(e.target.id==='szenenwahl'&&e.target.value&&K.ort)verbinde(K.ort,e.target.value)});
 // Szene aus der Seitenleiste von Foundry auf einen Ort oder auf seine Seite ziehen
 T.addEventListener('dragover',e=>{if(K.ort&&e.dataTransfer?.types.includes('text/plain')&&!e.target.closest('textarea'))e.preventDefault()});

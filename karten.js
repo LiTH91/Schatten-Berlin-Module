@@ -22,10 +22,11 @@ export function karten(ID,{paket}){
     return getDocumentClass('JournalEntry').create({name:k.name,folder:(await ordner('JournalEntry')).id,ownership:{default:0},pages:P,flags:{[ID]:{karte:ort,texte:stempel(k)}}});
   }
   const TUER={latte:'woodCreaky',innen:'woodBasic',stahl:'metal',feuer:'industrial',glas:'slidingModern',edel:'woodBasic',weiss:'woodBasic',milch:'slidingModern'};
-  // Treppen und Aufzüge sind am Boden leicht eingefärbt und beschriftet: je Ebene eine Zeichnung, die unter den Figuren liegt und erst mit dem Raum sichtbar wird
+  // Treppen, Leitern und Aufzüge sind am Boden leicht eingefärbt und beschriftet: je Ebene eine Zeichnung, die unter den Figuren liegt und erst mit dem Raum
+  // sichtbar wird. Bei einem verborgenen Zugang sieht sie nur der GM.
   const zonen=(regionen,ebenen)=>[...regionen].filter(r=>[...r.behaviors].some(b=>b.type==='changeLevel')).flatMap(r=>{
-    const text=/aufzug/i.test(r.name)?'Aufzug':'Treppe', farbe=text==='Aufzug'?'#2be4f0':'#ffb02e', gilt=new Set(r.levels), {x,y,width,height}=r.shapes[0];
-    return[...ebenen].filter(l=>gilt.has(l._id)).map(l=>({name:r.name,x,y,shape:{type:'r',width,height},levels:[l._id],elevation:l.elevation.bottom,interface:false,locked:true,
+    const text=/aufzug/i.test(r.name)?'Aufzug':/^(?:leiter|seil)\b/i.test(r.name)?r.name.split(' ')[0]:'Treppe', farbe=text==='Aufzug'?'#2be4f0':'#ffb02e', gilt=new Set(r.levels), {x,y,width,height}=r.shapes[0];
+    return[...ebenen].filter(l=>gilt.has(l._id)).map(l=>({name:r.name,x,y,shape:{type:'r',width,height},levels:[l._id],elevation:l.elevation.bottom,interface:false,locked:true,hidden:!!r.flags?.[ID]?.geheim,
       fillType:CONST.DRAWING_FILL_TYPES.SOLID,fillColor:farbe,fillAlpha:.2,strokeWidth:3,strokeColor:farbe,strokeAlpha:.7,
       text,fontSize:Math.round(Math.max(14,Math.min(30,width/4))),textColor:'#ffffff',textAlpha:.85,flags:{[ID]:{zone:true}}}));
   });
@@ -43,7 +44,7 @@ export function karten(ID,{paket}){
       for(const [x,y,nr] of E.pins){const s=j.pages.find(p=>p.name===nr||p.name.startsWith(nr+' '));if(s)notizen.push({entryId:j.id,pageId:s.id,x,y,levels:L,elevation:E.unten,iconSize:40,fontSize:24,text:s.name,texture:{src:'icons/svg/book.svg'}})}
     }
     const ebenen=k.ebenen.map((E,i)=>({_id:e(E.id),name:E.name,sort:i*1000,elevation:{bottom:E.unten,top:E.oben},background:{src:datei(E.bild),color:'#0c0c10'}}));
-    const regionen=k.uebergaenge.map(u=>({name:u.name,color:'#2be4f0',levels:u.ebenen.map(e),shapes:[{type:'rectangle',x:u.x,y:u.y,width:u.b,height:u.h}],behaviors:[{name:'Ebene wechseln',type:'changeLevel',system:{movementActions:Object.keys(CONFIG.Token?.movement?.actions??{}).filter(a=>a!=='displace')}}]}));
+    const regionen=k.uebergaenge.map(u=>({name:u.name,flags:{[ID]:{geheim:!!u.geheim}},color:'#2be4f0',levels:u.ebenen.map(e),shapes:[{type:'rectangle',x:u.x,y:u.y,width:u.b,height:u.h}],behaviors:[{name:'Ebene wechseln',type:'changeLevel',system:{movementActions:Object.keys(CONFIG.Token?.movement?.actions??{}).filter(a=>a!=='displace')}}]}));
     return{name:`${k.name} (spielbar)`,folder:mappe,active:false,navigation:false,width:k.breite,height:k.hoehe,padding:0,tokenVision:true,journal:j.id,flags:{[ID]:{karte:ort,zonen:true}},
       grid:{type:CONST.GRID_TYPES.SQUARE,size:k.raster,distance:1,units:'m',alpha:.15,color:'#ffffff'},environment:{darknessLevel:.5,globalLight:{enabled:false}},
       initialLevel:e(k.start),levels:ebenen,walls:waende,lights:lichter,notes:notizen,regions:regionen,drawings:zonen(regionen,ebenen)};
