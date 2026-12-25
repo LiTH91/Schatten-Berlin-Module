@@ -1,4 +1,4 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.7.3, Stufe 3)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.8.0, Stufe 4)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
 Von selbst legt das Modul keine Szenen und keine Journale an.
@@ -30,7 +30,7 @@ Benutzen
 - Spieler sehen nur die Ansicht "Spiel". Die Spielleitung kann oben rechts zu "Leitung" wechseln, dafür braucht es
   zwei Klicks. Dort stehen Geheimnisse, Grundrisse und eigene Notizen.
 - Das Datum stellt die Spielleitung in "Leitung" ein. Alle sehen es sofort.
-- Notizen werden in der Welt gespeichert. Alle Spielleitungen dieser Welt teilen sie sich.
+- Die Notizen in "Leitung" werden in der Welt gespeichert. Alle Spielleitungen dieser Welt teilen sie sich.
 - Unter "Einstellungen konfigurieren" kann die Spielleitung die Karte für Spieler sperren und wieder freigeben.
 
 Figuren und Entfernungen
@@ -50,6 +50,24 @@ Figuren und Entfernungen
 - "Messen" zeigt Entfernungen in Kilometern: Punkte nacheinander anklicken. Ein Klick mit gedrückter Umschalttaste
   misst das Stück als Luftlinie. Ein Doppelklick beendet die Strecke, Escape beendet das Messen.
 - Der Straßenweg ist der schnellste Weg wie bei einem Navi. Einbahnstraßen, Sperren und Verkehr kennt er nicht.
+
+Notizen der Runde
+- Jeder kann Notizen schreiben: unten auf der Seite eines Orts, Bezirks oder einer Person mit "Notiz schreiben", oder als
+  Stecknadel an einer beliebigen Stelle der Karte. Dafür unten rechts "Notizen" öffnen und "Nadel setzen" anklicken.
+- Bei jeder Notiz wählt man, wer sie sieht: "Für die Runde" oder "Nur für mich". Notizen für die Runde haben eine volle
+  Raute und zeigen, von wem sie sind und wann sie in der Spielzeit entstanden, private eine gestrichelte Raute.
+- Ändern kann eine Notiz nur, wer sie geschrieben hat. Löschen kann sie auch die Spielleitung, wenn sie für die Runde ist.
+- "Notizen" listet alle auf. "Nadeln ausblenden" räumt die Karte auf, die Notizen bleiben dabei erhalten.
+- Private Notizen sind nur ausgeblendet, nicht verschlüsselt. Auch die Spielleitung bekommt sie nicht angezeigt, wer aber
+  mit den Entwicklerwerkzeugen des Browsers danach sucht, kann sie finden. Echte Geheimnisse gehören nicht hinein.
+
+Eigene Orte der Spielleitung
+- In "Leitung" unter "Orte" mit "Eigenen Ort setzen" eine Stelle anklicken. Der Ort bekommt Name, Art, einen Text für alle,
+  einen Text nur für die Leitung und ein Bild aus Foundry.
+- Ein neuer Ort ist zuerst verborgen, bis die Spielleitung "Spielern zeigen" anklickt. Danach steht er für alle auf der
+  Karte, in der Liste und in der Suche. "Verbergen" nimmt ihn wieder weg.
+- Figuren rasten an eigenen Orten ein wie an allen anderen, und auch sie lassen sich mit einer Szene verknüpfen.
+- Eigene Orte sind als solche gekennzeichnet. Die Orte aus dem Buch bleiben, wie sie sind.
 
 Szenen an Orten
 - Die Spielleitung kann jeden Ort mit einer Szene ihrer Welt verknüpfen: in "Leitung" den Ort öffnen und unter
@@ -91,10 +109,20 @@ Spielbare Karten (brauchen Foundry 14)
 - Ein Feld ist ein Meter. Eine geänderte Szene überschreibt das Modul nie. Für eine frische Fassung die alte Szene löschen
   und den Knopf noch einmal anklicken.
 
+Zusatzpakete mit weiteren Karten (brauchen Foundry 14)
+- Weitere spielbare Karten kommen als kleine Zusatzpakete, deren Name mit "schatten-berlin-karten-" beginnt. Man lädt sie
+  genauso: "Leitung", "Stadt", "Neues Paket laden". Das große Kartenpaket muss dafür nicht noch einmal geladen werden.
+- Ein Zusatzpaket legt sich neben die schon geladenen Karten. Lädt man es in einer neueren Fassung, ersetzt es nur sich selbst.
+  Auch ein neues Kartenpaket lässt die Zusatzpakete stehen.
+- Karten außerhalb Berlins haben keinen Ort auf der Stadtkarte. Sie stehen in "Leitung" unter "Stadt" bei "Karten außerhalb
+  Berlins", mit "Anlegen", "Für mich" und "Für alle". Wer sie trotzdem auf der Karte haben will, setzt einen eigenen Ort und
+  wählt dort die angelegte Szene aus.
+- Zusatzpakete brauchen mindestens Fassung 3.8.0 des Moduls. Ältere lehnen sie ab.
+
 Was Spieler herausfinden können
 Die Karte der Spieler lädt die Geheimnisse gar nicht erst. Nach "Paket laden" liegen sie aber im Ordner der Welt
 (worlds/<Welt>/schatten-berlin-karte), ebenso die Notizen. Wer mit den Entwicklerwerkzeugen des Browsers gezielt
-danach sucht, kann beides finden, und auch verborgene Figuren.
+danach sucht, kann beides finden, und auch verborgene Figuren, verborgene eigene Orte und private Notizen.
 
 Von einer älteren Fassung
 Fassung 3.0.0 oder 3.1.0 von Hand entpackt: Das Modul in Foundry deinstallieren und über die Adresse neu installieren.

@@ -1,7 +1,7 @@
-// Die privaten Pakete: je eine ZIP-Datei, eine mit Texten, Bildern und Grundrissen, eine mit den spielbaren Karten. Entpackt wird im Browser, hochgeladen über Foundrys eigene Dateiverwaltung.
+// Die privaten Pakete: je eine ZIP-Datei, eine mit Texten, Bildern und Grundrissen, eine mit den spielbaren Karten, dazu Zusatzpakete mit weiteren Karten. Entpackt wird im Browser, hochgeladen über Foundrys eigene Dateiverwaltung.
 const ARTEN={
   'schatten-berlin':{passt:/^(?:spiel\.json|leitung\.json|(?:bilder|plaene)\/[\w-]+\.webp)$/,muss:['spiel.json','leitung.json'],ordner:['bilder','plaene'],unter:''},
-  'schatten-berlin-karten':{passt:/^(?:karten\.json|(?:karten|tueren)\/[\w-]+\.webp)$/,muss:['karten.json'],ordner:['karten','tueren'],unter:'/karten',format:3}
+  'schatten-berlin-karten':{passt:/^(?:karten\.json|(?:karten|tueren)\/[\w-]+\.webp)$/,muss:['karten.json'],ordner:['karten','tueren'],unter:'/karten',format:4}
 }, GROESSTE=12e6;
 const nein=t=>{throw new Error(t)};
 
@@ -23,15 +23,16 @@ async function entpacken(datei){
   return M;
 }
 
-/** Prüft das Paket und legt es unter `ziel` ab. Liefert {art, stand, kennung, dateien: Name → Adresse}. `sag` meldet den Fortschritt. */
+/** Prüft das Paket und legt es unter `ziel` ab. Liefert {art, stand, kennung, zusatz?, dateien: Name → Adresse}. `sag` meldet den Fortschritt. */
 export async function ladePaket(datei,ziel,sag){
   sag('Das Paket wird gelesen.');
-  const Z=await entpacken(datei), pfad=[...Z.keys()].find(n=>/^(?:[^/]+\/)?paket\.json$/.test(n)), fremd='Das ist kein Paket für diese Karte. Gesucht ist „schatten-berlin-paket.zip“ oder „schatten-berlin-karten.zip“.';
+  const Z=await entpacken(datei), pfad=[...Z.keys()].find(n=>/^(?:[^/]+\/)?paket\.json$/.test(n)), fremd='Das ist kein Paket für diese Karte. Gesucht ist „schatten-berlin-paket.zip“, „schatten-berlin-karten.zip“ oder ein Zusatzpaket mit Karten.';
   if(!pfad)nein(fremd);
   const vor=pfad.slice(0,-'paket.json'.length), text=async n=>new TextDecoder().decode(await Z.get(vor+n)());
   let P;try{P=JSON.parse(await text('paket.json'))}catch{nein(fremd)}
   const A=Object.hasOwn(ARTEN,P?.art??'')?ARTEN[P.art]:null;
   if(!A||!/^\d{4}-\d\d-\d\d$/.test(P.stand)||!/^[0-9a-f]{8}$/.test(P.kennung)||!Array.isArray(P.dateien))nein(fremd);
+  if(P.zusatz!==undefined&&!(A.unter&&/^[a-z0-9-]{1,40}$/.test(P.zusatz)))nein(fremd); // Zusatzpakete gibt es nur bei den Karten, seit Format 4
   if(!(P.format<=(A.format??1)))nein('Dieses Paket gehört zu einer neueren Fassung des Moduls. Bitte aktualisiere zuerst das Modul.');
   if(P.dateien.some(n=>!A.passt.test(n)||!Z.has(vor+n))||!A.muss.every(n=>P.dateien.includes(n)))nein('Im Paket fehlen Dateien. Bitte lade die ZIP-Datei noch einmal herunter.');
   for(const n of A.muss)try{JSON.parse(await text(n))}catch{nein('Das Paket ist beschädigt. Bitte lade die ZIP-Datei noch einmal herunter.')}
@@ -52,5 +53,5 @@ export async function ladePaket(datei,ziel,sag){
     dateien[n]=r.path;sag(`Das Paket wird hochgeladen, ${++fertig} von ${P.dateien.length} Dateien. Bitte lass das Fenster so lange offen.`);
   }};
   try{await Promise.all([einer(),einer(),einer()])}catch(e){liste.length=0;warum(e)}
-  return{art:P.art,stand:P.stand,kennung:P.kennung,dateien};
+  return{art:P.art,stand:P.stand,kennung:P.kennung,...(P.zusatz?{zusatz:P.zusatz}:{}),dateien};
 }

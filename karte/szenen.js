@@ -2,18 +2,19 @@
 // aus der Seitenleiste von Foundry auf den Ort zieht.
 if(BRUECKE.szenen){
 const S=BRUECKE.szenen, K=window.KARTE, {el,setz,esc,punktBei,naechster,karte,ebene}=window.WERKZEUG, T=document.getElementById('tafel');
-let karten=[]; // Orte mit spielbarer Karte im Kartenpaket
+let karten=[]; // spielbare Karten aus dem Kartenpaket und den Zusatzpaketen
 const marken=el('g',{});ebene.prepend(marken);
 const knopf=(tu,t,v='')=>`<button data-sz="${tu}" data-v="${esc(v)}">${esc(t)}</button>`;
 // Große Gelände haben mehrere Karten: je Zeile eine, der gemeinsame Anfang des Namens steht nicht jedes Mal davor
 let auf=false; // bleibt offen, wenn sich etwas ändert
-const mehrere=L=>`<details${auf?' open':''}><summary>${L.length} spielbare Karten</summary><ul>${L.map(k=>`<li><span>${esc(k.name.replace(/^[^:]+: /,''))}</span>${S.hatKarte(k.id)?knopf('karteIch','Für mich',k.id)+knopf('karteAlle','Für alle',k.id):knopf('spielbar','Anlegen',k.id)}</li>`).join('')}</ul></details>`;
+const zeilen=(L,name)=>`<ul>${L.map(k=>`<li><span>${esc(name(k))}</span>${S.hatKarte(k.id)?knopf('karteIch','Für mich',k.id)+knopf('karteAlle','Für alle',k.id):knopf('spielbar','Anlegen',k.id)}</li>`).join('')}</ul>`;
+const mehrere=L=>`<details${auf?' open':''}><summary>${L.length} spielbare Karten</summary>${zeilen(L,k=>k.name.replace(/^[^:]+: /,''))}</details>`;
 function zeichne(){
   const A=S.alle();marken.textContent='';if(K.leit)for(const v of A)setz(el('path',{d:'M-17-17H13L17-13V17H-17Z'},el('g',{class:'fmarke szmarke'},marken)).parentNode,v.x,v.y);
   document.getElementById('szene')?.remove();const o=K.ort, h=T.querySelector('h2');if(!K.leit)return;
   if(!o){
-    const neu=karten.filter(k=>!S.hatKarte(k.id)).length;
-    if(h?.textContent==='Stadt'&&karten.length){const s=document.createElement('section');s.id='szene';s.innerHTML=`<b>Spielbare Karten in Foundry</b><p>${karten.length-neu} von ${karten.length} ${karten.length===1?'ist':'sind'} als Szene angelegt.</p>${neu?`<div>${knopf('karten','Alle spielbaren Karten anlegen')}</div>`:''}`;h.after(s)}
+    const neu=karten.filter(k=>!S.hatKarte(k.id)).length, fern=karten.filter(k=>!K.orte.some(o=>o.nr===k.nr)); // fern: außerhalb Berlins, also ohne Ort
+    if(h?.textContent==='Stadt'&&karten.length){const s=document.createElement('section');s.id='szene';s.innerHTML=`<b>Spielbare Karten in Foundry</b><p>${karten.length-neu} von ${karten.length} ${karten.length===1?'ist':'sind'} als Szene angelegt.</p>${neu?`<div>${knopf('karten','Alle spielbaren Karten anlegen')}</div>`:''}${fern.length?`<b>Karten außerhalb Berlins</b>${zeilen(fern,k=>k.name)}`:''}`;h.after(s)}
     if(h?.textContent==='Grundrisse'){const s=document.createElement('section');s.id='szene';s.innerHTML=`<b>Szenen in Foundry</b><p>Legt jeden Plan im richtigen Maßstab als Szene an und verknüpft ihn mit seinem Ort.</p><div>${knopf('alle','Alle Grundrisse als Szenen anlegen')}</div>`;h.after(s)}return}
   const v=A.find(v=>v.ort===o.id), plan=Object.keys(PLAENE).find(k=>PLAENE[k][2]===o.nr), spiel=karten.filter(k=>k.nr===o.nr), eine=spiel.length===1?spiel[0]:null, s=document.createElement('section');s.id='szene';
   s.innerHTML=`<b>Szene in Foundry</b>${v?`<p>${v.szene?esc(v.szene):'Die verknüpfte Szene gibt es nicht mehr.'}</p><div>${v.szene?knopf('ansehen','Nur für mich öffnen')+knopf('oeffne','Für alle öffnen'):''}${knopf('loese','Verknüpfung lösen')}${eine&&!v.spielbar?knopf('spielbar','Spielbare Karte anlegen',eine.id):''}</div>`

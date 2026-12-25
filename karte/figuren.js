@@ -139,7 +139,7 @@ function versatz(){if(T.hidden)return[0,0];const r=svg.getBoundingClientRect(),t
 const fliege=(x,y)=>{const z=Math.min(K.sicht.z,.2),[a,b]=versatz();K.flieg(x-a*z,y-b*z,z)};
 const mitte=()=>{if(K.ort)return{x:K.ort.x,y:K.ort.y};const s=K.sicht,[a,b]=versatz(),p={x:s.cx+a*s.z,y:s.cy+b*s.z};return gebiet(p)?p:naechster(p,1/0)}; // neue Figuren stehen am gewählten Ort oder in der Mitte des sichtbaren Ausschnitts. Liegt dort nur Umland, beim nächsten Ort
 const TU={
-  tafel(){oeffne(T.hidden)}, zu(){oeffne(false)}, messen(){messen(!mess)},
+  tafel(){if(T.hidden)K.zettelZu?.();oeffne(T.hidden)}, zu(){oeffne(false)}, messen(){if(!mess)K.zettelZu?.();messen(!mess)},
   hin(id){const f=L.find(f=>f.id===id);if(!f)return;an=id;zeichne();fliege(f.x,f.y)},
   setze(id){an=id;return F.setze(id,drin(mitte()))}, dorthin(id){const o=K.ort;an=id;return F.setze(id,o).then(()=>fliege(o.x,o.y))},
   verbirg(id){return F.verbirg(id,true)}, zeige(id){return F.verbirg(id,false)}, weg(id){if(an===id)an=null;return F.weg(id)},
@@ -163,6 +163,6 @@ karte.addEventListener('drop',async e=>{
 });
 
 K.beiSicht=()=>{if(K.sicht.z!==zStand)ordne()};K.beiSeite=zeichne;
-F.hoere(zeichne);zeichne();window.WERKZEUG={el,setz,esc,punktBei,naechster,karte,ebene:E}; // für szenen.js
+F.hoere(zeichne);zeichne();window.WERKZEUG={el,setz,esc,punktBei,naechster,drin,gebiet,wo,karte,werk,ebene:E,ruhe(){oeffne(false);if(mess)messen(false)}}; // für szenen.js und runde.js
 setTimeout(()=>WEGE.lade().catch(e=>F.sag(e.message+' Entfernungen sind solange Luftlinie.')),1500); // erst soll die Karte stehen
 }

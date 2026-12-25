@@ -4,6 +4,7 @@ import {ladePaket} from './paket.js';
 import {figuren} from './figuren.js';
 import {szenen} from './szenen.js';
 import {karten} from './karten.js';
+import {runde} from './runde.js';
 
 const ID='schatten-berlin-karte', ORT=new URL('.',import.meta.url).href; // so stimmt der Pfad auch hinter einem Vorsatz oder bei einem Anbieter
 const {ApplicationV2}=foundry.applications.api;
@@ -28,7 +29,7 @@ const speicher={
   doc(pfad){const id=pfad.split('/')[1];return{set:d=>id==='stand'?schreibe(()=>game.settings.set(ID,'datum',d.datum)):notiz(id,d),delete:()=>notiz(id,null)}}
 };
 
-const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),fenster:()=>offen()});
+const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),fenster:()=>offen()}), RUNDE=runde(ID,schreibe,{folge:(...a)=>SZENEN.folge(...a)});
 
 /* ---------- Paket mit Texten und Bildern. Es liegt bei der Welt, nicht im Modul, und übersteht so jede Aktualisierung. ---------- */
 const paket=()=>{const P=game.settings.get(ID,'paket');return P?.dateien?.['spiel.json']?P:null};
@@ -38,7 +39,7 @@ async function lade(datei,sag){
   if(!game.user.isGM)return;if(laedt)throw new Error('Das Paket wird gerade schon geladen.');
   if(game.user.can?.('FILES_UPLOAD')===false)throw new Error('Dir fehlt in dieser Welt das Recht „Dateien hochladen“. Du findest es unter „Benutzerrechte konfigurieren“.');
   laedt=true;
-  try{const P=await ladePaket(datei,`worlds/${game.world.id}/${ID}`,sag);const K=P.art==='schatten-berlin-karten';await game.settings.set(ID,K?'karten':'paket',P);ui.notifications.info(K?'Die spielbaren Karten sind geladen.':'Texte und Bilder sind geladen.');if(K)frageKarten().catch(e=>console.error(ID,e))}
+  try{const P=await ladePaket(datei,`worlds/${game.world.id}/${ID}`,sag);const K=P.art==='schatten-berlin-karten';await(K?KARTEN.ablegen(P):game.settings.set(ID,'paket',P));ui.notifications.info(!K?'Texte und Bilder sind geladen.':P.zusatz?'Das Zusatzpaket mit Karten ist geladen.':'Die spielbaren Karten sind geladen.');if(K)frageKarten().catch(e=>console.error(ID,e))}
   finally{laedt=false}
 }
 
@@ -56,14 +57,14 @@ class Karte extends ApplicationV2{
   _replaceHTML({P,daten},inhalt){
     if(this.rahmen)return; // einmal geladen, bleibt sie, wie sie ist
     const i=inhalt.ownerDocument.createElement('iframe'), skript=f=>`<script src="${ORT}karte/${f}"><\/script>`;
-    this.bruecke={spiel:!game.user.isGM,vor:`${game.world.id}.`,use:async n=>n==='db'?speicher:null,paket:P?.stand??null,daten,lade,figuren:FIGUREN.fuerKarte,szenen:game.user.isGM?SZENEN.fuerKarte:null};
+    this.bruecke={spiel:!game.user.isGM,vor:`${game.world.id}.`,use:async n=>n==='db'?speicher:null,paket:P?.stand??null,daten,lade,figuren:FIGUREN.fuerKarte,szenen:game.user.isGM?SZENEN.fuerKarte:null,runde:RUNDE.fuerKarte};
     i.title='Karte von Berlin 2080';i.sbBruecke=this.bruecke;
     i.sbBilder=new Proxy({},{get:(_,f)=>typeof f==='string'&&P?adresse(P.dateien[f.includes('/')?f:'bilder/'+f]??''):undefined});
     i.srcdoc=SEITE.replaceAll('{{ORT}}',`${ORT}karte/`).replace('{{SKRIPTE}}',()=>'<script>window.BRUECKE=frameElement.sbBruecke;window.BILDER=frameElement.sbBilder<\/script>'+SKRIPTE.map(skript).join(''));
     inhalt.replaceChildren(i);
   }
   // Nach einem neuen Paket: dieselbe Karte noch einmal, jetzt mit Texten
-  async neu(){this.sichern();hoerer.clear();FIGUREN.leeren();SZENEN.leeren();this.rahmen?.remove();await this.render({force:true})}
+  async neu(){this.sichern();hoerer.clear();FIGUREN.leeren();SZENEN.leeren();RUNDE.leeren();this.rahmen?.remove();await this.render({force:true})}
   sichern(){try{this.bruecke?.sichern?.()}catch{}}
   async _onFirstRender(...a){
     await super._onFirstRender?.(...a);const E=this.element, W=E.ownerDocument.defaultView;
@@ -73,7 +74,7 @@ class Karte extends ApplicationV2{
       for(const t of['pointerup','pointercancel','blur'])W.addEventListener(t,los,true);
     },true);
   }
-  async close(o){this.sichern();hoerer.clear();FIGUREN.leeren();SZENEN.leeren();return super.close(o)}
+  async close(o){this.sichern();hoerer.clear();FIGUREN.leeren();SZENEN.leeren();RUNDE.leeren();return super.close(o)}
 }
 const offen=()=>foundry.applications.instances.get(ID);
 async function oeffnen(){
@@ -120,14 +121,15 @@ async function makro(f){
 
 /* ---------- Anmeldung bei Foundry ---------- */
 Hooks.once('init',()=>{
-  game.settings.register(ID,'spieler',{name:'Spieler dürfen die Karte öffnen',hint:'Spieler sehen nie die Geheimnisse, deine Notizen oder die Grundrisse.',scope:'world',config:true,type:Boolean,default:true,onChange:an=>{if(!an&&!game.user.isGM)offen()?.close()}});
+  game.settings.register(ID,'spieler',{name:'Spieler dürfen die Karte öffnen',hint:'Spieler sehen nie die Geheimnisse, deine Notizen in der Leitung oder die Grundrisse.',scope:'world',config:true,type:Boolean,default:true,onChange:an=>{if(!an&&!game.user.isGM)offen()?.close()}});
   game.settings.register(ID,'datum',{scope:'world',config:false,type:String,default:'2080-12-24',onChange:melde});
   game.settings.register(ID,'notizen',{scope:'world',config:false,type:Object,default:{},onChange:melde});
   game.settings.register(ID,'figuren',{scope:'world',config:false,type:Object,default:{},onChange:()=>FIGUREN.melde()}); // nur die ohne Akteur
   game.settings.register(ID,'szenen',{scope:'world',config:false,type:Object,default:{},onChange:()=>SZENEN.melde()}); // Ort: Szene
+  game.settings.register(ID,'orte',{scope:'world',config:false,type:Object,default:{},onChange:()=>RUNDE.melde()}); // eigene Orte der Spielleitung
   game.settings.register(ID,'ruf',{scope:'world',config:false,type:Object,default:{},onChange:r=>SZENEN.gerufen(r)}); // wer jetzt in welche Szene kommt
   game.settings.register(ID,'paket',{scope:'world',config:false,type:Object,default:{},onChange:()=>{offen()?.neu()}});
-  game.settings.register(ID,'karten',{scope:'world',config:false,type:Object,default:{},onChange:()=>{KARTEN.vergiss();offen()?.neu()}}); // Paket mit den spielbaren Karten
+  game.settings.register(ID,'karten',{scope:'world',config:false,type:Object,default:{},onChange:()=>{KARTEN.vergiss();offen()?.neu()}}); // Paket mit den spielbaren Karten, Zusatzpakete darin unter zusatz
   game.keybindings?.register(ID,'oeffnen',{name:'Schatten-Berlin öffnen oder schließen',editable:[],onDown:()=>{knopf();return true}});
 });
 // Der Knopf steht bei den Token-Werkzeugen, die auch Spieler sehen

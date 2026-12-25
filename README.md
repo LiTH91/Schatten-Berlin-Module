@@ -22,8 +22,10 @@ Der Knopf mit den Hochhäusern steht links bei den Token-Werkzeugen und ein zwei
 - Eigene Figuren: Jeder Spieler bewegt seinen Charakter, die Spielleitung alle. NSCs kann sie vor den Spielern verbergen.
 - Entfernungen in Kilometern auf der Straße oder als Luftlinie, beim Ziehen einer Figur und mit „Messen“
 - Szenen an Orten: Die Spielleitung verknüpft Orte mit ihren Szenen. Kommt dort die Figur eines Spielers an, wird sie gefragt, ob die Szene für alle aufgeht oder nur für die, die dort sind.
-- Spielbare Karten (Foundry 14): Szenen mit einer Ebene je Etage, Wänden, Türen und Licht. Auch sie kommen aus einem eigenen Paket, das nicht hier liegt.
-- Datum für alle und Notizen für die Spielleitung, gespeichert in der Welt
+- Eigene Orte: Die Spielleitung setzt Orte dazu, mit Text für alle, Text nur für sich, Bild und Szene. Spieler sehen sie erst, wenn sie freigegeben sind.
+- Notizen der Runde: Jeder schreibt Notizen an Orte oder als Stecknadel auf die Karte, für alle oder nur für sich. Private Notizen sind ausgeblendet, aber nicht verschlüsselt.
+- Spielbare Karten (Foundry 14): Szenen mit einer Ebene je Etage, Wänden, Türen und Licht. Auch sie kommen aus einem eigenen Paket, das nicht hier liegt. Zusatzpakete bringen weitere Karten mit, auch außerhalb Berlins.
+- Datum für alle und eigene Notizen der Spielleitung, gespeichert in der Welt
 
 Texte, Bilder und Grundrisse aus den Quellenbüchern sind **nicht** enthalten und werden hier auch nicht angeboten. Sie kommen aus einem eigenen Paket, das die Spielleitung in der Karte über „Paket laden“ einspielt. Ohne Paket zeigt die Karte Namen, Lage und Farben.
 
