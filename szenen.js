@@ -14,7 +14,7 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,fenster}){
   const dort=v=>game.actors.filter(a=>{const f=figuren.lage(a);return f.da&&f.spieler&&!f.verborgen&&Math.hypot(f.x-v.x,f.y-v.y)<=NAH});
 
   // Ein Ruf geht über eine Einstellung der Welt an alle. Die kann nur ein GM ändern, also kann auch nur er jemanden in eine Szene holen.
-  const ruf=(s,wer,zeig)=>nacheinander(()=>game.settings.set(ID,'ruf',{s,wer,zeig,t:Date.now()}));
+  const ruf=(s,wer,zeig)=>{karten.freigabe(game.scenes.get(s),wer);return nacheinander(()=>game.settings.set(ID,'ruf',{s,wer,zeig,t:Date.now()}))};
   function gerufen({s,wer,zeig}){
     if(wer&&!wer.includes(game.user.id))return;const z=game.scenes.get(s);if(!z)return;
     fenster()?.minimize();if(zeig&&game.scenes.viewed?.id!==s)z.view();

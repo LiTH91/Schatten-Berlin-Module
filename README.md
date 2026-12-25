@@ -24,7 +24,7 @@ Der Knopf mit den Hochhäusern steht links bei den Token-Werkzeugen und ein zwei
 - Szenen an Orten: Die Spielleitung verknüpft Orte mit ihren Szenen. Kommt dort die Figur eines Spielers an, wird sie gefragt, ob die Szene für alle aufgeht oder nur für die, die dort sind.
 - Eigene Orte: Die Spielleitung setzt Orte dazu, mit Text für alle, Text nur für sich, Bild und Szene. Spieler sehen sie erst, wenn sie freigegeben sind.
 - Notizen der Runde: Jeder schreibt Notizen an Orte oder als Stecknadel auf die Karte, für alle oder nur für sich. Private Notizen sind ausgeblendet, aber nicht verschlüsselt.
-- Spielbare Karten (Foundry 14): Szenen mit einer Ebene je Etage, Wänden, Türen und Licht. Auch sie kommen aus einem eigenen Paket, das nicht hier liegt. Zusatzpakete bringen weitere Karten mit, auch außerhalb Berlins.
+- Spielbare Karten (Foundry 14): Szenen mit einer Ebene je Etage, Wänden, Türen und Licht. Auch sie kommen aus einem eigenen Paket, das nicht hier liegt. Zusatzpakete bringen weitere Karten mit, auch außerhalb Berlins. Manche Karten haben kurze Erklärungen für die Spieler, die sie per Doppelklick auf ein Buch lesen, sobald die Szene für sie offen ist.
 - Datum für alle und eigene Notizen der Spielleitung, gespeichert in der Welt
 
 Texte, Bilder und Grundrisse aus den Quellenbüchern sind **nicht** enthalten und werden hier auch nicht angeboten. Sie kommen aus einem eigenen Paket, das die Spielleitung in der Karte über „Paket laden“ einspielt. Ohne Paket zeigt die Karte Namen, Lage und Farben.

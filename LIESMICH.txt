@@ -1,4 +1,4 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.8.0, Stufe 4)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.9.0, Stufe 4)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
 Von selbst legt das Modul keine Szenen und keine Journale an.
@@ -92,8 +92,13 @@ Spielbare Karten (brauchen Foundry 14)
   diesem Skript-Makro: game.modules.get('schatten-berlin-karte').api.karten();
 - Angelegt werden eine Szene mit einer Ebene je Etage, mit Wänden, Türen und Licht, und ein Journal mit Originalplan und
   Legende. Das Journal sieht zuerst nur die Spielleitung, seine Seiten hängen als Pins auf der Karte.
+- Manche Karten bringen auch Bücher für die Spieler mit, mit dem gewohnten Buchzeichen: kurze Erklärungen, was die Dinge im
+  Raum sind und was man damit tun kann. Ein Doppelklick öffnet die Seite. Sie liegen in einem zweiten Journal, "... (für
+  Spieler)", das verborgen bleibt, bis die Spielleitung die Szene öffnet: mit "Für alle", mit "Nur wer dort ist" (dann nur
+  für diese Spieler) oder über Foundrys eigenes "Aktivieren". Ein Spieler sieht ein Buch, sobald seine Figur die Stelle sieht.
+  Fehlen die Zeichen ganz, links die Journalnotizen wählen und dort die Anzeige der Notizen einschalten.
 - Bringt ein neueres Kartenpaket andere Texte mit, fragt Foundry nach dem Laden, ob es sie in den vorhandenen Journalen
-  ersetzen soll. Die Pins bleiben, eigene zusätzliche Seiten auch.
+  ersetzen soll. Die Pins bleiben, eigene zusätzliche Seiten auch. Bücher für die Spieler kommen dabei in die Szene dazu.
 - Treppen und Leitern sind am Boden leicht orange eingefärbt, Aufzüge türkis. Betritt eine Figur so ein Feld, fragt
   Foundry nach der Ebene. Die Felder sind normale Foundry-Zeichnungen, die Spielleitung kann sie ändern oder löschen.
   Bei verborgenen Zugängen sieht nur sie die Markierung.
@@ -117,7 +122,7 @@ Zusatzpakete mit weiteren Karten (brauchen Foundry 14)
 - Karten außerhalb Berlins haben keinen Ort auf der Stadtkarte. Sie stehen in "Leitung" unter "Stadt" bei "Karten außerhalb
   Berlins", mit "Anlegen", "Für mich" und "Für alle". Wer sie trotzdem auf der Karte haben will, setzt einen eigenen Ort und
   wählt dort die angelegte Szene aus.
-- Zusatzpakete brauchen mindestens Fassung 3.8.0 des Moduls. Ältere lehnen sie ab.
+- Zusatzpakete brauchen mindestens Fassung 3.8.0 des Moduls. Ältere lehnen sie ab. Bücher für die Spieler gibt es ab 3.9.0.
 
 Was Spieler herausfinden können
 Die Karte der Spieler lädt die Geheimnisse gar nicht erst. Nach "Paket laden" liegen sie aber im Ordner der Welt
