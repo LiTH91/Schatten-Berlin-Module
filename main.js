@@ -4,6 +4,7 @@ import {ladePaket} from './paket.js';
 import {figuren} from './figuren.js';
 import {szenen} from './szenen.js';
 import {karten} from './karten.js';
+import {akteure} from './akteure.js';
 import {runde} from './runde.js';
 
 const ID='schatten-berlin-karte', ORT=new URL('.',import.meta.url).href; // so stimmt der Pfad auch hinter einem Vorsatz oder bei einem Anbieter
@@ -29,7 +30,7 @@ const speicher={
   doc(pfad){const id=pfad.split('/')[1];return{set:d=>id==='stand'?schreibe(()=>game.settings.set(ID,'datum',d.datum)):notiz(id,d),delete:()=>notiz(id,null)}}
 };
 
-const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),fenster:()=>offen()}), RUNDE=runde(ID,schreibe,{folge:(...a)=>SZENEN.folge(...a)});
+const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), AKTEURE=akteure(ID), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),fenster:()=>offen()}), RUNDE=runde(ID,schreibe,{folge:(...a)=>SZENEN.folge(...a)});
 
 /* ---------- Paket mit Texten und Bildern. Es liegt bei der Welt, nicht im Modul, und übersteht so jede Aktualisierung. ---------- */
 const paket=()=>{const P=game.settings.get(ID,'paket');return P?.dateien?.['spiel.json']?P:null};
@@ -39,7 +40,9 @@ async function lade(datei,sag){
   if(!game.user.isGM)return;if(laedt)throw new Error('Das Paket wird gerade schon geladen.');
   if(game.user.can?.('FILES_UPLOAD')===false)throw new Error('Dir fehlt in dieser Welt das Recht „Dateien hochladen“. Du findest es unter „Benutzerrechte konfigurieren“.');
   laedt=true;
-  try{const P=await ladePaket(datei,`worlds/${game.world.id}/${ID}`,sag);const K=P.art==='schatten-berlin-karten';await(K?KARTEN.ablegen(P):game.settings.set(ID,'paket',P));ui.notifications.info(!K?'Texte und Bilder sind geladen.':P.zusatz?'Das Zusatzpaket mit Karten ist geladen.':'Die spielbaren Karten sind geladen.');if(K)frageKarten().catch(e=>console.error(ID,e))}
+  try{const P=await ladePaket(datei,`worlds/${game.world.id}/${ID}`,sag);
+    if(P.art==='schatten-berlin-figuren'){await AKTEURE.ablegen(P);ui.notifications.info('Das Figurenpaket ist geladen.');frageAkteure().catch(e=>{console.error(ID,e);ui.notifications.error(e.message)});return}
+    const K=P.art==='schatten-berlin-karten';await(K?KARTEN.ablegen(P):game.settings.set(ID,'paket',P));ui.notifications.info(!K?'Texte und Bilder sind geladen.':P.zusatz?'Das Zusatzpaket mit Karten ist geladen.':'Die spielbaren Karten sind geladen.');if(K)frageKarten().catch(e=>console.error(ID,e))}
   finally{laedt=false}
 }
 
@@ -111,6 +114,19 @@ async function frageTexte(){
   await frage('sb-texte',`<p>Das Paket bringt andere Texte für ${V.length===1?'das Journal':'die Journale'} ${new Intl.ListFormat('de').format(V.map(v=>v.name))} mit. Sollen sie ersetzt werden?</p><p>Was du in diesen Seiten selbst geändert hast, geht dabei verloren. Eigene zusätzliche Seiten bleiben.</p>`,'Texte ersetzen','Behalten',
     async()=>{try{for(const v of V)await KARTEN.erneuere(v.id);ui.notifications.info('Die Texte der Karten sind auf dem neuen Stand.')}catch(e){console.error(ID,e);ui.notifications.error(e.message)}});
 }
+// Nach dem Laden des Figurenpakets: ein Klick legt die Akteure an, die es in dieser Welt noch nicht gibt
+async function frageAkteure(){
+  const n=(await AKTEURE.fehlen()).length;if(!n){ui.notifications.info('Alle Figuren aus dem Paket gibt es in dieser Welt schon.');return}
+  await frage('sb-akteure',`<p>${n===1?'Eine Figur aus dem Paket fehlt':n+' Figuren aus dem Paket fehlen'} noch in dieser Welt. ${n===1?'Soll sie':'Sollen sie alle'} jetzt als NPC-Akteur angelegt werden, mit Bild und einfachen Werten?</p><p>Sie kommen in den Ordner „Schatten-Berlin Passanten“ und stehen noch auf keiner Karte. Spieler sehen sie dort nicht.</p>`,n===1?'Anlegen':'Alle anlegen','Später',alleAkteure,()=>{});
+}
+// Auch als Makro: api.akteure()
+async function alleAkteure(){
+  if(!game.user.isGM){ui.notifications.warn('Akteure aus dem Paket kann nur die Spielleitung anlegen.');return 0}
+  try{
+    if(!AKTEURE.geladen()){ui.notifications.warn('Das Figurenpaket fehlt noch. Bitte lade es zuerst in der Karte.');return 0}
+    const n=await AKTEURE.anlegen();ui.notifications.info(!n?'Alle Figuren aus dem Paket gibt es in dieser Welt schon.':n===1?'Ein Akteur ist angelegt.':n+' Akteure sind angelegt. Du findest sie im Ordner „Schatten-Berlin Passanten“.');return n;
+  }catch(e){console.error(ID,e);ui.notifications.error(e.message);return 0}
+}
 async function makro(f){
   const halt=!game.user.isGM?'Szenen kann nur die Spielleitung anlegen.':!paket()?'Die Grundrisse gehören zum Paket. Bitte lade zuerst in der Karte das Paket.':'';
   if(halt){ui.notifications.warn(halt);return 0}
@@ -130,6 +146,7 @@ Hooks.once('init',()=>{
   game.settings.register(ID,'ruf',{scope:'world',config:false,type:Object,default:{},onChange:r=>SZENEN.gerufen(r)}); // wer jetzt in welche Szene kommt
   game.settings.register(ID,'paket',{scope:'world',config:false,type:Object,default:{},onChange:()=>{offen()?.neu()}});
   game.settings.register(ID,'karten',{scope:'world',config:false,type:Object,default:{},onChange:()=>{KARTEN.vergiss();offen()?.neu()}}); // Paket mit den spielbaren Karten, Zusatzpakete darin unter zusatz
+  game.settings.register(ID,'akteure',{scope:'world',config:false,type:Object,default:{}}); // Paket mit den Figuren
   game.keybindings?.register(ID,'oeffnen',{name:'Schatten-Berlin öffnen oder schließen',editable:[],onDown:()=>{knopf();return true}});
 });
 // Der Knopf steht bei den Token-Werkzeugen, die auch Spieler sehen
@@ -155,4 +172,4 @@ Hooks.on('renderActorDirectory',(app,el)=>{
     li.draggable=true;li.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',JSON.stringify({type:'Actor',uuid:a.uuid})));
   }
 });
-Hooks.once('ready',()=>{const m=game.modules.get(ID);if(m)m.api={oeffnen,grundrisse,karten:alleKarten}});
+Hooks.once('ready',()=>{const m=game.modules.get(ID);if(m)m.api={oeffnen,grundrisse,karten:alleKarten,akteure:alleAkteure}});
