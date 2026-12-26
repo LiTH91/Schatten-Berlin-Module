@@ -61,6 +61,24 @@ export function karten(ID,{paket}){
       fillType:CONST.DRAWING_FILL_TYPES.SOLID,fillColor:farbe,fillAlpha:.2,strokeWidth:3,strokeColor:farbe,strokeAlpha:.7,
       text,fontSize:Math.round(Math.max(14,Math.min(30,width/4))),textColor:'#ffffff',textAlpha:.85,flags:{[ID]:{zone:true}}}));
   });
+  // Grundlicht: Eine Figur sieht den ganzen Raum bis zu den Wänden, nicht nur den Schein der Lampen. Ohne Grundlicht sind Umrisse und Türen kaum zu erkennen.
+  const STUFEN={heller:[.25,true,false],hell:[0,true,true],dunkel:[.5,false,false]};
+  const helligkeit=stufe=>{const [darknessLevel,enabled,bright]=STUFEN[stufe];return{darknessLevel,globalLight:{enabled,bright,darkness:{min:0,max:1}}}};
+  // Auf jeder Türschwelle liegt ein grüner Streifen. Er ragt auf beiden Seiten in den Raum, denn eine Figur sieht die Wand nur bis zur Mitte. Geheimtüren bekommen keinen.
+  const streifen=(waende,ebenen,raster)=>{
+    const boden=new Map([...ebenen].map(l=>[l._id,l.elevation.bottom]));
+    return[...waende].filter(w=>w.door===1).map(w=>{
+      const [a,b,c,d]=w.c, l=Math.hypot(c-a,d-b)||1, h=raster*.32, nx=(b-d)/l*h, ny=(c-a)/l*h, P=[a+nx,b+ny,c+nx,d+ny,c-nx,d-ny,a-nx,b-ny].map(Math.round), levels=[...w.levels],
+        X=P.filter((_,i)=>i%2===0), Y=P.filter((_,i)=>i%2), x=Math.min(...X), y=Math.min(...Y), width=Math.max(...X)-x, height=Math.max(...Y)-y, gerade=Math.abs(a-c)<2||Math.abs(b-d)<2;
+      return{x,y,shape:gerade?{type:'r',width,height}:{type:'p',width,height,points:[...P,P[0],P[1]].map((v,i)=>v-(i%2?y:x))},levels,elevation:boden.get(levels[0])??0,interface:false,locked:true,
+        fillType:CONST.DRAWING_FILL_TYPES.SOLID,fillColor:'#9dff6a',fillAlpha:.4,strokeWidth:2,strokeColor:'#9dff6a',strokeAlpha:.85,flags:{[ID]:{tuer:true}}};
+    });
+  };
+  async function tueren(s,an){
+    const alt=[...s.drawings].filter(d=>d.flags?.[ID]?.tuer).map(d=>d.id), neu=an?streifen(s.walls,s.levels,s.grid.size):[];
+    if(alt.length)await s.deleteEmbeddedDocuments('Drawing',alt);
+    if(neu.length)await s.createEmbeddedDocuments('Drawing',neu);
+  }
   function szene(k,ort,j,g,mappe,P){
     const e=id=>kennung(ort,id), waende=[], lichter=[], notizen=gmpins(k,ort,j), W=(c,levels,mehr={})=>waende.push({c,levels,...mehr});
     for(const E of k.ebenen){
@@ -76,21 +94,43 @@ export function karten(ID,{paket}){
     if(g)notizen.push(...gastpins(k,ort,g));
     const ebenen=k.ebenen.map((E,i)=>({_id:e(E.id),name:E.name,sort:i*1000,elevation:{bottom:E.unten,top:E.oben},background:{src:datei(P,E.bild),color:'#0c0c10'}}));
     const regionen=k.uebergaenge.map(u=>({name:u.name,flags:{[ID]:{geheim:!!u.geheim}},color:'#2be4f0',levels:u.ebenen.map(e),shapes:[{type:'rectangle',x:u.x,y:u.y,width:u.b,height:u.h}],behaviors:[{name:'Ebene wechseln',type:'changeLevel',system:{movementActions:Object.keys(CONFIG.Token?.movement?.actions??{}).filter(a=>a!=='displace')}}]}));
-    return{name:`${k.name} (spielbar)`,folder:mappe,active:false,navigation:false,width:k.breite,height:k.hoehe,padding:0,tokenVision:true,journal:j.id,flags:{[ID]:{karte:ort,zonen:true}},
-      grid:{type:CONST.GRID_TYPES.SQUARE,size:k.raster,distance:1,units:'m',alpha:.15,color:'#ffffff'},environment:{darknessLevel:.5,globalLight:{enabled:false}},
-      initialLevel:e(k.start),levels:ebenen,walls:waende,lights:lichter,notes:notizen,regions:regionen,drawings:zonen(regionen,ebenen)};
+    return{name:`${k.name} (spielbar)`,folder:mappe,active:false,navigation:false,width:k.breite,height:k.hoehe,padding:0,tokenVision:true,journal:j.id,flags:{[ID]:{karte:ort,zonen:true,licht:true}},
+      grid:{type:CONST.GRID_TYPES.SQUARE,size:k.raster,distance:1,units:'m',alpha:.15,color:'#ffffff'},environment:helligkeit('heller'),
+      initialLevel:e(k.start),levels:ebenen,walls:waende,lights:lichter,notes:notizen,regions:regionen,drawings:[...zonen(regionen,ebenen),...streifen(waende,ebenen,k.raster)]};
   }
-  // Szenen aus Fassungen bis 3.7.1 bekommen die Markierung einmal nachträglich; löscht der GM sie, bleibt sie weg
+  // Szenen aus Fassungen bis 3.7.1 bekommen die Markierung der Treppen einmal nachträglich, die bis 3.12.0 das Licht und die Türstreifen; löscht der GM sie, bleiben sie weg.
+  // Das Licht ändert sich nur, wo noch das alte des Moduls eingestellt ist.
   async function nachtragen(){
     if(!(game.release.generation>=14)||game.users.activeGM?.id!==game.user.id)return;
     for(const s of game.scenes)if(s.getFlag(ID,'karte')&&!s.getFlag(ID,'zonen')){
       const z=zonen(s.regions,s.levels);if(z.length)await s.createEmbeddedDocuments('Drawing',z);await s.setFlag(ID,'zonen',true);
     }
+    const alt=game.scenes.filter(s=>s.getFlag(ID,'karte')&&!s.getFlag(ID,'licht'));
+    for(const s of alt){
+      if(s.environment?.darknessLevel===.5&&!s.environment.globalLight?.enabled)await s.update({environment:helligkeit('heller')});
+      await tueren(s,true);await s.setFlag(ID,'licht',true);
+    }
+    if(alt.length)ui.notifications.info(`${alt.length===1?'Eine spielbare Karte ist':alt.length+' spielbare Karten sind'} jetzt heller und ${alt.length===1?'hat':'haben'} grüne Streifen an den Türen. Ändern kannst du das in der Karte unter „Leitung“ und „Stadt“.`);
   }
   Hooks.once('ready',()=>nachtragen().catch(e=>console.error(ID,e)));
   return{
     lager, ablegen, freigabe, vergiss(){geladen.clear();beklagt.clear()}, szene:id=>game.scenes.find(s=>s.getFlag(ID,'karte')===id),
     async benenne({id,name}){const s=this.szene(id);if(s?.name===name)await s.update({name:`${name} (spielbar)`})}, // hieß bis 3.7.0 wie der Grundriss
+    // Fragt nach Helligkeit und Türstreifen, für die Karte, die gerade offen ist, oder für alle
+    async einstellen(){
+      if(!game.user.isGM)return ui.notifications.warn('Licht und Türen kann nur die Spielleitung einstellen.');
+      const alle=game.scenes.filter(s=>s.getFlag(ID,'karte')), jetzt=alle.find(s=>s.id===canvas?.scene?.id);if(!alle.length)return ui.notifications.warn('Es gibt noch keine spielbaren Karten in dieser Welt.');
+      const wahl=(name,text,O)=>`<div class="form-group"><label>${text}</label><select name="${name}">${O.map(([w,t])=>`<option value="${w}">${t}</option>`).join('')}</select></div>`, D=foundry.applications.api.DialogV2;
+      await foundry.applications.instances.get('sb-licht')?.close({animate:false});
+      await new D({id:'sb-licht',window:{title:'Licht und Türen',icon:'fa-solid fa-lightbulb'},position:{width:440},
+        content:wahl('licht','Licht',[['','Lassen, wie es ist'],['heller','Heller (so legt das Modul Karten an)'],['hell','Sehr hell'],['dunkel','Dunkel, nur der Schein der Lampen']])
+          +wahl('tueren','Türen',[['','Lassen, wie es ist'],['an','Grüne Streifen auf der Schwelle'],['aus','Ohne Streifen']])
+          +wahl('wo','Gilt für',[...(jetzt?[['hier','Nur die offene Karte']]:[]),['alle','Alle spielbaren Karten']]),
+        buttons:[{action:'ja',label:'Anwenden',icon:'fa-solid fa-check',default:true,callback:(_,knopf)=>{
+          const {licht,tueren:t,wo}=knopf.form.elements, stufe=licht.value, an=t.value, S=wo.value==='hier'?[jetzt]:alle;if(!stufe&&!an)return;
+          (async()=>{for(const s of S){if(stufe)await s.update({environment:helligkeit(stufe)});if(an)await tueren(s,an==='an')}ui.notifications.info(S.length===1?'Die Karte ist umgestellt.':`${S.length} Karten sind umgestellt.`)})().catch(e=>{console.error(ID,e);ui.notifications.error(e.message)});
+        }},{action:'nein',label:'Abbrechen'}]}).render({force:true});
+    },
     // Welche Karten es gibt. nr ist die Nummer des Orts, bei Karten außerhalb Berlins passt sie zu keinem
     liste:async()=>Object.entries(await alle()).map(([id,{k}])=>({id,nr:k.ort,name:k.name})),
     // Vorhandene Journale, deren Texte nicht die des geladenen Pakets sind

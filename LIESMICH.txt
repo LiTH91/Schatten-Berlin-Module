@@ -1,4 +1,4 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.12.0, Stufe 4)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.13.0, Stufe 4)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
 Von selbst legt das Modul keine Szenen und keine Journale an.
@@ -102,6 +102,11 @@ Spielbare Karten (brauchen Foundry 14)
 - Treppen und Leitern sind am Boden leicht orange eingefärbt, Aufzüge türkis. Betritt eine Figur so ein Feld, fragt
   Foundry nach der Ebene. Die Felder sind normale Foundry-Zeichnungen, die Spielleitung kann sie ändern oder löschen.
   Bei verborgenen Zugängen sieht nur sie die Markierung.
+- Auf jeder Türschwelle liegt ein grüner Streifen, den man von beiden Seiten der Wand sieht. Geheimtüren haben keinen.
+  Die Karten haben ein Grundlicht: Eine Figur sieht den ganzen Raum, in dem sie steht, nicht nur den Schein der Lampen.
+- Beides stellt die Spielleitung in "Leitung" unter "Stadt" mit "Licht und Türen einstellen" um, für die offene Karte oder für
+  alle. Karten aus Fassungen bis 3.12.0 stellt das Modul beim ersten Start einmal von selbst um. Wo die Spielleitung das Licht
+  schon selbst geändert hat, bleibt es. Als Skript-Makro: game.modules.get('schatten-berlin-karte').api.licht();
 - Enthalten sind Schrapnell, Blauer Engel, Kasbah, Das Babylon und das Vesuv-Automatencasino, dazu drei ganze Gelände mit
   mehreren Karten: die Emma-Goldman-Schule (4), der Spreeland Funpark (5) und die Osramhöfe (10).
 - Bei einem Gelände stehen alle Karten in "Leitung" auf der Seite des Orts zum Aufklappen, jede mit "Für mich" und

@@ -85,7 +85,7 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,fenster}){
   const folge=(id,o)=>{const v=alle()[id];if(v&&(!o||v.n!==o.n||v.x!==o.x||v.y!==o.y))return setzen(id,o?{...v,n:o.n,x:o.x,y:o.y}:null)};
   return{melde,gerufen,bereit,folge,grundrisse,alleKarten,leeren(){hoerer.clear();plaene=[]},fuerKarte:{
     plaene(P,O){plaene=P;orte=O;fertig?.();fertig=null;namen().catch(e=>console.error(ID,e))}, grundrisse,
-    karten:()=>karten.liste(), hatKarte:id=>!!karten.szene(id), alleKarten, spielbar,
+    karten:()=>karten.liste(), hatKarte:id=>!!karten.szene(id), licht:()=>karten.einstellen(), alleKarten, spielbar,
     async karteAnsehen(id){await karten.szene(id).view();fenster()?.minimize()}, karteOeffnen:id=>fuerAlle(karten.szene(id)),
     hoere(f){hoerer.add(f)}, sag:(t,art='info')=>ui.notifications[art](t),
     alle:()=>Object.entries(alle()).map(([ort,v])=>({ort,...v,szene:game.scenes.get(v.s)?.name??'',spielbar:!!game.scenes.get(v.s)?.getFlag(ID,'karte')})),
