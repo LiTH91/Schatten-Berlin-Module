@@ -1,6 +1,7 @@
 // Eigene Orte der Spielleitung und Notizen der Runde, Seite von Foundry.
 // Eigene Orte stehen in einer Einstellung der Welt, die nur der GM ändern kann. Was verborgen oder nur für ihn ist, reicht das Modul Spielern nicht weiter.
 // Notizen stehen als Flagge am Benutzer, der sie geschrieben hat. So gelten Foundrys eigene Rechte: Jeder ändert nur seine, der GM kann alle löschen.
+import {klartext} from './klartext.js';
 const rund=v=>Math.round(v*100)/100, TEXT=4000;
 
 export function runde(ID,nacheinander,{folge}){
@@ -24,7 +25,7 @@ export function runde(ID,nacheinander,{folge}){
     // Foundrys eigener Dateiwähler, mit allen Bildern der Welt und der Möglichkeit, eines hochzuladen
     waehleBild:jetzt=>new Promise(ja=>{const FP=foundry.applications.apps.FilePicker.implementation;new FP({type:'image',current:jetzt||`worlds/${game.world.id}`,callback:ja}).render({force:true})}),
     async schreibe(id,{o,x,y,t,ich,d,z}){
-      t=t.trim().slice(0,TEXT);if(!t)throw new Error('Die Notiz ist noch leer.');
+      t=t.trim().slice(0,TEXT);if(!t)throw klartext('Die Notiz ist noch leer.');
       await game.user.update({[`flags.${ID}.zettel.${id??foundry.utils.randomID(8)}`]:{o:o||'',x:o?null:rund(x),y:o?null:rund(y),t,f:ich?'ich':'runde',d:d||'',z:z||Date.now()}});
     },
     async wirfWeg(von,id){const u=game.users.get(von);if(u)await u.unsetFlag(ID,`zettel.${id}`)}

@@ -22,10 +22,14 @@ export function commlink(ID,{netz}){
   // Das eingeschaltete Kommlink zählt, sonst das beste
   const geraet=(u=game.user)=>{
     const a=figur(u);if(!a)return{...OHNE,rahmen:u.isGM?'glas':'strasse',wer:u.name};
+    // Technomancer brauchen kein Kommlink: Die Gerätestufe ihrer Lebenden Persona ist die Resonanz (Grundregelwerk S. 188)
+    const res=a.system?.mortype==='technomancer'?Number(a.system.attributes?.res?.pool)||0:0;
     const L=[...(a.items??[])].filter(istKommlink), [g]=(L.some(g=>g.system?.usedForPool)?L.filter(g=>g.system?.usedForPool):L).sort((x,y)=>stufe(y)-stufe(x));
-    if(!g)return{...OHNE,rahmen:'strasse',wer:a.name};
-    const s=stufe(g);return{...(modellVon(g)??{...OHNE,n:g.name}),s,d:Number(g.system?.d)||0,f2:Number(g.system?.f)||0,slots:Number(g.system?.progSlots)||0,rahmen:rahmenVon(s),wer:a.name};
+    if(!g)return{...OHNE,rahmen:'strasse',wer:a.name,res};
+    const s=stufe(g);return{...(modellVon(g)??{...OHNE,n:g.name}),s,d:Number(g.system?.d)||0,f2:Number(g.system?.f)||0,slots:Number(g.system?.progSlots)||0,rahmen:rahmenVon(s),wer:a.name,res};
   };
+  // Oberfläche des Modells (modelle.css). Leer heißt schlichte Ansicht: ohne Kommlink, bei unbekanntem Modell oder wenn man sie abschaltet.
+  const ui=(g=geraet())=>game.settings.get(ID,'oberflaeche')&&g.id||'';
   const an=()=>game.settings.get(ID,'rahmen'), glas=()=>{const k=game.settings.get(ID,'glas');return GLAS[k]?k:'klar'};
   let app=null, B=null, erst=true, alt='', modus='spiel';
   const el=(d,art,klasse,text)=>{const e=d.createElement(art);if(klasse)e.className=klasse;if(text)e.textContent=text;return e};
@@ -34,16 +38,39 @@ export function commlink(ID,{netz}){
   const logo=d=>{const s=el(d,'span','sb-logo','Schatten-');s.append(el(d,'b','','Berlin'));return s};
 
   function kleide(){
-    const E=app?.element;if(!E||!B)return;const g=geraet(), d=E.ownerDocument, l=netz(), neu=[g.rahmen,g.n,g.wer,g.s,an(),glas(),l.r,l.da,l.balken].join('|');if(neu===alt)return;alt=neu;
-    E.dataset.rahmen=an()?g.rahmen:'aus';E.dataset.modell=an()&&g.id||'';const k=glas(), farbe=k==='geraet'?g.f:GLAS[k][1];E.style.setProperty('--sb-akz',farbe||g.f);
+    const E=app?.element;if(!E||!B)return;const g=geraet(), d=E.ownerDocument, l=netz(), o=ui(g), neu=[o,g.rahmen,g.n,g.wer,g.s,an(),glas(),l.r,l.s,l.da,l.balken].join('|');if(neu===alt)return;alt=neu;
+    E.dataset.rahmen=an()?g.rahmen:'aus';E.dataset.modell=an()&&g.id||'';if(o)E.dataset.ui=o;else delete E.dataset.ui;kleideKarte();const k=glas(), farbe=k==='geraet'?g.f:GLAS[k][1];E.style.setProperty('--sb-akz',farbe||g.f);
     if(farbe){E.style.setProperty('--sb-glas',farbe);E.dataset.glas=k}else{E.style.removeProperty('--sb-glas');delete E.dataset.glas}
     B.glas.title=`Glasfarbe: ${GLAS[k][0]}`;B.glas.setAttribute('aria-label',`Glasfarbe wechseln, jetzt ${GLAS[k][0]}`);
     B.pan.textContent='PAN '+g.wer;B.pan.title=g.n?`${g.n}, Gerätestufe ${g.s}`:'';
     [...B.netz.querySelectorAll('i')].forEach((i,n)=>i.classList.toggle('sb-weg',n>=l.balken));B.kein.hidden=l.da;B.netz.title=l.da?l.r?`Rauschen ${l.r}`:'Voller Empfang':'Kein Netz';B.netz.setAttribute('aria-label',`Empfang ${l.balken} von 4`);
+    const st=!l.r?0:!l.balken?3:l.r/l.s<=.4?1:2;if(st!==stoerung){stoerung=st;plane(true)}
     const S=B.stoer;S.hidden=!l.r;S.style.setProperty('--sb-s',l.balken?Math.min(.5,l.r/l.s*.4).toFixed(2):.7);
     B.voll.setAttribute('aria-pressed',String(!an()));B.voll.title=an()?'Rahmen ausblenden':'Rahmen einblenden';B.voll.setAttribute('aria-label',B.voll.title);
     B.zier.replaceChildren(...['o1','o2','u1','u2'].map(k=>el(d,'i','sb-schraube sb-'+k)),el(d,'span','sb-band',g.wer),...(g.h?[zeichen(d,g)]:[]));
   }
+  // Auch die Knöpfe auf der Karte passen zum Modell. Die Karte läuft im eigenen Rahmen und lädt dafür eine kleine Datei nach, aber erst, wenn ein Modell sie braucht.
+  function kleideKarte(){
+    const i=app?.element?.querySelector('.window-content>iframe'), d=i?.contentDocument;if(!d?.head||!d.getElementById('karte'))return;const o=app.element.dataset.ui;
+    if(o){if(!d.getElementById('sb-modelle')){const l=d.createElement('link');l.id='sb-modelle';l.rel='stylesheet';l.href=new URL('karte/modelle.css',import.meta.url).href;d.head.append(l)}d.documentElement.dataset.ui=o}else delete d.documentElement.dataset.ui;
+  }
+  const kleideSpaeter=I=>I?.querySelector('iframe')?.addEventListener('load',()=>{try{kleideKarte()}catch(e){console.error(ID,e)}});
+  // Schlechter Empfang stört das Bild ab und zu für weniger als eine Sekunde. Dazwischen läuft nichts außer einer Uhr. Die Karte selbst wird nie bewegt.
+  // Stufe 1 leicht, 2 deutlich, 3 kein Netz. Wer in seinem System weniger Bewegung eingestellt hat, sieht nur das stehende Bild.
+  const PAUSE=[0,[14,24],[8,15],[6,12]], DAUER=[0,220,380,600];let stoerung=0, uhr=0, ende=0, laeuft=[];
+  // Jede Störung endet spätestens nach ihrer Zeit, auch wenn ein langsamer Rechner die Bewegung verspätet anfängt.
+  const ruhe=()=>{clearTimeout(ende);for(const a of laeuft)a?.cancel();laeuft=[]};
+  const flackern=()=>({aus:0,dezent:1,kraeftig:1.7})[game.settings.get(ID,'flackern')]??1;
+  function stoere(){
+    const E=app?.element, k=flackern(), st=stoerung;if(!B||!E||!st||!k||app.minimized)return false;const W=E.ownerDocument.defaultView;if(E.ownerDocument.hidden||W.matchMedia('(prefers-reduced-motion:reduce)').matches)return false;
+    const t=DAUER[st]*(k>1?1.3:1), g=+W.getComputedStyle(B.stoer).opacity, x=(1+st)*k, o={duration:t,easing:'steps(1)'}, um=n=>Math.max(0,Math.min(.85,g+n));
+    ruhe();laeuft=[B.stoer.animate([{opacity:g},{opacity:um(.18*st*k),transform:'translateY(9px)'},{opacity:um(-.1),transform:'translateY(-14px)'},{opacity:um(.1*st*k),transform:'translateY(4px)'},{opacity:g}],o),
+    E.querySelector('.window-content>:is(.sb-heim,.sb-post):not([hidden])')?.animate([{transform:'none'},{transform:`translateX(${x}px)`},{transform:`translateX(${-x*1.5}px)`},{transform:`translateX(${x/2}px)`},{transform:'none'}],o)];
+    if(st>1||k>1){const H=B.riss.parentNode?.clientHeight??0;laeuft.push(B.riss.animate([{opacity:.35*k,transform:`translateY(${H*.1}px)`},{opacity:.5*k,transform:`translateY(${H*(.4+Math.random()*.4)}px)`},{opacity:0,transform:`translateY(${H*.8}px)`}],{duration:t*1.3,easing:'steps(5)'}))}
+    ende=setTimeout(ruhe,t*1.3+100);
+    return true;
+  }
+  function plane(gleich){clearTimeout(uhr);const k=flackern();if(!B||!stoerung||!k)return ruhe();const[a,b]=PAUSE[stoerung];uhr=setTimeout(()=>{try{stoere();plane()}catch(e){console.error(ID,e)}},gleich?800:(a+Math.random()*(b-a))*1000*(k>1?.55:1))}
   // Datum und Ansicht kommen aus der Karte, die ihre eigene Kopfzeile hier nicht zeigt
   function kopf(k){
     if(!B)return;B.datum.textContent=k.text;B.datum.hidden=!k.text;B.datum.disabled=k.fest;B.datum.title=k.fest?'':'Datum ändern';
@@ -53,7 +80,7 @@ export function commlink(ID,{netz}){
     app=a;alt='';const E=a.element, d=E.ownerDocument, H=E.querySelector('.window-header'), I=E.querySelector('.window-content');if(!H||!I)return;
     const klick=w=>app?.bruecke?.klick?.(w), L=el(d,'div','sb-leiste'), start=knopf(d,'sb-start-knopf','Zum Startbildschirm');start.append(logo(d));
     B={datum:knopf(d,'sb-datum','Datum ändern'),pan:el(d,'span','sb-pan'),netz:el(d,'span','sb-netz'),zier:el(d,'div','sb-zier'),glas:knopf(d,'sb-glas','Glasfarbe wechseln','M9 2.5c2.6 3 4.5 5.3 4.5 8a4.5 4.5 0 0 1-9 0c0-2.7 1.9-5 4.5-8z'),klein:knopf(d,'sb-klein','Einklappen','M3 14h12'),voll:knopf(d,'sb-voll','Rahmen ausblenden','M3 7V3h4M11 3h4v4M15 11v4h-4M7 15H3v-4')};
-    B.datum.removeAttribute('aria-label');B.datum.hidden=true;B.netz.innerHTML='<i></i><i></i><i></i><i></i>';B.netz.setAttribute('role','img');B.kein=el(d,'span','sb-kein','Kein Netz');B.kein.hidden=true;B.stoer=el(d,'div','sb-stoer');B.stoer.hidden=true;B.zier.setAttribute('aria-hidden','true');
+    B.datum.removeAttribute('aria-label');B.datum.hidden=true;B.netz.innerHTML='<i></i><i></i><i></i><i></i>';B.netz.setAttribute('role','img');B.kein=el(d,'span','sb-kein','Kein Netz');B.kein.hidden=true;B.stoer=el(d,'div','sb-stoer');B.stoer.hidden=true;B.riss=el(d,'div','sb-riss');B.zier.setAttribute('aria-hidden','true');
     B.datum.addEventListener('click',()=>klick('#datum'));
     if(game.user.isGM){B.wahl=el(d,'span','sb-wahl');for(const[v,n]of[['spiel','Spiel'],['leit','Leitung']]){const b=knopf(d,'',n==='Spiel'?'Geheimnisse, Notizen und Grundrisse sind ausgeblendet':'Zeigt auch, was nur die Leitung wissen darf');b.removeAttribute('aria-label');b.textContent=n;b.dataset.v=v;b.setAttribute('aria-pressed',String(v==='spiel'));b.addEventListener('click',()=>{const t=klick(`[data-tu=modus][data-v=${v}]`);if(t&&t!==n){b.textContent=t;setTimeout(()=>{b.textContent=n},2500)}});B.wahl.append(b)}}
     B.klein.addEventListener('click',()=>app?.minimized?app.maximize():app?.minimize());
@@ -61,7 +88,7 @@ export function commlink(ID,{netz}){
     B.glas.addEventListener('click',()=>{const K=Object.keys(GLAS);game.settings.set(ID,'glas',K[(K.indexOf(glas())+1)%K.length])});
     L.append(start,B.datum,...(B.wahl?[B.wahl]:[]),el(d,'span','sb-luecke'),B.pan,B.kein,B.netz,B.glas,B.klein,B.voll);
     H.querySelector('.window-title')?.after(L);if(!L.parentNode)H.prepend(L);
-    E.append(B.zier);E.classList.add('sb-commlink');I.append(B.stoer);kleide();schalteEin(I);
+    E.append(B.zier);E.classList.add('sb-commlink');I.append(B.stoer,B.riss);kleideSpaeter(I);kleide();schalteEin(I);
   }
   // Startbild liegt nur so lange über der Karte, wie sie lädt, beim ersten Öffnen mindestens gut eine Sekunde. Ein Klick überspringt es.
   function schalteEin(I){
@@ -72,12 +99,14 @@ export function commlink(ID,{netz}){
   }
   const meins=a=>app&&a&&a===figur(game.user);
   function anmelden(){
-    game.settings.register(ID,'rahmen',{name:'Commlink-Rahmen um die Karte',hint:'Zeigt die Karte von Berlin im Kommlink deines Charakters. Ohne Rahmen hat die Karte etwas mehr Platz. Gilt nur für dich.',scope:'client',config:true,type:Boolean,default:true,onChange:()=>kleide()});
-    game.settings.register(ID,'glas',{name:'Glasfarbe des Commlinks',hint:'Färbt das Display der Karte leicht ein. Der Tropfen in der Leiste wechselt sie ebenfalls. Gilt nur für dich.',scope:'client',config:true,type:String,choices:Object.fromEntries(Object.entries(GLAS).map(([k,[n]])=>[k,n])),default:'klar',onChange:()=>kleide()});
+    game.settings.register(ID,'rahmen',{name:'Kommlink-Rahmen um die Karte',hint:'Zeigt die Karte von Berlin im Kommlink deines Charakters. Ohne Rahmen hat die Karte etwas mehr Platz. Gilt nur für dich.',scope:'client',config:true,type:Boolean,default:true,onChange:()=>kleide()});
+    game.settings.register(ID,'oberflaeche',{name:'Eigene Oberfläche je Kommlink',hint:'Startbildschirm, Leiste und Apps sehen aus wie das Modell deines Charakters. Ausgeschaltet haben alle die schlichte Ansicht. Gilt nur für dich.',scope:'client',config:true,type:Boolean,default:true,onChange:()=>kleide()});
+    game.settings.register(ID,'glas',{name:'Glasfarbe des Kommlinks',hint:'Färbt das Display der Karte leicht ein. Der Tropfen in der Leiste wechselt sie ebenfalls. Gilt nur für dich.',scope:'client',config:true,type:String,choices:Object.fromEntries(Object.entries(GLAS).map(([k,[n]])=>[k,n])),default:'klar',onChange:()=>kleide()});
+    game.settings.register(ID,'flackern',{name:'Kommlink flackert bei schlechtem Empfang',hint:'Kurze Störungen im Bild, je schlechter der Empfang, desto öfter. Gilt nur für dich.',scope:'client',config:true,type:String,choices:{aus:'Aus',dezent:'Dezent',kraeftig:'Kräftig'},default:'dezent',onChange:()=>plane(true)});
     for(const h of['createItem','updateItem','deleteItem'])Hooks.on(h,i=>{if(meins(i.parent))kleide()});
     Hooks.on('updateActor',a=>{if(meins(a))kleide()});Hooks.on('updateUser',u=>{if(app&&u.id===game.user.id)kleide()});
   }
   const farbe=()=>{const k=glas(), g=geraet();return(k==='geraet'?g.f:GLAS[k][1])||g.f};
   const setzeGlas=k=>game.settings.set(ID,'glas',k);
-  return{anmelden,kopf,figur,farbe,schalteEin,geraet,kleide,GLAS,glas,setzeGlas,an,modus:()=>modus,haenge(I){if(B&&I)I.append(B.stoer)},baue:(...a)=>{try{baue(...a)}catch(e){console.error(ID,e);a[0].element?.classList.remove('sb-commlink')}},fort(){app=B=null;alt='';modus='spiel'}};
+  return{anmelden,kopf,figur,farbe,schalteEin,geraet,kleide,GLAS,glas,setzeGlas,ui,an,modus:()=>modus,haenge(I){if(B&&I){I.append(B.stoer,B.riss);kleideSpaeter(I)}},baue:(...a)=>{try{baue(...a)}catch(e){console.error(ID,e);a[0].element?.classList.remove('sb-commlink')}},stoere,fort(){clearTimeout(uhr);ruhe();stoerung=0;app=B=null;alt='';modus='spiel'}};
 }

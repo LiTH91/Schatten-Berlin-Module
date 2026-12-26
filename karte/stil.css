@@ -29,7 +29,7 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,440px)
 #svg.zieht{cursor:grabbing}
 .bz{stroke:#07080b;stroke-width:3;vector-effect:non-scaling-stroke;cursor:pointer}.zone{fill:url(#schraff)}
 .bz:hover{fill-opacity:calc(var(--f) + .1)}
-.roehre{pointer-events:none;fill:none;stroke:#8d8890}.roehre path{vector-effect:non-scaling-stroke;stroke-width:4;stroke-opacity:.72}
+.roehre{pointer-events:none;fill:none;stroke:#8d8890}.roehre path{vector-effect:non-scaling-stroke;stroke-width:4;stroke-opacity:.72}.roehre.eigen{stroke:#ebe5da}.roehre.eigen path{stroke-opacity:.95}.ueberblick .roehre.eigen path{stroke-width:6}
 .um,.funke{vector-effect:non-scaling-stroke;pointer-events:none;fill:none;stroke-linejoin:miter}.u3{stroke:#27d9ff;stroke-width:14;stroke-opacity:.2}.u2{stroke:#27d9ff;stroke-width:12;stroke-opacity:.45}.u1{stroke:#0a090b;stroke-width:7}.u0{stroke:#dcfaff;stroke-width:3}
 .f1{stroke:#27d9ff;stroke-width:6;stroke-opacity:.6}.f0{stroke:#fff;stroke-width:1.6}
 .bz{fill-opacity:var(--f)}.zone{fill-opacity:.4}.was{fill:#081722;pointer-events:none}.str{fill:#b8c4dc;opacity:.1;pointer-events:none}.fein{opacity:.07}.nah .str{opacity:.13}.gleis{fill:#ffe0a0;pointer-events:none}.gleis.schein{fill:none;stroke:#ff9d1e;stroke-width:6;stroke-opacity:.35;vector-effect:non-scaling-stroke}
@@ -124,7 +124,7 @@ nav{border-bottom:1px solid #4a464c}nav button{text-transform:uppercase;font-siz
 .wahl{background:#2a272c}.wahl button{background:none;text-transform:uppercase}.wahl button:hover{background:#3d3940}.wahl button[aria-pressed=true]{background:var(--ink);color:#0d0c0e}#ansicht [data-v=leit][aria-pressed=true]{background:#ecc420;color:#0d0c0e}
 button{background:#2a272c}button:hover{background:#3d3940}button.haupt{background:var(--pink);color:#fff}button.haupt:hover{background:#b82789}
 .zoom button,#falte{background:#0d0c0e;box-shadow:none;text-transform:uppercase}.zoom button:hover,#falte:hover{background:#3d3940}#falte{z-index:2}
-#farben{background:#0d0c0e;box-shadow:none}#key i{border:0;background:var(--c);box-shadow:none}#tip{background:#0d0c0e;border:0;border-left:5px solid var(--pink)}
+#farben{background:#0d0c0e;box-shadow:none}#key i{border:0;background:var(--c);box-shadow:none}#key i.eigen{border:2px solid #ebe5da;box-sizing:border-box;background:repeating-linear-gradient(45deg,#232127 0 2px,#6b6670 2px 4px)}#tip{background:#0d0c0e;border:0;border-left:5px solid var(--pink)}
 @media(min-width:821px){#farben{max-width:min(372px,calc(100% - 125px))}}
 .bar i{background:#2a272c}.marke::before,.punkt{width:10px;height:10px}
 
@@ -175,3 +175,6 @@ button{background:#2a272c}button:hover{background:#3d3940}button.haupt{backgroun
 p.quelle:not(.marke){position:absolute;left:50%;bottom:0;transform:translateX(-50%);z-index:3;margin:0;padding:1px 8px;font-size:12px;line-height:1.4;color:#c3bdc1;background:#07080bd9;white-space:nowrap}p.quelle:not(.marke) a{color:inherit;text-decoration:none}p.quelle:not(.marke) a:hover{text-decoration:underline}@media(max-width:820px){p.quelle:not(.marke){font-size:11px;padding:0 4px}}
 /* Nur in Foundry, solange das Paket mit Texten und Bildern fehlt */
 #paketkarte{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;box-sizing:border-box;width:min(420px,calc(100% - 32px));padding:18px 20px;background:#0d0c0e;border-top:2px solid var(--pink)}#paketkarte b{font:600 18px/1.25 Saira,sans-serif;font-stretch:125%;text-transform:uppercase}#paketkarte p{margin:8px 0 14px}
+
+/* Finger statt Maus: alle Knöpfe mindestens 44 Punkte hoch */
+@media(any-pointer:coarse){#kats button,#farben .wahl button,#farben summary{min-height:44px}#kats button,#farben .wahl button{padding-inline:12px}}

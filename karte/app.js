@@ -140,12 +140,12 @@ const zmax=m=>eng(m)?Math.max(GEO.w/(m.w-16),GEO.h/(m.h-96)):Math.max(GEO.w/(m.w
 const ASTRAL={magie:['061','106','201','292','321','338','366','372','389','395'],spuk:['277','288','316','335','337','379']};
 function bauKarte(){
   const d=el('defs',{},svg);for(const k in SYMBOLE){const [,w,h,p]=SYMBOLE[k];el('path',{d:p},el('symbol',{id:'s-'+k,viewBox:`0 0 ${w} ${h}`},d))}
-  const sch=el('pattern',{id:'schraff',width:9,height:9,patternUnits:'userSpaceOnUse',patternTransform:'rotate(45)'},d);el('rect',{width:9,height:9,fill:'#232127'},sch);el('rect',{width:4,height:9,fill:'#4a464c'},sch);
+  const sch=el('pattern',{id:'schraff',width:9,height:9,patternUnits:'userSpaceOnUse',patternTransform:'rotate(45)'},d);el('rect',{width:9,height:9,fill:'#232127'},sch);el('rect',{width:4,height:9,fill:'#6b6670'},sch);
   const g=el('g',{},svg);
   for(const id in ZONEN)eb[id]=el('path',{d:GEO.d[id].p,class:'bz zone','data-geh':'zone/'+id},g);
   for(const b of BZ)eb[b]=el('path',{d:GEO.d[b].p,class:'bz','data-geh':'bezirk/'+b},g);
   // Jeder Bezirk bekommt innen an der Grenze eine Linie in seiner Farbe, außen steht die schwarze Tuschekante
-  for(const id of [...Object.keys(ZONEN),...BZ]){el('path',{d:GEO.d[id].p},el('clipPath',{id:'in-'+id},d));const n=eb['n-'+id]=el('g',{class:'roehre','clip-path':`url(#in-${id})`},g);el('path',{d:GEO.d[id].p},n)}
+  for(const id of [...Object.keys(ZONEN),...BZ]){el('path',{d:GEO.d[id].p},el('clipPath',{id:'in-'+id},d));const n=eb['n-'+id]=el('g',{class:id in ZONEN?'roehre eigen':'roehre','clip-path':`url(#in-${id})`},g);el('path',{d:GEO.d[id].p},n)}
   el('path',{d:NETZ.wasser,class:'was'},g);
   // Schienennetz: oberirdisch als Gleis, im Tunnel gestrichelt, stillgelegte Strecken fast unsichtbar
   // in Kacheln, damit der Browser nur die sichtbaren Stücke zeichnet
@@ -291,22 +291,27 @@ function deute(k){
   if(k.startsWith('ort/')){const o=ortVon.get(teile(k)[1]),g=el('g',{class:'zeiger'},eb.deut);setz(g,o.x,o.y);el('path',{d:'M-22-12V-22H-12M12-22H22V-12M22 12V22H12M-12 22H-22V12'},g);el('text',{y:-28,class:'wn'},g).textContent=o.n}
   else umrande(eb.an2,gebieteVon(k));
 }
-const STELLEN=[0,14,-14,26,-26,38,-38,50,-50].flatMap(y=>[0,20,-20,40,-40,60,-60].map(x=>[x,y])).sort((a,b)=>Math.abs(a[0])*.7+Math.abs(a[1])-Math.abs(b[0])*.7-Math.abs(b[1]));
+const STELLEN=[0,7,-7,14,-14,20,-20,26,-26,38,-38,50,-50].flatMap(y=>[0,10,-10,20,-20,30,-30,40,-40,60,-60].map(x=>[x,y])).sort((a,b)=>Math.abs(a[0])*.7+Math.abs(a[1])-Math.abs(b[0])*.7-Math.abs(b[1]));
 // Kürzer beschriftet wird nur in der Übersicht
 const KURZ={charlottenburg:'Chawi',tempelhof:'Tempelhof',siemensstadt:'Siemensstadt',schoenwalde:'Schönwalde',strausberg:'Strausberg',tegel:'Tegel'}, groesse={};
 function beschriften(){const H0=ueberblick()?[]:haufen;
   const z=sicht.z,box=[],frei=(x,y,w,h)=>{const a=[x-w/2,y-h/2,x+w/2,y+h/2];if(box.some(b=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1]))return false;box.push(a);return true};
   eb.bn.textContent=eb.txt.textContent=eb.hst.textContent='';const [a,id]=teile(hier());box.push(...KARTE.belegt?.(z)??[]);
-  const klein=svg.clientWidth<900; // auf schmalen Karten kommen kleine Bezirke zuerst dran, sonst fehlen sie
-  if(z>.16)for(const b of [...BZ].sort((x,y)=>(y===id)-(x===id)||(klein?groesse[x]-groesse[y]:groesse[y]-groesse[x]))){
-    const [x,y]=GEO.d[b].c,n=z>.5?KURZ[b]||BEZIRKE[b].n:BEZIRKE[b].n,sub=z>2.2?'':V.ebene==='macht'?MAECHTE[chef(b)]?.n:V.ebene==='si'?BEZIRKE[b].si:'';
-    const w=Math.max(n.length*(z>2.2?7:9.3),(sub||'').length*6.6)*z+4*z,h=(sub?36:z>2.2?15:20)*z,P=svg.createSVGPoint();
-    // Freie Stelle im Bezirk suchen, notfalls die mit der kleinsten Überdeckung durch einen Haufen
-    let best=null,wenig=1e9;for(const [dx,dy] of STELLEN){const X=x+dx*z,Y=y+dy*z;if(box.some(q=>X-w/2<q[2]&&X+w/2>q[0]&&Y-h/2<q[3]&&Y+h/2>q[1]))continue;
-      let u=0;for(const H of H0){const R=(H.o.length>29?18:H.o.length>9?15:12.5)*z;u+=Math.max(0,Math.min(X+w/2,H.x+R)-Math.max(X-w/2,H.x-R))*Math.max(0,Math.min(Y+h/2,H.y+R)-Math.max(Y-h/2,H.y-R))}
-      if(u>=wenig)continue;P.x=X;P.y=Y;if((dx||dy)&&!eb[b].isPointInFill(P))continue;best=[X,Y];wenig=u;if(!u)break}
-    if(!best||wenig>w*h*.3)continue;const [X,Y]=best;frei(X,Y,w,h);
-    const g=el('g',{class:'sch','data-geh':'bezirk/'+b},eb.bn);setz(g,X,Y);el('text',{y:sub?-2:6,class:'bn'},g).textContent=n;if(sub)el('text',{y:14,class:'bs'},g).textContent=sub}
+  if(z>1){const r=$('farben').getBoundingClientRect(),s=svg.getBoundingClientRect(),X=v=>sicht.x+(v-s.left)*z,Y=v=>sicht.y+(v-s.top)*z;box.push([X(r.left),Y(r.top),X(r.right),Y(r.bottom)])} // in der Gesamtansicht liegt die Legende über dem Südwesten
+  if(z>.16){
+    const P=svg.createSVGPoint(), setze=folge=>{const belegt=[...box], L=[], fehlt=[];for(const b of folge){
+      const G=BEZIRKE[b],[x,y]=GEO.d[b].c,n=!G?ZONEN[b][0]:z>.5?KURZ[b]||BEZIRKE[b].n:BEZIRKE[b].n,sub=z>2.2?'':V.ebene==='si'?BEZIRKE[G?b:ZU[b]]?.si:V.ebene==='macht'&&G?MAECHTE[chef(b)]?.n:'';
+      const w=Math.max(n.length*(z>2.2?7:9.3),(sub||'').length*6.6)*z+4*z,h=(sub?36:z>2.2?15:20)*z;
+      // Freie Stelle im Bezirk suchen, notfalls die mit der kleinsten Überdeckung durch einen Haufen
+      let best=null,wenig=1e9;for(const [dx,dy] of STELLEN){const X=x+dx*z,Y=y+dy*z;if(belegt.some(q=>X-w/2<q[2]&&X+w/2>q[0]&&Y-h/2<q[3]&&Y+h/2>q[1]))continue;
+        let u=0;for(const H of H0){const R=(H.o.length>29?18:H.o.length>9?15:12.5)*z;u+=Math.max(0,Math.min(X+w/2,H.x+R)-Math.max(X-w/2,H.x-R))*Math.max(0,Math.min(Y+h/2,H.y+R)-Math.max(Y-h/2,H.y-R))}
+        if(u>=wenig)continue;P.x=X;P.y=Y;if((dx||dy)&&!eb[b].isPointInFill(P))continue;best=[X,Y];wenig=u;if(!u)break}
+      if(!best||wenig>w*h*.3){fehlt.push(b);continue}const [X,Y]=best;belegt.push([X-w/2,Y-h/2,X+w/2,Y+h/2]);L.push({b,n,sub,X,Y})}return{belegt,L,fehlt}};
+    // Der gewählte Bezirk kommt zuerst dran, dann die kleinen. Findet einer keinen Platz, darf er beim nächsten Versuch vor.
+    let folge=[...BZ,...z<1?Object.keys(ZONEN):[]].sort((x,y)=>(y===id)-(x===id)||groesse[x]-groesse[y]),gut=null;
+    for(let i=0;i<12&&gut?.fehlt.length!==0;i++){const r=setze(folge);if(!gut||r.fehlt.length<gut.fehlt.length)gut=r;folge=[...r.fehlt,...folge.filter(b=>!r.fehlt.includes(b))]}
+    box.push(...gut.belegt.slice(box.length));
+    for(const {b,n,sub,X,Y} of gut.L){const g=el('g',{class:'sch','data-geh':(b in ZONEN?'zone/':'bezirk/')+b},eb.bn);setz(g,X,Y);el('text',{y:sub?-2:6,class:'bn'},g).textContent=n;if(sub)el('text',{y:14,class:'bs'},g).textContent=sub}}
   if(z<.42){
     for(const h of H0)box.push([h.x-13*z,h.y-13*z,h.x+13*z,h.y+13*z]);
     for(const h of H0){const o=h.o[0];if(h.o.length>1||(a==='ort'&&o.id===id)||o.x<sicht.x||o.x>sicht.x+sicht.w||o.y<sicht.y||o.y>sicht.y+sicht.h)continue;
@@ -315,16 +320,19 @@ function beschriften(){const H0=ueberblick()?[]:haufen;
 }
 const misch=(a,b,t)=>{const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),x=p(a),y=p(b);return'#'+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,'0')).join('')};
 const STUFEN=['AAA','AA','A','B','C','D','E','Z'], siWert=b=>{const l=BEZIRKE[b].si.split(' bis ').map(s=>STUFEN.indexOf(s));return l.reduce((a,c)=>a+c,0)/l.length}, siFarbe=w=>w<3.5?misch('#4fa59a','#d6a532',w/3.5):misch('#d6a532','#b3202f',(w-3.5)/3.5);
-const LACK={konzern:'#d9902a',norm:'#c4298f',alternativ:'#6f7f8c'}, stFarbe=s=>LACK[s], ZONE='#8d8890';
+const inDem=g=>g in ZONEN?'im':'in';
+const LAGE={jewuehl:'Industrieviertel zwischen Spandau und Siemensstadt',westhafen:'Hafen in Mitte, Ortsteil Moabit'}, ZU={jewuehl:'siemensstadt',westhafen:'mitte'}; // Gebiete der offiziellen Karte, keine eigenen Bezirke (Berlin 2080, S. 49, 107 und 116)
+const LACK={konzern:'#d9902a',norm:'#c4298f',alternativ:'#6f7f8c'}, stFarbe=s=>LACK[s];
 function faerben(){
   const an=gebieteVon(hier());
   for(const b of BZ){const c=chef(b),f=V.ebene==='astral'?'#56615c':V.ebene==='status'?stFarbe(BEZIRKE[b].s):V.ebene==='macht'?misch(misch('#2a272b',MAECHTE[c]?.f||'#777777',.45+.055*BEZIRKE[b].m[c]),'#ffffff',.12):siFarbe(siWert(b));
     eb[b].style.fill=f;eb['n-'+b].style.stroke=f}
+  for(const g in ZONEN)eb[g].style.fill=V.ebene==='si'&&ZU[g]?siFarbe(siWert(ZU[g])):''; // für die Sicherheit zählt der Bezirk, in dem das Gebiet liegt
   umrande(eb.an,V.q?[]:an);if(!V.q)blitz(hier());
   for(const g of[...BZ,...Object.keys(ZONEN)])eb[g].classList.toggle('an',!V.q&&an.includes(g));
-  const kurz=svg.clientWidth<500, NAME={konzern:'Konzern',norm:'Norm',alternativ:'Alternativ'};
-  const f=(c,t)=>`<span><i style="--c:${c}"></i>${t}</span>`, zone=f(ZONE,'Eigenes Gebiet');
-  $('key').innerHTML=V.ebene==='status'?Object.keys(STATUS).map(s=>f(stFarbe(s),NAME[s])).join('')+zone:V.ebene==='astral'?f('#a8f0c0','Magie')+f('#c79bff','Spuk oder Belastung'):V.ebene==='si'?STUFEN.map((s,i)=>f(siFarbe(i),s)).join('')+zone:'<span>Stärkste Macht je Bezirk, Einfluss geschätzt</span>';
+  const kurz=svg.clientWidth<500, NAME={konzern:'Konzernbezirk',norm:'Normbezirk',alternativ:'Alternativbezirk'};
+  const f=(c,t)=>`<span><i style="--c:${c}"></i>${t}</span>`, zone=`<span><i class="eigen"></i>${Object.values(ZONEN).map(z=>z[0]).join(' und ')}</span>`;
+  $('key').innerHTML=V.ebene==='status'?Object.keys(STATUS).map(s=>f(stFarbe(s),NAME[s])).join('')+zone:V.ebene==='astral'?f('#a8f0c0','Magie')+f('#c79bff','Spuk oder Belastung'):V.ebene==='si'?STUFEN.map((s,i)=>f(siFarbe(i),s)).join(''):'<span>Stärkste Macht je Bezirk, Einfluss geschätzt</span>';
   document.querySelectorAll('[data-tu=ebene]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===V.ebene));
   document.documentElement.dataset.ebene=V.ebene;lichterAn();leuchte();wahl();beschriften();
 }
@@ -425,7 +433,7 @@ let teilVon='kurz';
 // Ohne das private Paket kennt die Karte nur Namen, Lage und Farben
 const FEHLT=NACKT?`<p class="leise">${NUR_SPIEL?'Texte und Bilder fehlen noch. Die Spielleitung muss dafür erst ihr Paket laden.':'Texte und Bilder fehlen noch. Sie kommen mit dem Paket, das du als eigene Datei bekommen hast.'}</p>${NUR_SPIEL?'':'<p><button data-tu="paket">Paket laden</button></p>'}`:'';
 const LISTEN={
-  bezirke(){return`${verirrt?'<p class="geheim">Diese Seite gibt es nicht. Hier ist die Startansicht.</p>':''}<h2>Bezirke</h2><p class="leise">Tippe auf die Karte oder wähle hier.</p><div class="reihe sprung"><button data-tu="ausschnitt" data-v="mitte">Zur Innenstadt</button><button data-tu="ausschnitt" data-v="dreamland">Zum Dreamland</button></div>${Object.keys(STATUS).map(s=>`<h3>${{konzern:'Konzernbezirke',norm:'Normbezirke',alternativ:'Alternative Bezirke'}[s]}</h3>`+BZ.filter(b=>BEZIRKE[b].s===s).map(b=>zeile('bezirk/'+b,BEZIRKE[b].n,`Sicherheit ${BEZIRKE[b].si}, stärkste Macht: ${MAECHTE[chef(b)]?.n}`)).join('')).join('')}<h3>Eigene Gebiete</h3>${Object.keys(ZONEN).map(z=>zeile('zone/'+z,ZONEN[z][0])).join('')}`},
+  bezirke(){return`${verirrt?'<p class="geheim">Diese Seite gibt es nicht. Hier ist die Startansicht.</p>':''}<h2>Bezirke</h2><p class="leise">Tippe auf die Karte oder wähle hier.</p><div class="reihe sprung"><button data-tu="ausschnitt" data-v="mitte">Zur Innenstadt</button><button data-tu="ausschnitt" data-v="dreamland">Zum Dreamland</button></div>${Object.keys(STATUS).map(s=>`<h3>${{konzern:'Konzernbezirke',norm:'Normbezirke',alternativ:'Alternative Bezirke'}[s]}</h3>`+BZ.filter(b=>BEZIRKE[b].s===s).map(b=>zeile('bezirk/'+b,BEZIRKE[b].n,`Sicherheit ${BEZIRKE[b].si}, stärkste Macht: ${MAECHTE[chef(b)]?.n}`)).join('')).join('')}<h3>Weitere Gebiete</h3>${Object.keys(ZONEN).map(z=>zeile('zone/'+z,ZONEN[z][0])).join('')}`},
   orte(){return`<h2>Orte</h2><p class="leise">${ORT.length} Punkte auf der Karte, sortiert nach Art.</p>${orteNach(ORT,true)}`},
   leute(){return`<h2>Leute</h2><p class="leise">${LEUTE.length} Personen, sortiert nach Bezirk.</p>${[...BZ,null].map(b=>{const l=LEUTE.filter(p=>p.b===b).sort(abc);return l.length?klapp(b?BEZIRKE[b].n:'Ohne festen Bezirk',l.length,l.map(p=>personZeile(p,false)).join('')):''}).join('')}`},
   maechte(){const n=k=>BZ.reduce((s,b)=>s+(BEZIRKE[b].m[k]||0),0),L=Object.keys(MAECHTE).map(k=>[k,n(k)]).sort((a,b)=>b[1]-a[1]);
@@ -445,12 +453,12 @@ const SEITE={
     const R=NACKT?{kurz:'Kurz',orte:`Orte ${orte.length}`}:{kurz:'Kurz',text:'Alles lesen',orte:`Orte ${orte.length}`,leute:`Leute ${leute.length}`};
     return`${kopf}<div class="unter" role="group" aria-label="Teile dieser Seite">${Object.entries(R).map(([x,t])=>`<button data-tu="teil" data-v="${x}" aria-pressed="${teilVon===x}">${t}</button>`).join('')}</div>
       ${teilVon==='kurz'?fakten+eindruck()+belege(B.o.slice(0,2))+(B.o.length>2?`<p><button data-tu="teil" data-v="text">Alle ${B.o.length} Abschnitte lesen</button></p>`:'')+macht(4)+geruecht():teilVon==='text'?belege(B.o)+wiki(B.k)+bildMehr(k)+macht():teilVon==='orte'?oL():lL()}${teilVon==='kurz'?notiz('bezirk:'+b):''}`},
-  zone(z){const orte=ORT.filter(o=>o.geb===z);return`${kopfzeile('zone/'+z,ZONEN[z][0])}<p class="leise">Eigenes Gebiet</p>${NACKT?FEHLT:`${marke2('off',ART.off)}<p>${tx(ZONEN[z][1])} ${beleg('buch',ZONEN[z][2])}</p>`}<h3>Orte</h3>${orte.sort(abc).map(o=>ortZeile(o,false)).join('')}${notiz('zone:'+z)}`},
+  zone(z){const orte=ORT.filter(o=>o.geb===z);return`${kopfzeile('zone/'+z,ZONEN[z][0])}<p class="leise">${LAGE[z]??'Gebiet'}</p>${NACKT?FEHLT:`${marke2('off',ART.off)}<p>${tx(ZONEN[z][1])} ${beleg('buch',ZONEN[z][2])}</p>`}<h3>Orte</h3>${orte.sort(abc).map(o=>ortZeile(o,false)).join('')}${notiz('zone:'+z)}`},
   ort(id){const o=ortVon.get(id);if(o.eigen){const absatz=t=>String(t??'').split(/\n+/).filter(z=>z.trim());
-      return`${kopfzeile('ort/'+id,o.n)}<p class="leise"><i class="punkt" style="--c:${SYMBOLE[o.kat][0]}"></i>${KAT[o.kat]}${o.geb?` in ${link(`${gebArt(o.geb)}/${o.geb}`,esc(gebiet(o.geb)))}`:''}. ${EIGEN(o)}.</p>${o.b?`<figure class="abb b oben eigenbild"><button data-tu="eigenbild" aria-label="Bild vergrößern: ${esc(o.n)}"><img src="${esc(o.b)}" alt="${esc(o.n)}"></button></figure>`:''}
+      return`${kopfzeile('ort/'+id,o.n)}<p class="leise"><i class="punkt" style="--c:${SYMBOLE[o.kat][0]}"></i>${KAT[o.kat]}${o.geb?` ${inDem(o.geb)} ${link(`${gebArt(o.geb)}/${o.geb}`,esc(gebiet(o.geb)))}`:''}. ${EIGEN(o)}.</p>${o.b?`<figure class="abb b oben eigenbild"><button data-tu="eigenbild" aria-label="Bild vergrößern: ${esc(o.n)}"><img src="${esc(o.b)}" alt="${esc(o.n)}"></button></figure>`:''}
       ${absatz(o.t).map(z=>`<p>${tx(z)}</p>`).join('')}${o.g&&leit()?`<div class="geheim"><b>Nur für die Leitung</b>${absatz(o.g).map(z=>`<p>${tx(z)}</p>`).join('')}</div>`:''}${siehe('ort/'+id)}`}
     const I=INFO[o.nr]||[],pl=leit()&&Object.keys(PLAENE).find(k=>PLAENE[k][2]===o.nr),mehr=ORT.filter(p=>p.nr===o.nr&&p!==o);
-    return`${kopfzeile('ort/'+id,o.n)}<p class="leise"><i class="punkt" style="--c:${SYMBOLE[o.kat][0]}"></i>${KAT[o.kat]} in ${link(`${gebArt(o.geb)}/${o.geb}`,esc(gebiet(o.geb)))}, Kartennummer ${o.nr}${BEZIRKE[o.geb]?`. Stärkste Macht im Bezirk: ${link('macht/'+chef(o.geb),esc(MAECHTE[chef(o.geb)].n))}`:''}</p>${bildOben('ort/'+o.nr)}
+    return`${kopfzeile('ort/'+id,o.n)}<p class="leise"><i class="punkt" style="--c:${SYMBOLE[o.kat][0]}"></i>${KAT[o.kat]} ${inDem(o.geb)} ${link(`${gebArt(o.geb)}/${o.geb}`,esc(gebiet(o.geb)))}, Kartennummer ${o.nr}${BEZIRKE[o.geb]?`. Stärkste Macht im Bezirk: ${link('macht/'+chef(o.geb),esc(MAECHTE[chef(o.geb)].n))}`:''}</p>${bildOben('ort/'+o.nr)}
     ${I.length?belege(I):NACKT?FEHLT:'<p>Dieser Ort steht auf der offiziellen Karte. Näheres sagen die ausgewerteten Quellen nicht.</p>'}${erfunden(ORTE[o.nr],'Spielidee, erfunden')}
     ${bildMehr('ort/'+o.nr)}${pl?`<h3>Grundriss</h3>${planBild(pl)}`:''}${mehr.length?`<h3>Weitere Standorte</h3>${mehr.map(p=>ortZeile(p)).join('')}`:''}${siehe('ort/'+o.nr)}${notiz('ort:'+id)}`},
   person(n){const p=personVon.get(n);
@@ -534,7 +542,7 @@ function kopf(){
 const name2=k=>{const [a,id]=teile(k);return a==='liste'?TABS[id]:a==='gruppe'?'Orte':a==='stadt'?{geschichte:'Geschichte',plaene:'Grundrisse',bilder:'Bilder',notizen:'Eigene Notizen',ueber:'Über diese Karte'}[id]:name(k)};
 function schild(k){const S=$('schild'),[a,id]=teile(k);if(a==='gruppe'){falten(false);return}if(!['ort','bezirk','zone'].includes(a)){S.hidden=true;return}
   const o=a==='ort'&&ortVon.get(id),b=abbs(a==='ort'?'ort/'+o.nr:k)[0],bild=o?.eigen?o.b:b&&abbDatei(b[0]);
-  S.innerHTML=`${bild?`<img src="${esc(bild)}" alt="">`:''}<div><b>${esc(name(k))}</b><span>${a==='ort'?`${KAT[o.kat]}${o.geb?` in ${esc(gebiet(o.geb))}`:''}`:a==='bezirk'?STATUS[BEZIRKE[id].s].n:'Eigenes Gebiet'}</span><p><button data-tu="schildlesen">Mehr dazu</button><button data-tu="schildzu">Schließen</button></p></div>`;S.hidden=false}
+  S.innerHTML=`${bild?`<img src="${esc(bild)}" alt="">`:''}<div><b>${esc(name(k))}</b><span>${a==='ort'?`${KAT[o.kat]}${o.geb?` ${inDem(o.geb)} ${esc(gebiet(o.geb))}`:''}`:a==='bezirk'?STATUS[BEZIRKE[id].s].n:LAGE[id]??'Gebiet'}</span><p><button data-tu="schildlesen">Mehr dazu</button><button data-tu="schildzu">Schließen</button></p></div>`;S.hidden=false}
 const leeren=()=>{V.q='';$('suche').value=''};
 
 /* ---------- Grundriss: ziehen und zoomen ---------- */

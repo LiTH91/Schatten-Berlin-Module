@@ -24,7 +24,7 @@ function wegVon(von,nach,luft=umschalt){
   if(!luft&&WEGE.bereit&&laenge(von,nach)){let n=netze.get(von);if(!n)netze.set(von,n=WEGE.ab(von));const w=WEGE.nach(n,nach);if(w.P.length>2)return{m:w.l*METER,P:w.P,luft:false,zeit:REISE.zeiten(von,nach,w)}}
   const m=laenge(von,nach);return{m,P:[von,nach],luft:true,zeit:luft?REISE.luft(m):{fuss:m/1000/5*60}}}
 const zeiten=W=>REISE.text(REISE.summe(W.map(w=>w.zeit))); // ungefähre Reisezeiten für das Schild am Ende
-const fehler=e=>{F.sag(e?.message||'Das hat nicht geklappt.');zeichne()};
+const fehler=e=>{if(!e?.klar)console.error(e);F.sag(e?.klar?e.message:'Das hat nicht geklappt. Versuch es gleich noch einmal. '+(F.leitung?'Einzelheiten stehen in der Konsole des Browsers (F12).':'Klappt es wieder nicht, sag der Spielleitung Bescheid.'));zeichne()};
 
 /* ---------- Zeichnen ---------- */
 const E=el('g',{},svg), eWeg=el('g',{},E), eFig=el('g',{},E), eMarke=el('g',{},E);
@@ -49,7 +49,7 @@ function zeichne(){
 }
 // Stehen Figuren eng beieinander, rücken die Bilder nebeneinander. Die Spitze zeigt weiter auf den genauen Ort.
 function ordne(){
-  const z=zStand=K.sicht.z,R=[...eFig.children].map(g=>({g,f:L.find(f=>f.id===g.dataset.fig)})),frei=new Set(R);
+  zStand=K.sicht.z;const z=zStand*(zStand>.62?.66:1),R=[...eFig.children].map(g=>({g,f:L.find(f=>f.id===g.dataset.fig)})),frei=new Set(R);
   for(const r of R){r.p=ort(r.f);setz(r.g,r.p.x,r.p.y)}
   for(const r of R){if(!frei.has(r))continue;const T=[r];frei.delete(r);if(!(zug?.weit&&zug.f.id===r.f.id))for(let i=0;i<T.length;i++)for(const q of frei)if(!(zug?.weit&&zug.f.id===q.f.id)&&Math.abs(q.p.x-T[i].p.x)<44*z&&Math.abs(q.p.y-T[i].p.y)<44*z){T.push(q);frei.delete(q)}
     const mx=T.reduce((s,q)=>s+q.p.x,0)/T.length,my=T.reduce((s,q)=>s+q.p.y,0)/T.length,n=Math.min(5,Math.ceil(Math.sqrt(T.length*2)));
@@ -124,12 +124,12 @@ const knopf=(tu,id,t)=>`<button data-fig-tu="${tu}" data-id="${esc(id)}">${esc(t
 function zeile(f){
   const o=K.ort, dort=o&&f.da&&Math.hypot(o.x-f.x,o.y-f.y)<.02, name=esc(f.name||'Unbekannt');
   const text=f.da?`<button class="fw" data-fig-tu="hin" data-id="${esc(f.id)}" title="Auf der Karte zeigen"><b>${name}</b><small>${esc(wo(f))}</small></button>`:`<span class="fw"><b>${name}</b><small>Nicht auf der Karte</small></span>`;
-  const tu=!f.mein?'':(f.da?'':knopf('setze',f.id,'Auf die Karte'))+(o&&!dort?knopf('dorthin',f.id,`Zu: ${o.n.length>22?o.n.slice(0,21)+'…':o.n}`):'')+(f.da&&F.leitung&&!f.spieler&&K.leit?knopf(f.verborgen?'zeige':'verbirg',f.id,f.verborgen?'Spielern zeigen':'Verbergen'):'')+(f.da?knopf('weg',f.id,'Entfernen'):'');
+  const tu=!f.mein?'':(f.da?'':knopf('setze',f.id,'Auf die Karte'))+(o&&!dort?knopf('dorthin',f.id,`Zu: ${o.n.length>22?o.n.slice(0,21)+'…':o.n}`):'')+(f.da&&F.leitung&&K.leit?knopf(f.verborgen?'zeige':'verbirg',f.id,f.verborgen?'Spielern zeigen':'Verbergen'):'')+(f.da?knopf('weg',f.id,'Entfernen'):'');
   return`<div class="fzeile${an===f.id?' an':''}"${f.mein?` draggable="true" data-zug="${esc(f.id)}"`:''}>${bild(f)}${text}${tu?`<div class="ft">${tu}</div>`:''}</div>`}
 function tafel(){
   const A=F.eigene(),ich=new Set(A.map(f=>f.id)),B=L.filter(f=>!ich.has(f.id)&&f.spieler),N=L.filter(f=>!ich.has(f.id)&&!f.spieler);
   $('figliste').innerHTML=(A.length?`<h3>${F.leitung?'Charaktere der Spieler':'Deine Figuren'}</h3>${A.map(zeile).join('')}`:`<p>${F.leitung?'Noch hat kein Spieler einen Charakter. Das stellst du in Foundry in der Benutzerkonfiguration des Spielers ein.':'Dir ist noch kein Charakter zugewiesen. Das stellt die Spielleitung in Foundry in deiner Benutzerkonfiguration ein.'}</p>`)
-    +(B.length?`<h3>${F.leitung?'Weitere Figuren von Spielern':'Andere aus der Runde'}</h3>${B.map(zeile).join('')}`:'')+(N.length?`<h3>${F.leitung?'NSCs':'Sonst auf der Karte'}</h3>${N.map(zeile).join('')}`:'')
+    +(B.length?`<h3>${F.leitung?'Weitere Figuren von Spielern':'Andere aus dem Team'}</h3>${B.map(zeile).join('')}`:'')+(N.length?`<h3>${F.leitung?'NSCs':'Sonst auf der Karte'}</h3>${N.map(zeile).join('')}`:'')
     +(A.length||F.leitung?'<p>Zieh eine Figur aus dieser Liste oder einen Akteur aus der Seitenleiste von Foundry auf die Karte.</p>':'')+(F.leitung?'<p>NSCs, die du in „Leitung“ ablegst, sind erst verborgen. In „Spiel“ sehen alle sie sofort.</p>':'')+(L.some(f=>f.mein)?'<p>Mit gedrückter Umschalttaste siehst du beim Bewegen die Luftlinie statt der Straße. Die Reisezeiten sind ungefähr, ohne Kontrollen und Pannen.</p>':'');
   if(F.leitung){$('figneu').hidden=!K.leit;treffer()}
 }
@@ -160,7 +160,7 @@ karte.addEventListener('drop',async e=>{
   if(!f.mein)return F.sag('Dieser Akteur gehört dir nicht.');
   // Ein neuer NSC ist verborgen, wenn der GM ihn in „Leitung“ ablegt. In „Spiel“ sehen ihn alle, denn das ist die Ansicht der Spieler.
   const neu=!f.da&&!f.spieler&&F.leitung,p=drin(punktBei(e)),o=rasten(p);an=f.id;
-  try{await F.setze(f.id,o??p,neu?K.leit:!f.da||f.spieler?false:undefined);zeichne();if(neu)F.sag(K.leit?`${f.name} steht verborgen auf der Karte.`:`${f.name} steht auf der Karte, alle können die Figur sehen.`,'info')}catch(e){fehler(e)}
+  try{await F.setze(f.id,o??p,neu?K.leit:!f.da?false:undefined);zeichne();if(neu)F.sag(K.leit?`${f.name} steht verborgen auf der Karte.`:`${f.name} steht auf der Karte, alle können die Figur sehen.`,'info')}catch(e){fehler(e)}
 });
 
 K.beiSicht=()=>{if(K.sicht.z!==zStand)ordne()};K.beiSeite=zeichne;

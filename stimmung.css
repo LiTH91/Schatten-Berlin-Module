@@ -1,0 +1,8 @@
+/* Leiste über einem Stimmungsbild: Name des Orts, wer da ist, Wege hinaus */
+#sb-ort{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;max-width:min(760px,calc(100vw - 24px));background:#0a090bee;border:1px solid #4a464c;color:#ebe5da;font:600 17px/1.2 "SB Eng","Arial Narrow",sans-serif;pointer-events:auto;white-space:nowrap}
+#sb-ort strong{flex:none;max-width:320px;padding:0 14px;overflow:hidden;text-overflow:ellipsis}
+#sb-ort span{min-width:0;padding-right:14px;overflow:hidden;text-overflow:ellipsis;font-weight:500;color:#b5aeb0}
+#sb-ort button{flex:none;width:auto;height:38px;min-height:0;margin:0;padding:0 14px;border:0;border-left:1px solid #4a464c;border-radius:0;background:none;box-shadow:none;color:inherit;font:inherit;line-height:1;cursor:pointer}
+#sb-ort button:hover{background:#ebe5da;color:#0d0c0e}
+#sb-ort button:focus-visible{outline:2px solid #ebe5da;outline-offset:-2px}
+#sb-ort :is([data-tu=kampf],[data-tu=bild]){color:#ecc420}#sb-ort :is([data-tu=kampf],[data-tu=bild]):hover{background:#ecc420;color:#0d0c0e}

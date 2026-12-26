@@ -36,13 +36,14 @@ const speicher={
   doc(pfad){const id=pfad.split('/')[1];return{set:d=>id==='stand'?schreibe(()=>game.settings.set(ID,'datum',d.datum)):notiz(id,d),delete:()=>notiz(id,null)}}
 };
 
-const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), AKTEURE=akteure(ID), BELEBEN=beleben(ID,{karten:KARTEN,akteure:AKTEURE}), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),fenster:()=>offen(),stadt:ort=>zeigeOrt(ort)}), RUNDE=runde(ID,schreibe,{folge:(...a)=>SZENEN.folge(...a)}), COMMLINK=commlink(ID,{netz:()=>EMPFANG.lage()}), EMPFANG=empfang(ID,{figur:u=>COMMLINK.figur(u),geraet:u=>COMMLINK.geraet(u)}), POST=post(ID,{figur:COMMLINK.figur,farbe:COMMLINK.farbe,oeffnen:()=>oeffnen(),netz:u=>EMPFANG.lage(u),gehe:k=>HEIM.zeige(k)}), HEIM=heim(ID,{COMMLINK,EMPFANG,POST,runde:RUNDE.fuerKarte,figuren:FIGUREN.fuerKarte,karte:()=>offen()?.rahmen?.contentWindow?.KARTE,geladen:()=>!!paket()}), ANSICHTEN=ansichten(ID,{karten:KARTEN});
+const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), AKTEURE=akteure(ID), BELEBEN=beleben(ID,{karten:KARTEN,akteure:AKTEURE}), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),bildpaket:()=>game.settings.get(ID,'stimmung'),fenster:()=>offen(),stadt:ort=>zeigeOrt(ort)}), RUNDE=runde(ID,schreibe,{folge:(...a)=>SZENEN.folge(...a)}), COMMLINK=commlink(ID,{netz:()=>EMPFANG.lage()}), EMPFANG=empfang(ID,{figur:u=>COMMLINK.figur(u),geraet:u=>COMMLINK.geraet(u)}), POST=post(ID,{leitung:()=>COMMLINK.modus()==='leit',figur:COMMLINK.figur,farbe:COMMLINK.farbe,oeffnen:()=>oeffnen(),netz:u=>EMPFANG.lage(u),gehe:k=>HEIM.zeige(k)}), HEIM=heim(ID,{COMMLINK,EMPFANG,POST,runde:RUNDE.fuerKarte,figuren:FIGUREN.fuerKarte,karte:()=>offen()?.rahmen?.contentWindow?.KARTE,geladen:()=>!!paket()}), ANSICHTEN=ansichten(ID,{karten:KARTEN});
 
 /* ---------- Paket mit Texten und Bildern. Es liegt bei der Welt, nicht im Modul, und übersteht so jede Aktualisierung. ---------- */
 const paket=()=>{const P=game.settings.get(ID,'paket');return P?.dateien?.['spiel.json']?P:null};
 const adresse=p=>new URL(p,document.baseURI).href;
 let laedt=false;
-const schonDa=P=>(P.art==='schatten-berlin-figuren'?game.settings.get(ID,'akteure'):P.art==='schatten-berlin-logos'?game.settings.get(ID,'logos'):P.art==='schatten-berlin-karten'?KARTEN.lager().find(L=>L.zusatz===P.zusatz):paket())?.dateien; // gleichartiges Paket, das diese Welt schon hat
+const FACH={'schatten-berlin-figuren':'akteure','schatten-berlin-logos':'logos','schatten-berlin-stimmung':'stimmung','schatten-berlin':'paket'}; // Art des Pakets → Einstellung der Welt, die Karten verwaltet KARTEN
+const schonDa=P=>(P.art==='schatten-berlin-karten'?KARTEN.lager().find(L=>L.zusatz===P.zusatz):game.settings.get(ID,FACH[P.art]))?.dateien; // gleichartiges Paket, das diese Welt schon hat
 async function figurenDa(P){
   await AKTEURE.ablegen(P);const n=await AKTEURE.bilder();if(n)ui.notifications.info(`${n===1?'Eine Figur, die du schon hast, hat':n+' Figuren, die du schon hast, haben'} ein neues Porträt.`);
 }
@@ -52,11 +53,12 @@ async function lade(datei,sag){
   laedt=true;
   try{const L=await ladePakete(datei,`worlds/${game.world.id}/${ID}`,sag,schonDa), [P]=L;
     if(L.length>1){
-      for(const P of L)await(P.art==='schatten-berlin-figuren'?figurenDa(P):P.art==='schatten-berlin-karten'?KARTEN.ablegen(P):P.art==='schatten-berlin-logos'?game.settings.set(ID,'logos',P):game.settings.set(ID,'paket',P));
+      for(const P of L)await(P.art==='schatten-berlin-figuren'?figurenDa(P):P.art==='schatten-berlin-karten'?KARTEN.ablegen(P):game.settings.set(ID,FACH[P.art],P));
       ui.notifications.info('Das Sammelpaket ist geladen.');frageAlles().catch(e=>{console.error(ID,e);ui.notifications.error(e.message)});return;
     }
     if(P.art==='schatten-berlin-figuren'){await figurenDa(P);ui.notifications.info('Das Figurenpaket ist geladen.');frageAkteure().catch(e=>{console.error(ID,e);ui.notifications.error(e.message)});return}
-    if(P.art==='schatten-berlin-logos'){await game.settings.set(ID,'logos',P);ui.notifications.info('Die Logos sind geladen. Du findest sie im Commlink unter „Nachrichten“ bei „Neu“.');return}
+    if(P.art==='schatten-berlin-logos'){await game.settings.set(ID,'logos',P);ui.notifications.info('Die Logos sind geladen. Du findest sie im Kommlink unter „Nachrichten“ bei „Neu“.');return}
+    if(P.art==='schatten-berlin-stimmung'){await game.settings.set(ID,'stimmung',P);ui.notifications.info('Die Stimmungsbilder sind geladen.');frageBilder().catch(e=>{console.error(ID,e);ui.notifications.error(e.message)});return}
     const K=P.art==='schatten-berlin-karten';await(K?KARTEN.ablegen(P):game.settings.set(ID,'paket',P));ui.notifications.info(!K?'Texte und Bilder sind geladen.':P.zusatz?'Das Zusatzpaket mit Karten ist geladen.':'Die spielbaren Karten sind geladen.');if(K)frageKarten().catch(e=>console.error(ID,e))}
   finally{laedt=false}
 }
@@ -75,7 +77,7 @@ class Karte extends ApplicationV2{
   _replaceHTML({P,daten},inhalt){
     if(this.rahmen)return; // einmal geladen, bleibt sie, wie sie ist
     const i=inhalt.ownerDocument.createElement('iframe'), skript=f=>`<script src="${ORT}karte/${f}"><\/script>`;
-    this.bruecke={spiel:!game.user.isGM,vor:`${game.world.id}.`,use:async n=>n==='db'?speicher:null,paket:P?.stand??null,daten,lade,figuren:FIGUREN.fuerKarte,szenen:game.user.isGM?SZENEN.fuerKarte:null,runde:RUNDE.fuerKarte,kopf:k=>{COMMLINK.kopf(k);HEIM.bald()}};
+    this.bruecke={spiel:!game.user.isGM,vor:`${game.world.id}.`,use:async n=>n==='db'?speicher:null,paket:P?.stand??null,daten,lade,figuren:FIGUREN.fuerKarte,szenen:game.user.isGM?SZENEN.fuerKarte:null,runde:RUNDE.fuerKarte,kopf:k=>{COMMLINK.kopf(k);HEIM.bald();POST.bald()}};
     const vor=this.element.classList.contains('sb-commlink');
     i.title='Karte von Berlin 2080';i.sbBruecke=this.bruecke;
     i.sbBilder=new Proxy({},{get:(_,f)=>typeof f==='string'&&P?adresse(P.dateien[f.includes('/')?f:'bilder/'+f]??''):undefined});
@@ -142,6 +144,12 @@ async function frageTexte(){
   await frage('sb-texte',`<p>Das Paket bringt andere Texte für ${V.length===1?'das Journal':V.length>5?V.length+' Journale':'die Journale'} ${V.length>5?'':new Intl.ListFormat('de').format(V.map(v=>v.name))+' '}mit. Sollen sie ersetzt werden?</p><p>Die Bücher auf den Karten werden dabei neu gesetzt. Was du in diesen Seiten selbst geändert hast, geht verloren. Eigene zusätzliche Seiten und ihre Bücher bleiben, ebenso Figuren, Wände und Licht.</p>`,'Texte ersetzen','Behalten',
     async()=>{try{if(V.length>5)ui.notifications.info(`Die Texte von ${V.length} Karten werden ersetzt. Das dauert einen Moment.`);for(const v of V)await KARTEN.erneuere(v.id);ui.notifications.info('Die Texte der Karten sind auf dem neuen Stand.')}catch(e){console.error(ID,e);ui.notifications.error(e.message)}});
 }
+const alleBilder=()=>makro(()=>SZENEN.alleBilder()), BILD=n=>n===1?'ein Stimmungsbild':n+' Stimmungsbilder', FRAGT='<p>Kommt an so einem Ort die Figur eines Spielers an, fragt dich Foundry, ob das Bild aufgehen soll. Wo du schon eine Szene gewählt hast, bleibt sie.</p>';
+async function frageBilder(){
+  if(!paket())return ui.notifications.warn('Für die Stimmungsbilder fehlt noch das Paket mit Texten und Bildern. Lade es in der Karte, danach findest du sie unter „Stadt“.',{permanent:true});
+  const n=(await SZENEN.neueBilder()).length;if(!n)return void ui.notifications.info('Alle Stimmungsbilder sind schon als Szenen da.');
+  await frage('sb-bilder',`<p>Neu ${n===1?'ist':'sind'} ${BILD(n)}. Jetzt als Szene anlegen und mit dem Ort verknüpfen?</p>${FRAGT}`,n===1?'Anlegen':'Alle anlegen','Später',alleBilder,()=>{});
+}
 // Nach dem Laden des Figurenpakets: ein Klick legt die Akteure an, die es in dieser Welt noch nicht gibt
 const ORTE_AKTEURE='Passanten kommen in den Ordner „Schatten-Berlin Passanten“, Gegner in „Schatten-Berlin Gegner“.', AUSRUESTUNG=o=>o?`<p>${o===1?'Eine Figur, die du schon hast, bekommt':o+' Figuren, die du schon hast, bekommen'} außerdem ihre Ausrüstung aus dem Buch. Deine Änderungen daran bleiben.</p>`:'';
 async function frageAkteure(){
@@ -151,14 +159,14 @@ async function frageAkteure(){
 }
 // Nach einem Sammelpaket: eine Frage für alles, was es in dieser Welt noch nicht gibt
 async function frageAlles(){
-  const V14=game.release.generation>=14, bereit=!!paket(), k=V14&&bereit?await neueKarten():0, a=(await AKTEURE.fehlen()).length, o=await AKTEURE.offen(), texte=()=>V14&&bereit?frageTexte().catch(e=>console.error(ID,e)):null;
+  const V14=game.release.generation>=14, bereit=!!paket(), k=V14&&bereit?await neueKarten():0, b=bereit?(await SZENEN.neueBilder()).length:0, a=(await AKTEURE.fehlen()).length, o=await AKTEURE.offen(), texte=()=>V14&&bereit?frageTexte().catch(e=>console.error(ID,e)):null;
   if(!bereit)ui.notifications.warn('Für die Karten fehlt noch das Paket mit Texten und Bildern. Lade es in der Karte, danach geht es unter „Stadt“ mit „Alle spielbaren Karten anlegen“ weiter.',{permanent:true});
   else if(!V14)ui.notifications.warn('Die spielbaren Karten brauchen Foundry 14.');
   else await hinweisVorlagen();
-  if(!k&&!a)return o?frageAkteure().then(texte):texte();
-  const was=[k&&(k===1?'eine spielbare Karte':k+' spielbare Karten'),a&&(a===1?'eine Figur':a+' Figuren')].filter(Boolean).join(' und '), eins=k+a===1;
-  await frage('sb-alles',`<p>Neu ${eins?'ist':'sind'} ${was}. ${eins?'Soll sie jetzt':'Soll jetzt alles'} angelegt werden?</p><p>Aus Karten werden Szenen mit Journalen, aus Figuren Akteure mit Bild und Werten. ${ORTE_AKTEURE} Auf den Karten stehen sie noch nicht.</p>${AUSRUESTUNG(o)}`,eins?'Anlegen':'Alles anlegen','Später',
-    async()=>{if(k)await alleKarten();if(a||o)await alleAkteure()},texte);
+  if(!k&&!a&&!b)return o?frageAkteure().then(texte):texte();
+  const was=[k&&(k===1?'eine spielbare Karte':k+' spielbare Karten'),b&&BILD(b),a&&(a===1?'eine Figur':a+' Figuren')].filter(Boolean), eins=k+a+b===1;
+  await frage('sb-alles',`<p>Neu ${eins?'ist':'sind'} ${new Intl.ListFormat('de').format(was)}. Soll jetzt ${eins?'das':'alles'} angelegt werden?</p>${k?'<p>Aus Karten werden Szenen mit Journalen.</p>':''}${b?FRAGT:''}${a?`<p>Aus Figuren werden Akteure mit Bild und Werten. ${ORTE_AKTEURE} Auf den Karten stehen sie noch nicht.</p>`:''}${AUSRUESTUNG(o)}`,eins?'Anlegen':'Alles anlegen','Später',
+    async()=>{if(k)await alleKarten();if(b)await alleBilder();if(a||o)await alleAkteure()},texte);
 }
 // Auch als Makro: api.akteure()
 async function alleAkteure(){
@@ -192,6 +200,7 @@ Hooks.once('init',()=>{
   game.settings.register(ID,'paket',{scope:'world',config:false,type:Object,default:{},onChange:()=>{offen()?.neu()}});
   game.settings.register(ID,'karten',{scope:'world',config:false,type:Object,default:{},onChange:()=>{KARTEN.vergiss();offen()?.neu();KARTEN.nachholen()}}); // Paket mit den spielbaren Karten, Zusatzpakete darin unter zusatz
   game.settings.register(ID,'akteure',{scope:'world',config:false,type:Object,default:{}}); // Paket mit den Figuren
+  game.settings.register(ID,'stimmung',{scope:'world',config:false,type:Object,default:{},onChange:()=>{offen()?.neu()}}); // Paket mit Stimmungsbildern
   game.settings.register(ID,'logos',{scope:'world',config:false,type:Object,default:{},onChange:()=>POST.neueLogos()}); // Paket mit Logos für Absender
   game.keybindings?.register(ID,'oeffnen',{name:'Schatten-Berlin öffnen oder schließen',editable:[],onDown:()=>{knopf();return true}});
 });

@@ -4,7 +4,7 @@ const F=BRUECKE.runde, K=window.KARTE, W=window.WERKZEUG, {el,setz,esc,punktBei,
 const $=i=>document.getElementById(i), T=$('tafel'), svg=$('svg');
 const knopf=(tu,t,v='',c='')=>`<button data-rd="${tu}" data-v="${esc(v)}"${c?` class="${c}"`:''}>${esc(t)}</button>`;
 const farbe=z=>/^#[0-9a-f]{6}$/i.test(z.farbe)?z.farbe:'#cfc8cb', tag=d=>/^\d{4}-\d\d-\d\d$/.test(d)?d.split('-').reverse().join('.'):'';
-const fehler=e=>{F.sag(e?.message||'Das hat nicht geklappt.','error');zeichne()}, versuch=async f=>{try{await f();schon=null;mitFokus(zeichne)}catch(e){fehler(e)}};
+const fehler=e=>{if(!e?.klar)console.error(e);F.sag(e?.klar?e.message:'Das hat nicht geklappt. Versuch es gleich noch einmal. '+(F.leitung?'Einzelheiten stehen in der Konsole des Browsers (F12).':'Klappt es wieder nicht, sag der Spielleitung Bescheid.'),'error');zeichne()}, versuch=async f=>{try{await f();schon=null;mitFokus(zeichne)}catch(e){fehler(e)}};
 // Beim Neuzeichnen bleibt der Zeiger im Schreibfeld, auch wenn gerade jemand anderes etwas ändert
 function mitFokus(f){
   const a=document.activeElement,z=a?.closest?.('.zfeld'),o=a?.closest?.('.oform'),wo=a?.tagName==='BUTTON'?'':z?`.zfeld[data-k="${CSS.escape(z.dataset.k)}"] textarea`:o?`.oform [name=${a.name}]`:'',s=wo&&[a.selectionStart,a.selectionEnd,a.scrollTop];f();
@@ -24,16 +24,16 @@ const absatz=(t,f)=>String(t).split(/\n+/).filter(z=>z.trim()).map(z=>`<p>${f(z)
 const vonWem=z=>`<span class="zv"><i style="--f:${farbe(z)}"></i>${esc(z.mein&&!F.leitung?'Du':z.name)}${tag(z.d)?', '+tag(z.d):''}${z.ich?' <em>Nur für dich</em>':''}</span>`;
 const tun=z=>(z.mein?knopf('zettelneu','Bearbeiten',z.id):'')+(z.weg?knopf('zettelweg','Löschen',z.von+'/'+z.id):'');
 // Schreibfeld: E ist der Entwurf {t,ich,id}. Er bleibt liegen, bis er gespeichert oder verworfen ist.
-const schreibfeld=(k,E)=>`<form class="zfeld" data-k="${esc(k)}"><textarea maxlength="4000" aria-label="Notiz" placeholder="Was wollt ihr euch merken?">\n${esc(E.t)}</textarea><div class="wahl" role="group" aria-label="Wer die Notiz sieht">${[[false,'Für die Runde'],[true,'Nur für mich']].map(([v,t])=>`<button type="button" data-rd="wer" data-v="${v?1:''}" aria-pressed="${E.ich===v}">${t}</button>`).join('')}</div><div class="reihe">${knopf('zettelspeichern','Speichern',k,'haupt')}${knopf('verwerfen','Abbrechen',k)}</div></form>`;
+const schreibfeld=(k,E)=>`<form class="zfeld" data-k="${esc(k)}"><textarea maxlength="4000" aria-label="Notiz" placeholder="Was wollt ihr euch merken?">\n${esc(E.t)}</textarea><div class="wahl" role="group" aria-label="Wer die Notiz sieht">${[[false,'Fürs Team'],[true,'Nur für mich']].map(([v,t])=>`<button type="button" data-rd="wer" data-v="${v?1:''}" aria-pressed="${E.ich===v}">${t}</button>`).join('')}</div><div class="reihe">${knopf('zettelspeichern','Speichern',k,'haupt')}${knopf('verwerfen','Abbrechen',k)}</div></form>`;
 const entwurf=(k,E)=>{if(E)F.entwuerfe.set(k,E);else F.entwuerfe.delete(k)};
 
 function abschnitt(){
   const k=K.seite;$('zettel')?.remove();T.querySelector('.zsprung')?.remove();
   if(!k||!seiteKennt.test(k)||(k.startsWith('bezirk/')&&K.teil!=='kurz'))return;
   const L=notizen().filter(z=>z.o===k),E=F.entwuerfe.get(k),s=document.createElement('section');s.id='zettel';
-  s.innerHTML=`<h3>Notizen der Runde</h3>${L.map(z=>E?.id===z.id&&z.mein?schreibfeld(k,E):`<article class="zettel${z.ich?' ich':''}" style="--f:${farbe(z)}">${absatz(z.t,K.text)}<footer>${vonWem(z)}<span class="zt">${tun(z)}</span></footer></article>`).join('')}${E&&!L.some(z=>z.id===E.id&&z.mein)?schreibfeld(k,E):E?'':`<p>${knopf('notiere',L.length?'Noch eine Notiz schreiben':'Notiz schreiben',k)}</p>`}`;
+  s.innerHTML=`<h3>Notizen vom Team</h3>${L.map(z=>E?.id===z.id&&z.mein?schreibfeld(k,E):`<article class="zettel${z.ich?' ich':''}" style="--f:${farbe(z)}">${absatz(z.t,K.text)}<footer>${vonWem(z)}<span class="zt">${tun(z)}</span></footer></article>`).join('')}${E&&!L.some(z=>z.id===E.id&&z.mein)?schreibfeld(k,E):E?'':`<p>${knopf('notiere',L.length?'Noch eine Notiz schreiben':'Notiz schreiben',k)}</p>`}`;
   const n=$('notiz');if(n)n.previousElementSibling.before(s);else T.append(s);
-  if(L.length){const b=document.createElement('p');b.className='zsprung';b.innerHTML=knopf('zuzettel',L.length===1?'Eine Notiz der Runde':L.length+' Notizen der Runde');(T.querySelector('.titel+p')??T.querySelector('.titel'))?.after(b)}
+  if(L.length){const b=document.createElement('p');b.className='zsprung';b.innerHTML=knopf('zuzettel',L.length===1?'Eine Notiz vom Team':L.length+' Notizen vom Team');(T.querySelector('.titel+p')??T.querySelector('.titel'))?.after(b)}
 }
 
 /* ---------- Stecknadeln ---------- */
@@ -90,7 +90,7 @@ function eigenerOrt(){
 const formular=o=>({n:o.n,kat:o.kat,t:o.t,g:o.g,pfad:o.pfad}), ortForm=id=>'ort/'+id+'/form';
 
 function zeichne(){if(reiheEin())return;nadeln();machPlatz();abschnitt();eigenerOrt();tafel()} // reiheEin zeichnet die Seite neu und landet danach wieder hier
-const zweimal=(b,f)=>{if(b.dataset.sicher)return f();b.dataset.sicher='1';const t=b.textContent;b.textContent='Wirklich löschen?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sicher;b.textContent=t}},2500)};
+const zweimal=(b,f)=>{if(b.dataset.sicher)return Date.now()-b.dataset.sicher<500?null:f();b.dataset.sicher=Date.now();const t=b.textContent;b.textContent='Wirklich löschen?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sicher;b.textContent=t}},2500)};
 const finde=id=>notizen().find(z=>z.id===id&&z.mein), ort=id=>F.orte().find(o=>o.id===id);
 const insFeld=s=>{const f=document.querySelector(s);f?.focus({preventScroll:true});f?.scrollIntoView({block:'nearest'});if(f?.select&&f.name==='n')f.select()};
 const TU={

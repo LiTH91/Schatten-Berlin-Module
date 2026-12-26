@@ -1,0 +1,25 @@
+/* Knöpfe und Tafeln der Karte in den Farben des Kommlinks. commlink.js lädt diese Datei nur, wenn ein Modell sie braucht. Karte, Bezirksfarben und Ortszeichen bleiben, wie sie sind.
+   kb Grund, kt Schrift, ka/kx Gewähltes, kl Linie, kr Rundung, ks Schrift */
+:root[data-ui=meta_link]{--kb:#160c03;--kt:#ffb04d;--ka:#ffb04d;--kx:#160c03;--kl:#8a5c22;--kr:0px;--kg:20px;--ks:"SB Jersey";--akz:#ffb04d;--pink:#8a5c22}
+:root[data-ui=sony_emperor]{--kb:linear-gradient(#f7f8fa,#c6cbd1);--kt:#131518;--ka:#131518;--kx:#fff;--kl:#7f858c;--kr:4px;--kg:16px;--ks:Barlow;--akz:#dfe6ee;--pink:#b81a14}
+:root[data-ui=renraku_sensei]{--kb:#0c0a0b;--kt:#f5f1ec;--ka:#ff5247;--kx:#140303;--kl:#6d3633;--kr:0px;--kg:15px;--ks:"SB Zen";--akz:#ff8078;--pink:#ff5247}
+:root[data-ui=erika_elite]{--kb:#22344d;--kt:#eaf3ff;--ka:#7cbcff;--kx:#0b1626;--kl:transparent;--kr:19px;--kg:15.5px;--ks:"SB Familjen";--akz:#7cbcff;--pink:#4a83bd}
+:root[data-ui=hermes_ikon]{--kb:#2c1220;--kt:#fff0e8;--ka:#ff8468;--kx:#1b0a14;--kl:transparent;--kr:19px;--kg:16.5px;--ks:"SB Alegreya";--akz:#ff9a82;--pink:#ff8468}
+:root[data-ui=transys_avalon]{--kb:#04090d;--kt:#f1fcff;--ka:#7feaff;--kx:#04090d;--kl:#4f8b99;--kr:19px;--kg:15px;--ks:"SB Jura";--akz:#7feaff;--pink:#3f8fa1}
+@font-face{font-family:"SB Jersey";font-display:swap;src:url(../schriften/jersey-15-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"SB Zen";font-weight:400;font-display:swap;src:url(../schriften/zen-kaku-gothic-new-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"SB Zen";font-weight:700;font-display:swap;src:url(../schriften/zen-kaku-gothic-new-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"SB Familjen";font-weight:400 700;font-display:swap;src:url(../schriften/familjen-grotesk-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"SB Alegreya";font-weight:400;font-display:swap;src:url(../schriften/alegreya-sans-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"SB Alegreya";font-weight:700;font-display:swap;src:url(../schriften/alegreya-sans-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"SB Jura";font-weight:300 700;font-display:swap;src:url(../schriften/jura-latin-wght-normal.woff2) format("woff2")}
+:root[data-ui]{font-synthesis:none;
+  :is(#kats,.zoom,#werk) button,#falte{background:var(--kb);color:var(--kt);border:1px solid var(--kl);border-radius:var(--kr)!important;font:600 var(--kg)/1 var(--ks),"Barlow Condensed",sans-serif;text-transform:none;box-shadow:none}
+  #kats svg{fill:var(--kt)}
+  :is(#kats,.zoom,#werk) button:hover,#falte:hover{background:var(--kb);box-shadow:inset 0 0 0 2px var(--kt)}
+  #kats [aria-pressed=true],#kats [aria-pressed=true]:hover,#werk button[aria-pressed=true]{background:var(--ka);color:var(--kx);box-shadow:none}#kats [aria-pressed=true] svg{fill:var(--kx)}
+  #farben{--akz:var(--kt);--leise:var(--kt);--ink:var(--kt);background:var(--kb);color:var(--kt);border-radius:min(var(--kr),14px)!important;font-family:var(--ks),Barlow,sans-serif}#farben .wahl{background:none}#farben .wahl button{color:inherit;font:600 var(--kg)/1 var(--ks),"Barlow Condensed",sans-serif;text-transform:none;border-radius:var(--kr)!important}
+  #farben .wahl button:hover{background:none;box-shadow:inset 0 0 0 2px var(--kt)}#farben .wahl button[aria-pressed=true]{background:var(--ka);color:var(--kx)}
+  :focus-visible{outline-color:var(--akz)}
+}
+:root[data-ui=erika_elite] #falte,:root[data-ui=hermes_ikon] #falte,:root[data-ui=transys_avalon] #falte{border-radius:14px 0 0 14px!important}

@@ -1,4 +1,4 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.20.0, Stufe 4)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.24.0, Stufe 4)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
 Von selbst legt das Modul keine Szenen und keine Journale an.
@@ -45,9 +45,21 @@ Das Fenster als Commlink (seit Fassung 3.17.0)
   gilt nur für den eigenen Browser.
 - Jedes Modell trägt das Zeichen seines Herstellers an einer anderen Stelle. Die Zeichen sind selbst gezeichnet.
 
+Eigene Oberfläche je Kommlink (seit Fassung 3.23.0)
+- Jedes der sechs Modelle hat eine eigene Oberfläche, mit anderer Schrift, anderen Farben und einem anderen Startbildschirm: Meta Link mit
+  Bernstein-Display, Sony Emperor in Silber mit Laufwerkstasten, Renraku Sensei als Papierwand mit Schriftzeichen, Erika Elite mit der
+  Karte in der Mitte, Hermes Ikon mit Bögen, Transys Avalon als Tafelrunde. Auch Karte, Nachrichten, Notizen und Kontakte sehen so aus.
+- In kleinen Fenstern wird der Startbildschirm zu einer Liste. Ohne eines dieser Modelle bleibt die schlichte Ansicht.
+- Wem das zu bunt ist: In der App "Gerät" oder unter "Einstellungen konfigurieren" schaltet jeder für sich auf die schlichte Ansicht um.
+- In "Spiel" zeigt der Startbildschirm der Spielleitung weder Absender noch Text neuer Nachrichten, und auch keine Orte verborgener
+  Figuren, falls alle auf ihren Schirm schauen. Meldungen nennen dort nur, welche Figur schreibt. Die App "Nachrichten" selbst zeigt
+  den Verlauf auch in "Spiel", das Commlink der Spielleitung öffnet sich aber nie von selbst dort.
+- Für Tablets sind alle Tasten mindestens 44 Punkte hoch. Auf der Karte haben Jewühl und Westhafen einen hellen Rand und eine Schraffur,
+  damit sie sich vom Grau der Alternativbezirke abheben, und in der Gesamtansicht sind Figuren kleiner und ohne Namen.
+
 Startbildschirm und Apps im Commlink (seit Fassung 3.20.0)
 - Ein Klick auf "Schatten-Berlin" oben links öffnet den Startbildschirm mit fünf Apps: Karte, Nachrichten, Notizen, Kontakte und Gerät.
-  Darüber stehen die letzten Nachrichten und Notizen, der eigene Standort und wo die Runde gerade ist. Verborgene Figuren fehlen dort.
+  Darüber stehen die letzten Nachrichten und Notizen, der eigene Standort und wo das Team gerade ist. Verborgene Figuren fehlen dort.
   Das Fenster öffnet beim nächsten Mal mit der App, die zuletzt offen war. Die ganze Stadt zeigt der Knopf "Ganze Stadt" auf der Karte.
 - Notizen: alle Notizen der Runde und eigene an einer Stelle, mit Suche. Hier geschriebene hängen an keinem Ort. Notizen an Orten und
   Stecknadeln haben einen Knopf, der zur Karte springt. Seine privaten Notizen sieht die Spielleitung nur in "Leitung".
@@ -55,12 +67,22 @@ Startbildschirm und Apps im Commlink (seit Fassung 3.20.0)
   Die Spielleitung sieht die Connections aller Spieler und kann in deren Namen schreiben.
 - Gerät: Modell, Werte aus dem Charakterbogen, Rauschen, Glasfarbe, Rahmen und Klingelton.
 
+Leiste unten und Flackern (seit Fassung 3.21.0)
+- Unten im Commlink sitzt eine feste Leiste: Zurück, Start und alle Apps, auch über der Karte. "Zurück" geht zur App davor.
+  Der Knopf "Nachrichten" ist von oben dorthin gewandert, die Zahl daran zählt ungelesene Nachrichten.
+- Bei schlechtem Empfang stört das Bild ab und zu kurz, je schlechter, desto öfter: alle 6 bis 24 Sekunden, jeweils unter einer Sekunde.
+  Die Karte selbst wackelt nicht. In der App "Gerät" oder unter "Einstellungen konfigurieren" stellt jeder für sich Aus, Dezent oder
+  Kräftig ein. Wer in seinem System weniger Bewegung eingestellt hat, sieht kein Flackern.
+
 Empfang und Rauschen (seit Fassung 3.20.0)
 - Steht die Figur eines Spielers auf der Stadtkarte, bestimmt die Gegend das Rauschen. Ist es höher als die Gerätestufe des Kommlinks, hat
-  sie kein Netz (Grundregelwerk, S. 177). Ohne Kommlink im Bogen zählt Gerätestufe 1. Ohne Figur auf der Karte ist der Empfang voll.
+  sie kein Netz (Grundregelwerk, S. 177). Ohne Kommlink im Bogen zählt Gerätestufe 1, bei
+  Technomancern die Resonanz (S. 188). Ohne Figur auf der Karte ist der Empfang voll.
+- Schreibt die Spielleitung als jemand, schlägt das Modul nur den Namen vor, nie das Bild des Akteurs. Das könnte zu viel verraten.
 - Ohne Netz warten Nachrichten, bis die Figur wieder Empfang hat. Anrufe kommen nicht durch und stehen danach als verpasst im Verlauf.
   Laufende Anrufe reißen ab. Die Spielleitung sieht an der Nachricht "wartet auf Netz". Karte und Notizen gehen immer.
-- Die Werte je Bezirk sind eine Hausregel nach der Sicherheitsstufe: C gibt Rauschen 1, D 2, E 3, Z 4. Das Buch nennt keine Zahlen.
+- Die Werte je Bezirk sind eine Hausregel nach dem Schattenkompendium (S. 166): Arme Gegenden mit Sicherheitsstufe C bis E geben
+  Rauschen 1. Bezirke, die bis Z reichen, geben 2, das ist geschätzt, ebenso die Stärke 3 und 2 der beiden Spamzonen.
   Aus "Berlin 2080" kommen nur diese Stellen: Brunnenkiez und Schlüters ohne Netz, Kanazuri-dori und Q-Mall als Spamzonen.
 - Die Spielleitung stellt alles in der App "Empfang" ein: das Rauschen je Bezirk, einen festen Wert für eine einzelne Figur und ob es auch in
   schlechten Gegenden rauscht, nur wo es im Buch steht oder ob der Empfang nur Anzeige ohne Folgen ist.
@@ -82,18 +104,43 @@ Astral- und Matrixansicht (seit Fassung 3.19.0)
 - Wer sich mit Foundry technisch auskennt, kann auch Verdecktes finden, wie bei allem in Foundry.
 
 Nachrichten und Anrufe im Commlink (seit Fassung 3.18.0)
-- "Nachrichten" oben in der Leiste öffnet die Verläufe. Noch ein Klick darauf führt zur Karte zurück.
+- "Nachrichten" unten in der Leiste öffnet die Verläufe. In schmalen Fenstern steht zuerst nur die Liste da, nach einem Tipp nur der
+  Verlauf. Der Pfeil oben links und "Zurück" führen wieder zur Liste (seit Fassung 3.23.0).
+- Als gelesen zählt eine Nachricht erst, wenn sie wirklich zu sehen war. Liegt ein anderes Fenster darüber, ist der Verlauf
+  hochgescrollt oder der Browser-Tab hinten, kommt eine Meldung (seit Fassung 3.23.0).
 - Die Spielleitung wählt "Neu" und trägt bei "Als" ein, wer schreibt oder anruft, zum Beispiel Herr Schmidt. Vorgeschlagen werden frühere
-  Absender, die Connections der Charaktere und die Akteure der Welt, samt Bild. Ein anderes Bild geht über "Bild wählen".
+  Absender, die Connections der Charaktere und die Akteure der Welt. Das Bild eines Akteurs geht nie von selbst mit, ein Bild
+  kommt über "Bild wählen" dazu. Nach dem Senden leert sich "An", damit die nächste Nachricht nicht aus Versehen an dieselben geht.
   Mit dem Logopaket (schatten-berlin-logos.zip, auch im Sammelpaket) stehen zehn Konzernlogos direkt darunter.
 - Bei Spielern erscheint eine Meldung, auch bei geschlossenem Commlink. Ein Klick darauf öffnet den Verlauf, dort können sie antworten.
 - Bei einem Anruf klingelt es 25 Sekunden lang mit "Annehmen" und "Ablehnen". Gesprochen wird am Tisch, die Spielleitung sieht nur, ob
   jemand rangeht. Wer nicht da ist, findet den Anruf später als verpasst.
-- Spieler können ihre Connections aus dem Bogen und einander schreiben. Ihre Connections können sie auch anrufen, dann klingelt es bei
-  der Spielleitung. Was sich Spieler untereinander schreiben, kann die Spielleitung mitlesen, ohne Meldung.
+- Spieler können ihren Connections aus dem Bogen und einander schreiben und sie anrufen. Bei Connections klingelt es bei der Spielleitung.
+  Was sich Spieler untereinander schreiben, kann die Spielleitung mitlesen, ohne Meldung.
 - Alles bleibt in der Welt gespeichert, bis zu 150 Nachrichten je Verlauf. Danach fallen die ältesten weg. Löschen kann die Spielleitung.
 - Den Ton schaltet jeder für sich unter "Einstellungen konfigurieren" ab.
 - Wer sich mit Foundry technisch auskennt, kann auch fremde Nachrichten finden. Wirklich Geheimes gehört nicht hinein.
+
+Kontaktnamen, Gruppen und Gruppenanrufe (seit Fassung 3.24.0)
+- Der Stift neben einem Namen benennt einen Kontakt um. Den neuen Namen sieht nur, wer ihn vergibt, darunter steht der eingetragene.
+  Die Spielleitung sieht in "Leitung" beide. Leer speichern stellt den alten Namen wieder her.
+- "Neue Gruppe" legt einen Gruppenchat an. Mitspieler sind sofort dabei, eigene Connections werden eingeladen, und die Spielleitung
+  lässt sie beitreten oder lehnt ab. Wer neu dazukommt, sieht nur, was ab dann geschrieben wird.
+- Unter "Mitglieder" lassen sich Leute dazuholen und entfernen und die Gruppe umbenennen. Das dürfen die Spielleitung und wer die Gruppe
+  angelegt hat, nach dessen Weggang das Teammitglied, das am längsten dabei ist. Jeder kann eine Gruppe für sich stumm schalten.
+- Die Spielleitung liest jede Gruppe mit. Sie holt beliebige NSC dazu und wählt bei mehreren, als wer sie schreibt.
+- In "Leitung" kann die Spielleitung unter "Mitglieder" vermerken, wer eine Gruppe abhört. Das steht dann bei ihr im Kopf, Spieler sehen
+  davon nichts.
+- "Alle anrufen" lässt es bei allen klingeln, 25 Sekunden lang. Jeder nimmt selbst an, später dazukommen geht auch. Die Spielleitung
+  bedient alle NSC auf einer Karte. Gesprochen wird am Tisch, das Modul überträgt keinen Ton. Auch zwei Spieler können einander anrufen.
+- Wer ablehnt oder kein Netz hat, ist für die anderen nur "nicht erreichbar", und zwar erst nach den 25 Sekunden. Den Grund sieht
+  nur die Spielleitung.
+- Kommt ein Anruf nicht zustande, steht immer nur "Anruf fehlgeschlagen" da, egal ob niemand ranging, abgelehnt wurde oder kein Netz da war.
+- "Nummer speichern" unter Kontakte: Spieler tragen einen Namen ein, der nicht im Charakterbogen steht, und können sofort schreiben und
+  anrufen. Die Spielleitung entscheidet in "Leitung", unter Kontakte oder im Verlauf: "Stimmt", "Geht nie ran" (es klingelt ins
+  Leere) oder "Nummer ist tot" (beim nächsten Versuch liest der Spieler "Kein Anschluss"). Antwortet sie selbst, stimmt die Nummer. Unter
+  Kontakte kann sie sich dazu notieren, wer es wirklich ist.
+- Geheim ist das alles nur in der Anzeige: Wer sich mit Foundry technisch auskennt, findet auch eigene Namen, Ablehnungen, fremde Gruppen und die Notizen der Leitung.
 
 Figuren und Entfernungen
 - "Figuren" unten rechts zeigt alle Figuren. Jeder Spieler setzt seinen Charakter selbst auf die Karte und zieht ihn
@@ -107,7 +154,10 @@ Figuren und Entfernungen
 - Die Spielleitung bewegt alle Figuren. NSCs, die sie in "Leitung" dazusetzt oder hineinzieht, sind zuerst verborgen,
   bis sie "Spielern zeigen" anklickt. Zieht sie einen NSC in "Spiel" auf die Karte, sehen ihn alle sofort.
   Verborgene Figuren erscheinen auch bei ihr nur in "Leitung".
+- Seit Fassung 3.23.0 lässt sich in "Leitung" auch die Figur eines Spielers verbergen, zum Beispiel nach einer Entführung. Nur er selbst
+  sieht sie dann noch. Kommt eine verborgene Figur an einem Ort mit Szene an, fragt Foundry nicht, ob die Szene aufgehen soll.
 - Den Namen eines NSC sehen Spieler nur, wenn sein Token in Foundry so eingestellt ist, dass alle ihn sehen.
+  Sein Bild hängt daran: Ist der Name verdeckt, sehen Spieler nur ein Fragezeichen. Ist er sichtbar, sehen sie auch das Token-Bild.
   NSCs ohne Akteur zeigen ihren Namen immer.
 - "Messen" zeigt Entfernungen in Kilometern: Punkte nacheinander anklicken. Ein Klick mit gedrückter Umschalttaste
   misst das Stück als Luftlinie. Ein Doppelklick beendet die Strecke, Escape beendet das Messen.
@@ -239,6 +289,22 @@ Allzweck-Karten für Orte ohne eigene Karte (seit Fassung 3.16.0)
 - Eine andere Karte für denselben Ort: "Verknüpfung lösen" und neu wählen. Die alte Szene bleibt in Foundry, bis die Spielleitung sie löscht.
 - Ganz ohne Ort geht es in "Leitung" unter "Stadt" im Abschnitt "Allzweck-Karten".
 
+Stimmungsbilder für Orte ohne Battlemap (seit Fassung 3.22.0)
+- Ein Bild füllt als Szene den ganzen Bildschirm, ohne Raster, Wände und Token. Gut für Orte, an denen vor allem geredet wird.
+- In "Leitung" den Ort öffnen und bei "Stimmungsbild" entweder "Mitgeliefertes Bild nehmen" oder "Eigenes Bild wählen" anklicken. Das eigene
+  suchst du im Dateifenster von Foundry aus oder lädst es dort hoch. Das geht auch bei eigenen Orten der Spielleitung.
+- Kommt dort die Figur eines Spielers an, fragt Foundry wie bei jeder Szene, ob das Bild aufgehen soll und für wen.
+- Oben im Bild stehen der Name des Orts und wer gerade da ist. "Stadtkarte" führt jeden zurück auf die Karte. Verborgene Figuren und die
+  NSCs der Spielleitung stehen dort nicht.
+- Bricht ein Kampf aus: Hat der Ort auch eine Allzweck-Karte, sieht die Spielleitung oben im Bild "Kampfkarte". Damit wechselt sie dorthin,
+  und wer am Ort ist, bekommt ein Token am Eingang. Angelegt wird die Karte vorher auf der Seite des Orts bei "Karte für einen Kampf".
+  Bei der Ankunft geht weiter das Bild auf. Kommt jemand während des Kampfs nach, bietet Foundry die Kampfkarte an. Mit "Zum Stimmungsbild"
+  oben auf der Kampfkarte geht es zurück. Allzweck-Karten, und damit auch die Kampfkarte, brauchen Foundry 14.
+- Ein Ort kann mehrere Bilder haben, jedes ist eine eigene Szene. Bei der Ankunft geht das zuletzt gewählte auf, die übrigen stehen auf der
+  Seite des Orts bei "Weitere Szenen hier".
+- Mitgelieferte Bilder stecken im Sammelpaket oder kommen einzeln als "schatten-berlin-stimmungsbilder.zip". Nach dem Laden fragt Foundry,
+  ob sie angelegt werden sollen. Hinweise zu einem Bild, die nur für die Spielleitung sind, stehen in "Leitung" beim Ort.
+
 Figuren für die Szenen: Passanten, Arbeiter, Gäste, Musiker
 - Sie kommen aus einer eigenen Datei, "schatten-berlin-figuren.zip". Die lädt die Spielleitung wie die Karten: "Leitung",
   "Stadt", "Neues Paket laden". Karten, Texte und Bilder bleiben dabei, wie sie sind.
@@ -256,8 +322,8 @@ Figuren für die Szenen: Passanten, Arbeiter, Gäste, Musiker
 - Das Figurenpaket braucht mindestens Fassung 3.10.0 des Moduls, Gegner und Ausrüstung brauchen 3.15.0.
 
 Alles auf einmal: das Sammelpaket
-- "schatten-berlin-karten-und-figuren.zip" enthält alle spielbaren Karten und alle Figuren in einer Datei. Geladen wird es wie die
-  anderen: "Leitung", "Stadt", "Neues Paket laden", ohne die ZIP zu entpacken. Es braucht mindestens Fassung 3.15.0 des Moduls.
+- "schatten-berlin-karten-und-figuren.zip" enthält alle spielbaren Karten, alle Figuren und die Stimmungsbilder in einer Datei.
+  Geladen wird es wie die anderen: "Leitung", "Stadt", "Neues Paket laden", ohne die ZIP zu entpacken. Es braucht mindestens Fassung 3.22.0 des Moduls.
 - Danach kommt eine einzige Frage: "Alles anlegen" legt alle Szenen, Journale und NPC-Akteure an, die es in der Welt noch nicht gibt.
   Vorhandenes bleibt, wie es ist.
 - Das Paket mit Texten und Bildern der Stadt, "schatten-berlin-paket.zip", muss schon geladen sein, sonst lassen sich nur
@@ -271,7 +337,8 @@ Was Spieler herausfinden können
 Die Karte der Spieler lädt die Geheimnisse gar nicht erst. Nach "Paket laden" liegen sie aber im Ordner der Welt
 (worlds/<Welt>/schatten-berlin-karte), ebenso die Notizen. Wer mit den Entwicklerwerkzeugen des Browsers gezielt
 danach sucht, kann beides finden, und auch verborgene Figuren, verborgene eigene Orte, private
-Notizen, die Journale der spielbaren Karten und die Abschnitte "Nur für die Spielleitung" in den Büchern.
+Notizen, die Journale der spielbaren Karten, die Abschnitte "Nur für die Spielleitung" in den Büchern
+und die Hinweise zu den Stimmungsbildern.
 
 Von einer älteren Fassung
 Fassung 3.0.0 oder 3.1.0 von Hand entpackt: Das Modul in Foundry deinstallieren und über die Adresse neu installieren.
@@ -285,4 +352,5 @@ Was ist offiziell?
 Rechte
 Inoffizielles Fanprojekt, ohne Verbindung zu den Rechteinhabern von Shadowrun. Namen und Marken gehören ihren Inhabern.
 Straßen, Gewässer und Gleise: OpenStreetMap-Mitwirkende über Overture Maps (ODbL). Symbole: Font Awesome Free (CC BY 4.0).
-Schriften: Barlow, Barlow Condensed, Saira und Saira Stencil One (SIL Open Font License 1.1, siehe karte/schriften/OFL.txt).
+Schriften: Barlow, Barlow Condensed, Saira und Saira Stencil One (SIL Open Font License 1.1, siehe karte/schriften/OFL.txt), dazu
+Alegreya Sans, Familjen Grotesk, Jersey 15, Jura, Marcellus, Michroma und Zen Kaku Gothic New (ebenso, siehe schriften/OFL.txt).
