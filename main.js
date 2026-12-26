@@ -7,6 +7,9 @@ import {karten} from './karten.js';
 import {akteure} from './akteure.js';
 import {runde} from './runde.js';
 import {beleben} from './beleben.js';
+import {commlink} from './commlink.js';
+import {post} from './post.js';
+import {ansichten} from './ansichten.js';
 
 const ID='schatten-berlin-karte', ORT=new URL('.',import.meta.url).href; // so stimmt der Pfad auch hinter einem Vorsatz oder bei einem Anbieter
 const {ApplicationV2}=foundry.applications.api;
@@ -31,13 +34,13 @@ const speicher={
   doc(pfad){const id=pfad.split('/')[1];return{set:d=>id==='stand'?schreibe(()=>game.settings.set(ID,'datum',d.datum)):notiz(id,d),delete:()=>notiz(id,null)}}
 };
 
-const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), AKTEURE=akteure(ID), BELEBEN=beleben(ID,{karten:KARTEN,akteure:AKTEURE}), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),fenster:()=>offen(),stadt:ort=>zeigeOrt(ort)}), RUNDE=runde(ID,schreibe,{folge:(...a)=>SZENEN.folge(...a)});
+const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), AKTEURE=akteure(ID), BELEBEN=beleben(ID,{karten:KARTEN,akteure:AKTEURE}), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),fenster:()=>offen(),stadt:ort=>zeigeOrt(ort)}), RUNDE=runde(ID,schreibe,{folge:(...a)=>SZENEN.folge(...a)}), COMMLINK=commlink(ID), POST=post(ID,{figur:COMMLINK.figur,farbe:COMMLINK.farbe,oeffnen:()=>oeffnen()}), ANSICHTEN=ansichten(ID,{karten:KARTEN});
 
 /* ---------- Paket mit Texten und Bildern. Es liegt bei der Welt, nicht im Modul, und übersteht so jede Aktualisierung. ---------- */
 const paket=()=>{const P=game.settings.get(ID,'paket');return P?.dateien?.['spiel.json']?P:null};
 const adresse=p=>new URL(p,document.baseURI).href;
 let laedt=false;
-const schonDa=P=>(P.art==='schatten-berlin-figuren'?game.settings.get(ID,'akteure'):P.art==='schatten-berlin-karten'?KARTEN.lager().find(L=>L.zusatz===P.zusatz):paket())?.dateien; // gleichartiges Paket, das diese Welt schon hat
+const schonDa=P=>(P.art==='schatten-berlin-figuren'?game.settings.get(ID,'akteure'):P.art==='schatten-berlin-logos'?game.settings.get(ID,'logos'):P.art==='schatten-berlin-karten'?KARTEN.lager().find(L=>L.zusatz===P.zusatz):paket())?.dateien; // gleichartiges Paket, das diese Welt schon hat
 async function figurenDa(P){
   await AKTEURE.ablegen(P);const n=await AKTEURE.bilder();if(n)ui.notifications.info(`${n===1?'Eine Figur, die du schon hast, hat':n+' Figuren, die du schon hast, haben'} ein neues Porträt.`);
 }
@@ -47,10 +50,11 @@ async function lade(datei,sag){
   laedt=true;
   try{const L=await ladePakete(datei,`worlds/${game.world.id}/${ID}`,sag,schonDa), [P]=L;
     if(L.length>1){
-      for(const P of L)await(P.art==='schatten-berlin-figuren'?figurenDa(P):P.art==='schatten-berlin-karten'?KARTEN.ablegen(P):game.settings.set(ID,'paket',P));
+      for(const P of L)await(P.art==='schatten-berlin-figuren'?figurenDa(P):P.art==='schatten-berlin-karten'?KARTEN.ablegen(P):P.art==='schatten-berlin-logos'?game.settings.set(ID,'logos',P):game.settings.set(ID,'paket',P));
       ui.notifications.info('Das Sammelpaket ist geladen.');frageAlles().catch(e=>{console.error(ID,e);ui.notifications.error(e.message)});return;
     }
     if(P.art==='schatten-berlin-figuren'){await figurenDa(P);ui.notifications.info('Das Figurenpaket ist geladen.');frageAkteure().catch(e=>{console.error(ID,e);ui.notifications.error(e.message)});return}
+    if(P.art==='schatten-berlin-logos'){await game.settings.set(ID,'logos',P);ui.notifications.info('Die Logos sind geladen. Du findest sie im Commlink unter „Nachrichten“ bei „Neu“.');return}
     const K=P.art==='schatten-berlin-karten';await(K?KARTEN.ablegen(P):game.settings.set(ID,'paket',P));ui.notifications.info(!K?'Texte und Bilder sind geladen.':P.zusatz?'Das Zusatzpaket mit Karten ist geladen.':'Die spielbaren Karten sind geladen.');if(K)frageKarten().catch(e=>console.error(ID,e))}
   finally{laedt=false}
 }
@@ -69,24 +73,25 @@ class Karte extends ApplicationV2{
   _replaceHTML({P,daten},inhalt){
     if(this.rahmen)return; // einmal geladen, bleibt sie, wie sie ist
     const i=inhalt.ownerDocument.createElement('iframe'), skript=f=>`<script src="${ORT}karte/${f}"><\/script>`;
-    this.bruecke={spiel:!game.user.isGM,vor:`${game.world.id}.`,use:async n=>n==='db'?speicher:null,paket:P?.stand??null,daten,lade,figuren:FIGUREN.fuerKarte,szenen:game.user.isGM?SZENEN.fuerKarte:null,runde:RUNDE.fuerKarte};
+    this.bruecke={spiel:!game.user.isGM,vor:`${game.world.id}.`,use:async n=>n==='db'?speicher:null,paket:P?.stand??null,daten,lade,figuren:FIGUREN.fuerKarte,szenen:game.user.isGM?SZENEN.fuerKarte:null,runde:RUNDE.fuerKarte,kopf:COMMLINK.kopf};
+    const vor=this.element.classList.contains('sb-commlink');
     i.title='Karte von Berlin 2080';i.sbBruecke=this.bruecke;
     i.sbBilder=new Proxy({},{get:(_,f)=>typeof f==='string'&&P?adresse(P.dateien[f.includes('/')?f:'bilder/'+f]??''):undefined});
     i.srcdoc=SEITE.replaceAll('{{ORT}}',`${ORT}karte/`).replace('{{SKRIPTE}}',()=>'<script>window.BRUECKE=frameElement.sbBruecke;window.BILDER=frameElement.sbBilder<\/script>'+SKRIPTE.map(skript).join(''));
-    inhalt.replaceChildren(i);
+    inhalt.replaceChildren(i);POST.haenge(inhalt);if(vor)COMMLINK.schalteEin(inhalt);
   }
   // Nach einem neuen Paket: dieselbe Karte noch einmal, jetzt mit Texten
   async neu(){this.sichern();hoerer.clear();FIGUREN.leeren();SZENEN.leeren();RUNDE.leeren();this.rahmen?.remove();await this.render({force:true})}
   sichern(){try{this.bruecke?.sichern?.()}catch{}}
   async _onFirstRender(...a){
-    await super._onFirstRender?.(...a);const E=this.element, W=E.ownerDocument.defaultView;
+    await super._onFirstRender?.(...a);const E=this.element, W=E.ownerDocument.defaultView;COMMLINK.baue(this);POST.baue(this);
     E.addEventListener('pointerdown',e=>{
       if(!e.target.closest('.window-header,.window-resize-handle'))return;
       E.classList.add('sb-zieht');const los=()=>{E.classList.remove('sb-zieht');for(const t of['pointerup','pointercancel','blur'])W.removeEventListener(t,los,true)};
       for(const t of['pointerup','pointercancel','blur'])W.addEventListener(t,los,true);
     },true);
   }
-  async close(o){this.sichern();hoerer.clear();FIGUREN.leeren();SZENEN.leeren();RUNDE.leeren();return super.close(o)}
+  async close(o){this.sichern();hoerer.clear();FIGUREN.leeren();SZENEN.leeren();RUNDE.leeren();COMMLINK.fort();POST.fort();return super.close(o)}
 }
 const offen=()=>foundry.applications.instances.get(ID);
 async function oeffnen(){
@@ -174,6 +179,7 @@ async function makro(f){
 
 /* ---------- Anmeldung bei Foundry ---------- */
 Hooks.once('init',()=>{
+  COMMLINK.anmelden();ANSICHTEN.anmelden();POST.anmelden();
   game.settings.register(ID,'spieler',{name:'Spieler dürfen die Karte öffnen',hint:'Spieler sehen nie die Geheimnisse, deine Notizen in der Leitung oder die Grundrisse.',scope:'world',config:true,type:Boolean,default:true,onChange:an=>{if(!an&&!game.user.isGM)offen()?.close()}});
   game.settings.register(ID,'datum',{scope:'world',config:false,type:String,default:'2080-12-24',onChange:melde});
   game.settings.register(ID,'notizen',{scope:'world',config:false,type:Object,default:{},onChange:melde});
@@ -184,12 +190,14 @@ Hooks.once('init',()=>{
   game.settings.register(ID,'paket',{scope:'world',config:false,type:Object,default:{},onChange:()=>{offen()?.neu()}});
   game.settings.register(ID,'karten',{scope:'world',config:false,type:Object,default:{},onChange:()=>{KARTEN.vergiss();offen()?.neu();KARTEN.nachholen()}}); // Paket mit den spielbaren Karten, Zusatzpakete darin unter zusatz
   game.settings.register(ID,'akteure',{scope:'world',config:false,type:Object,default:{}}); // Paket mit den Figuren
+  game.settings.register(ID,'logos',{scope:'world',config:false,type:Object,default:{},onChange:()=>POST.neueLogos()}); // Paket mit Logos für Absender
   game.keybindings?.register(ID,'oeffnen',{name:'Schatten-Berlin öffnen oder schließen',editable:[],onDown:()=>{knopf();return true}});
 });
 // Der Knopf steht bei den Token-Werkzeugen, die auch Spieler sehen
 Hooks.on('getSceneControlButtons',c=>{
   const T=c.tokens?.tools;if(T)T.schattenBerlin={name:'schattenBerlin',title:'Schatten-Berlin öffnen',icon:'fa-solid fa-city',order:Object.keys(T).length,button:true,visible:true,onChange:()=>{knopf()}};
   if(T&&game.user?.isGM)T.schattenBerlinBeleben={name:'schattenBerlinBeleben',title:'Karte beleben: Gäste und Passanten verteilen oder wegräumen',icon:'fa-solid fa-people-group',order:Object.keys(T).length,button:true,visible:true,onChange:()=>{BELEBEN()}};
+  if(T&&game.user?.isGM)T.schattenBerlinAnsichten={name:'schattenBerlinAnsichten',title:'Astral und Matrix: Ansichten aufdecken und einstellen',icon:'fa-solid fa-hat-wizard',order:Object.keys(T).length,button:true,visible:true,onChange:()=>{ANSICHTEN.oeffnen()}};
 });
 // Ohne geladene Szene verwirft Foundry jeden Klick in dieser Leiste. Die Karte braucht keine Szene, also hört der Knopf dann selbst zu.
 Hooks.on('renderSceneControls',(app,el)=>{
@@ -210,4 +218,4 @@ Hooks.on('renderActorDirectory',(app,el)=>{
     li.draggable=true;li.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',JSON.stringify({type:'Actor',uuid:a.uuid})));
   }
 });
-Hooks.once('ready',()=>{const m=game.modules.get(ID);if(m)m.api={oeffnen,grundrisse,karten:alleKarten,akteure:alleAkteure,licht:()=>KARTEN.einstellen(),beleben:BELEBEN}});
+Hooks.once('ready',()=>{POST.start();const m=game.modules.get(ID);if(m)m.api={oeffnen,grundrisse,karten:alleKarten,akteure:alleAkteure,licht:()=>KARTEN.einstellen(),beleben:BELEBEN,ansicht:ANSICHTEN.schalte}});

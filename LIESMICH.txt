@@ -1,4 +1,4 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.16.0, Stufe 4)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.19.0, Stufe 4)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
 Von selbst legt das Modul keine Szenen und keine Journale an.
@@ -28,11 +28,51 @@ Benutzen
   Er öffnet und schließt die Karte. Unter "Steuerung konfigurieren" kannst du auch eine Taste dafür festlegen.
 - Das Fenster lässt sich verschieben, in der Größe ziehen und einklappen.
 - Die Karte selbst verschiebst du wie jede Szene mit gedrückter rechter Maustaste, das Mausrad zoomt.
-- Spieler sehen nur die Ansicht "Spiel". Die Spielleitung kann oben rechts zu "Leitung" wechseln, dafür braucht es
+- Spieler sehen nur die Ansicht "Spiel". Die Spielleitung kann oben zu "Leitung" wechseln, dafür braucht es
   zwei Klicks. Dort stehen Geheimnisse, Grundrisse und eigene Notizen.
 - Das Datum stellt die Spielleitung in "Leitung" ein. Alle sehen es sofort.
 - Die Notizen in "Leitung" werden in der Welt gespeichert. Alle Spielleitungen dieser Welt teilen sie sich.
 - Unter "Einstellungen konfigurieren" kann die Spielleitung die Karte für Spieler sperren und wieder freigeben.
+
+Das Fenster als Commlink (seit Fassung 3.17.0)
+- Die Karte steckt in einem Commlink. Welches, richtet sich nach dem Kommlink am Charakter des Spielers: Gerätestufe 1 und 2 (Meta Link,
+  Sony Emperor) sind klobig, 3 und 4 (Renraku Sensei, Erika Elite) schmal, 5 und 6 (Hermes Ikon, Transys Avalon) werfen die Karte als
+  AR-Bild. Hat er mehrere, zählt das im Charakterbogen eingeschaltete, sonst das beste. Ohne Kommlink gibt es das klobige.
+- Welcher Charakter das ist, steht in der Benutzerkonfiguration des Spielers. Ohne Charakter sieht die Spielleitung den schmalen Rahmen.
+- Das Symbol mit den vier Ecken blendet den Rahmen aus und wieder ein, dann hat die Karte mehr Platz. Das merkt sich jeder Browser für
+  sich, auch unter "Einstellungen konfigurieren".
+- Der Tropfen in der Leiste färbt das Display leicht ein: klar, passend zum Gerät, grün, rot, blau, bernstein oder violett. Auch das
+  gilt nur für den eigenen Browser.
+- Jedes Modell trägt das Zeichen seines Herstellers an einer anderen Stelle. Die Zeichen sind selbst gezeichnet. Der Empfang ist nur Zierde.
+
+Astral- und Matrixansicht (seit Fassung 3.19.0)
+- Magier können auf einer Battlemap in die Astralansicht schalten, Decker und Rigger in die Matrixansicht. Jeder schaltet nur für sich,
+  mit der kleinen Leiste unten in der Mitte. Alle anderen sehen weiter die normale Karte.
+- Die Spielleitung klickt links bei den Token-Werkzeugen auf "Astral und Matrix". Unter "Wer kann was?" hakt sie einmal an, wer welche
+  Ansicht hat. Ohne Haken gibt es keine Leiste.
+- Jede Karte ist zuerst zu. Mit "Astral verdeckt" und "Matrix verdeckt" deckt die Spielleitung sie einzeln auf, noch ein Klick deckt
+  wieder zu. "Nur bei dir" zeigt ihr beide Ansichten vorab, ohne dass jemand etwas merkt.
+- Beim Aufdecken sehen Magier an jeder sichtbaren Figur eine neutrale Aura und Decker eine Persona. Ist eine Figur ausgewählt, lassen sich
+  Stimmung, Cyberware und Schleichfahrt einstellen. "Schleichfahrt, unentdeckt" sieht für Decker aus wie kein Signal.
+- Geister, Hüter, Zauberspuren, Hosts, IC und Geräte setzt sie unter "Geheimes auf dieser Karte". Alles davon bleibt verborgen, bis sie es
+  einzeln aufdeckt.
+- Es braucht keine neuen Bilder: Die Ansicht entsteht im Browser einmal aus der vorhandenen Karte und ihren Wänden und geht darum auch auf
+  eigenen Karten. Sichtweite, Nebel und Wände gelten weiter.
+- Wer sich mit Foundry technisch auskennt, kann auch Verdecktes finden, wie bei allem in Foundry.
+
+Nachrichten und Anrufe im Commlink (seit Fassung 3.18.0)
+- "Nachrichten" oben in der Leiste öffnet die Verläufe. Ein Klick auf "Schatten-Berlin" führt zur Karte zurück.
+- Die Spielleitung wählt "Neu" und trägt bei "Als" ein, wer schreibt oder anruft, zum Beispiel Herr Schmidt. Vorgeschlagen werden frühere
+  Absender, die Connections der Charaktere und die Akteure der Welt, samt Bild. Ein anderes Bild geht über "Bild wählen".
+  Mit dem Logopaket (schatten-berlin-logos.zip, auch im Sammelpaket) stehen zehn Konzernlogos direkt darunter.
+- Bei Spielern erscheint eine Meldung, auch bei geschlossenem Commlink. Ein Klick darauf öffnet den Verlauf, dort können sie antworten.
+- Bei einem Anruf klingelt es 25 Sekunden lang mit "Annehmen" und "Ablehnen". Gesprochen wird am Tisch, die Spielleitung sieht nur, ob
+  jemand rangeht. Wer nicht da ist, findet den Anruf später als verpasst.
+- Spieler können ihre Connections aus dem Bogen und einander schreiben. Ihre Connections können sie auch anrufen, dann klingelt es bei
+  der Spielleitung. Was sich Spieler untereinander schreiben, kann die Spielleitung mitlesen, ohne Meldung.
+- Alles bleibt in der Welt gespeichert, bis zu 150 Nachrichten je Verlauf. Danach fallen die ältesten weg. Löschen kann die Spielleitung.
+- Den Ton schaltet jeder für sich unter "Einstellungen konfigurieren" ab.
+- Wer sich mit Foundry technisch auskennt, kann auch fremde Nachrichten finden. Wirklich Geheimes gehört nicht hinein.
 
 Figuren und Entfernungen
 - "Figuren" unten rechts zeigt alle Figuren. Jeder Spieler setzt seinen Charakter selbst auf die Karte und zieht ihn

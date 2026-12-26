@@ -85,6 +85,7 @@ addEventListener('beforeunload',e=>{notizSichern();if(offen.size&&!gemerkt)e.pre
 let entwurf=null, uhr=0;
 const notizSichern=()=>{clearTimeout(uhr);if(!entwurf||!bereit)return;const [k,t]=entwurf;entwurf=null;if(!nurLesen&&(S.notiz[k]||'')!==t)aendern(k,t)};
 if(BRUECKE)BRUECKE.sichern=notizSichern;
+if(BRUECKE?.kopf){document.body.classList.add('ohnekopf');BRUECKE.klick=w=>{const b=document.querySelector('body>header '+w);b?.click();return b?.textContent}} // Titel, Datum und Ansicht stehen dort in der Leiste des Fensters
 
 /* ---------- Ansicht ---------- */
 // Mit ?spiel in der Adresse gibt es nur die Spielansicht. Sonst merkt sich jedes Fenster seine eigene.
@@ -527,6 +528,7 @@ const tagText=d=>new Date(d+'T00:00:00Z').toLocaleDateString('de-DE',{timeZone:'
 function kopf(){
   const d=$('datum');d.hidden=!S.datum&&!leit();d.innerHTML=S.datum?`<span class="lang">${tagText(S.datum)}</span><span class="kurz" aria-hidden="true">${S.datum.split('-').reverse().join('.')}</span>`:'Datum';d.disabled=!leit()||nurLesen||!bereit;d.title=d.disabled?'':'Datum ändern';d.setAttribute('aria-label',S.datum?tagText(S.datum)+(d.disabled?'':', ändern'):'Datum setzen');
   $('ansicht').hidden=NUR_SPIEL;document.querySelectorAll('[data-tu=modus]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===V.modus));
+  BRUECKE?.kopf?.({text:d.hidden?'':S.datum?tagText(S.datum):'Datum setzen',fest:d.disabled,modus:V.modus});
   $('zurueck').disabled=stelle<1&&!V.q;document.title=(hier()===START?'':name2(hier())+' · ')+'Schatten-Berlin 2080';
 }
 const name2=k=>{const [a,id]=teile(k);return a==='liste'?TABS[id]:a==='gruppe'?'Orte':a==='stadt'?{geschichte:'Geschichte',plaene:'Grundrisse',bilder:'Bilder',notizen:'Eigene Notizen',ueber:'Über diese Karte'}[id]:name(k)};

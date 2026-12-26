@@ -36,3 +36,6 @@
 #zetteltafel .reihe{margin:10px 0 4px;gap:6px}#zetteltafel .reihe button{min-height:40px;padding:0 12px}.zzeile{border-left:4px solid var(--f);padding:6px 0 8px 12px;margin:0 0 8px}.zzeile .fw{display:block;width:100%;min-height:0;padding:0;background:none;text-align:left;font-size:16px;line-height:1.35;overflow-wrap:anywhere}.zzeile .fw:hover{color:var(--akz)}#zetteltafel .zzeile p{color:inherit;font-size:16px;margin:0 0 3px;white-space:pre-wrap}.zzeile small{display:block;font-size:13.5px;color:var(--leise)}.zzeile .ft{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.zzeile .ft button{min-height:34px;padding:0 10px;font-size:14px}.zeilean{background:#211f24}#zetteltafel .zfeld{margin-top:6px}
 /* Verschoben wird hier mit der rechten Maustaste, darum lädt der Zeiger nicht zum Greifen ein */
 #svg{cursor:default}
+
+/* Die Leiste des Fensters ersetzt die Kopfzeile */
+.ohnekopf>header{display:none}

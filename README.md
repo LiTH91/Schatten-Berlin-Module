@@ -26,6 +26,8 @@ Der Knopf mit den Hochhäusern steht links bei den Token-Werkzeugen und ein zwei
 - Notizen der Runde: Jeder schreibt Notizen an Orte oder als Stecknadel auf die Karte, für alle oder nur für sich. Private Notizen sind ausgeblendet, aber nicht verschlüsselt.
 - Spielbare Karten (Foundry 14): Szenen mit einer Ebene je Etage, Wänden, Türen und Licht. Auch sie kommen aus einem eigenen Paket, das nicht hier liegt. Zusatzpakete bringen weitere Karten mit, auch außerhalb Berlins. Manche Karten haben kurze Erklärungen für die Spieler, die sie per Doppelklick auf ein Buch lesen, sobald die Szene für sie offen ist.
 - Allzweck-Karten: Für Orte ohne eigene Karte wählt die Spielleitung auf der Seite des Orts eine passende aus, etwa Kneipe, Laden oder Hinterhof. Jeder Ort bekommt seine eigene Szene. Auch sie kommen aus einem eigenen Paket.
+- Commlink: Das Fenster sieht aus wie das Kommlink der eigenen Figur. Darin gibt es Nachrichten und Anrufe zwischen Spielleitung, Spielern und ihren Connections. Die Spielleitung kann mitlesen.
+- Astral- und Matrixansicht: Magier und Decker schalten auf spielbaren Karten selbst um, sobald die Spielleitung die Ansicht für die Karte aufgedeckt hat. Geister, Hüter, IC und Ähnliches deckt sie einzeln auf.
 - Ein- und Ausgänge: Verlässt das Token eines Spielers eine spielbare Karte, geht bei ihm die Stadtkarte auf, und seine Figur steht dort am Ort. Geht die Szene eines Ortes auf, stehen die Angekommenen am Eingang.
 - Figuren (System Shadowrun 6th Edition): NPC-Akteure für Passanten, Arbeiter, Gäste und Gegner, je Token einer. Auch sie kommen aus einem eigenen Paket, das nicht hier liegt.
 - Karte beleben: Ein Knopf für die Spielleitung verteilt passende Figuren auf der offenen spielbaren Karte und räumt sie wieder weg.
