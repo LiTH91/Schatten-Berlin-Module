@@ -30,7 +30,7 @@ const speicher={
   doc(pfad){const id=pfad.split('/')[1];return{set:d=>id==='stand'?schreibe(()=>game.settings.set(ID,'datum',d.datum)):notiz(id,d),delete:()=>notiz(id,null)}}
 };
 
-const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), AKTEURE=akteure(ID), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),fenster:()=>offen()}), RUNDE=runde(ID,schreibe,{folge:(...a)=>SZENEN.folge(...a)});
+const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), AKTEURE=akteure(ID), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),fenster:()=>offen(),stadt:ort=>zeigeOrt(ort)}), RUNDE=runde(ID,schreibe,{folge:(...a)=>SZENEN.folge(...a)});
 
 /* ---------- Paket mit Texten und Bildern. Es liegt bei der Welt, nicht im Modul, und übersteht so jede Aktualisierung. ---------- */
 const paket=()=>{const P=game.settings.get(ID,'paket');return P?.dateien?.['spiel.json']?P:null};
@@ -90,6 +90,11 @@ async function oeffnen(){
   if(!game.user.isGM&&!game.settings.get(ID,'spieler')){ui.notifications.info('Die Spielleitung hat die Karte von Berlin noch nicht freigegeben.');return null}
   const w=Math.round(Math.min(1500,innerWidth*.78)),h=Math.round(Math.min(1000,innerHeight*.86));
   return new Karte({position:{width:w,height:h}}).render({force:true});
+}
+// Holt die Karte nach vorn und zeigt darauf einen Ort
+async function zeigeOrt(ort){
+  if(!await oeffnen())return;
+  for(let i=0;i<150;i++){const K=offen()?.rahmen?.contentWindow?.KARTE;if(K?.gibt('ort/'+ort))return K.geh('ort/'+ort);await new Promise(r=>setTimeout(r,100))} // bis sie geladen ist, eigene Orte kommen etwas später
 }
 // Der Knopf öffnet und schließt. Ein eingeklapptes Fenster holt er zurück.
 const knopf=async()=>{
@@ -160,7 +165,7 @@ Hooks.once('init',()=>{
   game.settings.register(ID,'orte',{scope:'world',config:false,type:Object,default:{},onChange:()=>RUNDE.melde()}); // eigene Orte der Spielleitung
   game.settings.register(ID,'ruf',{scope:'world',config:false,type:Object,default:{},onChange:r=>SZENEN.gerufen(r)}); // wer jetzt in welche Szene kommt
   game.settings.register(ID,'paket',{scope:'world',config:false,type:Object,default:{},onChange:()=>{offen()?.neu()}});
-  game.settings.register(ID,'karten',{scope:'world',config:false,type:Object,default:{},onChange:()=>{KARTEN.vergiss();offen()?.neu()}}); // Paket mit den spielbaren Karten, Zusatzpakete darin unter zusatz
+  game.settings.register(ID,'karten',{scope:'world',config:false,type:Object,default:{},onChange:()=>{KARTEN.vergiss();offen()?.neu();KARTEN.nachholen()}}); // Paket mit den spielbaren Karten, Zusatzpakete darin unter zusatz
   game.settings.register(ID,'akteure',{scope:'world',config:false,type:Object,default:{}}); // Paket mit den Figuren
   game.keybindings?.register(ID,'oeffnen',{name:'Schatten-Berlin öffnen oder schließen',editable:[],onDown:()=>{knopf();return true}});
 });

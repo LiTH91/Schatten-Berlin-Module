@@ -1,4 +1,4 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.13.0, Stufe 4)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.14.0, Stufe 4)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
 Von selbst legt das Modul keine Szenen und keine Journale an.
@@ -104,7 +104,7 @@ Spielbare Karten (brauchen Foundry 14)
   Bei verborgenen Zugängen sieht nur sie die Markierung.
 - Auf jeder Türschwelle liegt ein grüner Streifen, den man von beiden Seiten der Wand sieht. Geheimtüren haben keinen.
   Die Karten haben ein Grundlicht: Eine Figur sieht den ganzen Raum, in dem sie steht, nicht nur den Schein der Lampen.
-- Beides stellt die Spielleitung in "Leitung" unter "Stadt" mit "Licht und Türen einstellen" um, für die offene Karte oder für
+- Beides stellt die Spielleitung in "Leitung" unter "Stadt" mit "Licht, Türen, Ausgänge" um, für die offene Karte oder für
   alle. Karten aus Fassungen bis 3.12.0 stellt das Modul beim ersten Start einmal von selbst um. Wo die Spielleitung das Licht
   schon selbst geändert hat, bleibt es. Als Skript-Makro: game.modules.get('schatten-berlin-karte').api.licht();
 - Enthalten sind Schrapnell, Blauer Engel, Kasbah, Das Babylon und das Vesuv-Automatencasino, dazu drei ganze Gelände mit
@@ -118,6 +118,22 @@ Spielbare Karten (brauchen Foundry 14)
   noch gleich heißen, bekommen den Zusatz, sobald die Spielleitung die Karte öffnet.
 - Ein Feld ist ein Meter. Eine geänderte Szene überschreibt das Modul nie. Für eine frische Fassung die alte Szene löschen
   und den Knopf noch einmal anklicken.
+
+Ein- und Ausgänge (seit Fassung 3.14.0)
+- Die spielbaren Karten haben pinke Felder an den Ausgängen. Zieht ein Spieler das Token seines Charakters darauf, wird er gefragt:
+  "Ort verlassen?". Nach dem Ja verschwindet das Token, bei ihm geht die Stadtkarte auf, und seine Figur steht dort an diesem Ort.
+- Bei der Schule, im Funpark und in den Osramhöfen führen die Haustüren auf die Karte mit dem Hof und zurück, erst von dort geht es
+  in die Stadt. Der Name auf dem Feld sagt, wohin.
+- Hinein: Kommt eine Figur auf der Stadtkarte an einem Ort an, wird die Spielleitung wie bisher gefragt, ob die Szene aufgehen soll.
+  Wer dort noch kein Token hat, bekommt eines am Haupteingang. Vorhandene Token bleiben, wo sie sind.
+- Das gilt nur für Charaktere von Spielern. NSCs können über die Felder laufen, ohne dass etwas geschieht. Wer nur darüber läuft
+  oder "Hier bleiben" anklickt, bleibt. Zieht die Spielleitung das Token eines Charakters auf das Feld, wird sie selbst gefragt.
+- Eine Spielleitung muss angemeldet sein, denn nur sie darf in Foundry Token anlegen und löschen. Tun muss sie dafür nichts.
+- Die Felder sind normale Zeichnungen. Die Spielleitung kann sie verschieben, verbergen, löschen und in eigene Szenen kopieren.
+  Ganz abschalten oder neu setzen: in "Leitung" unter "Stadt" mit "Licht, Türen, Ausgänge".
+- Vorhandene Karten bekommen die Felder nachträglich. Dafür einmal die kleine Datei "schatten-berlin-ausgaenge.zip" laden, wie jedes
+  andere Paket. Sie enthält keine Bilder und setzt voraus, dass die Karten schon geladen sind. In neueren großen Kartenpaketen sind
+  die Ausgänge schon dabei.
 
 Zusatzpakete mit weiteren Karten (brauchen Foundry 14)
 - Weitere spielbare Karten kommen als kleine Zusatzpakete, deren Name mit "schatten-berlin-karten-" beginnt. Man lädt sie

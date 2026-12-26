@@ -1,11 +1,14 @@
 // Szenen an Orten. Der GM verknüpft einen Ort der Karte mit einer Szene seiner Welt. Kommt dort die Figur eines Spielers an, wird er
 // gefragt, ob die Szene aufgehen soll, und für wen. Die Verknüpfungen stehen in einer Einstellung der Welt, die Szenen gehören dem GM.
+import {ausgaenge} from './ausgaenge.js';
+
 const NAH=.5; // so weit darf eine Figur vom Ort entfernt stehen, in Karteneinheiten zu 60 Metern
 // Wie viele Bildpunkte auf den Grundrissen einem Meter entsprechen, abgemessen am aufgedruckten Maßstab
 const MASS={babylon:21.5,engel:52.5,funpark:6.45,hauergasse:13.4,kasbah:36.5,keller:13.4,osram:5.6,schrapnell:43.5,schule:11.3,vesuv:21.75};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`), und=L=>L.length<2?L.join():`${L.slice(0,-1).join(', ')} und ${L.at(-1)}`;
 
-export function szenen(ID,nacheinander,{figuren,karten,paket,fenster}){
+export function szenen(ID,nacheinander,{figuren,karten,paket,fenster,stadt}){
+  const AUS=ausgaenge(ID);
   const hoerer=new Set(), stand=new Map(); // stand: wo jede Figur zuletzt war, damit nur eine Ankunft zählt und nicht jede Änderung am Akteur
   const alle=()=>game.settings.get(ID,'szenen')??{};
   const setzen=(ort,v)=>nacheinander(()=>{const A={...alle()};if(v)A[ort]=v;else delete A[ort];return game.settings.set(ID,'szenen',A)});
@@ -15,27 +18,88 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,fenster}){
 
   // Ein Ruf geht über eine Einstellung der Welt an alle. Die kann nur ein GM ändern, also kann auch nur er jemanden in eine Szene holen.
   const ruf=(s,wer,zeig)=>{karten.freigabe(game.scenes.get(s),wer);return nacheinander(()=>game.settings.set(ID,'ruf',{s,wer,zeig,t:Date.now()}))};
-  function gerufen({s,wer,zeig}){
-    if(wer&&!wer.includes(game.user.id))return;const z=game.scenes.get(s);if(!z)return;
+  const rufStadt=(ort,wer)=>nacheinander(()=>game.settings.set(ID,'ruf',{stadt:true,ort,wer,t:Date.now()}));
+  function gerufen({s,wer,zeig,stadt:hinaus,ort}){
+    if(wer&&!wer.includes(game.user.id))return;
+    if(hinaus){if(ort)stadt(ort).catch(meldeFehler);else ui.notifications.info('Der Ort ist verlassen. Auf der Karte von Berlin ist er nicht eingetragen.');return}
+    const z=game.scenes.get(s);if(!z)return;
     fenster()?.minimize();if(zeig&&game.scenes.viewed?.id!==s)z.view();
   }
   const fuerAlle=async s=>{const schon=s.active;if(!schon)await s.activate();return ruf(s.id,null,schon)}; // eine schon aktive Szene holt Foundry nicht noch einmal nach vorn
   async function oeffne(ort,nurDort){
-    const v=alle()[ort];if(!v)return;const s=szene(v.s);
+    const v=alle()[ort];if(!v)return;const s=szene(v.s);await hinein(s,dort(v));
     return nurDort?ruf(s.id,[...new Set([game.user.id,...dort(v).flatMap(a=>figuren.nutzer(a).map(u=>u.id))])],true):fuerAlle(s);
   }
   const meldeFehler=e=>{console.error(ID,e);ui.notifications.error(e.message)};
   async function frage(ort){
     const v=alle()[ort], id=`sb-ankunft-${ort}`, D=foundry.applications.api.DialogV2, L=v&&dort(v).map(a=>figuren.lage(a).name);if(!L?.length||!game.scenes.get(v.s))return;
     await foundry.applications.instances.get(id)?.close({animate:false}); // kommt noch jemand an, gilt nur die neue Frage
-    new D({id,window:{title:'Schatten-Berlin',icon:'fa-solid fa-city'},position:{width:440},content:`<p>${esc(und(L))} ${L.length>1?'sind':'ist'} hier angekommen: <strong>${esc(v.n)}</strong>. Szene öffnen?</p>`,buttons:[
+    new D({id,window:{title:'Schatten-Berlin',icon:'fa-solid fa-city'},position:{width:440},content:`<p>${esc(und(L))} ${L.length>1?'sind':'ist'} hier angekommen: <strong>${esc(v.n)}</strong>. Szene öffnen?</p>${AUS.eingang(game.scenes.get(v.s))?'<p>Wer dort noch kein Token hat, bekommt eines am Eingang.</p>':''}`,buttons:[
       {action:'dort',label:'Nur wer dort ist',icon:'fa-solid fa-user',default:true,callback:()=>{oeffne(ort,true).catch(meldeFehler)}},
       {action:'alle',label:'Alle',icon:'fa-solid fa-users',callback:()=>{oeffne(ort,false).catch(meldeFehler)}},
       {action:'nein',label:'Nicht jetzt',callback:()=>{}}]}).render({force:true});
   }
+  /* ---------- Hinein und hinaus ---------- */
+  // Wer am Ort steht und in der Szene noch kein Token hat, bekommt eines am Eingang. Vorhandene Token bleiben, wo sie sind.
+  async function hinein(s,A){
+    const neu=AUS.eingang(s)?A.filter(a=>![...s.tokens].some(t=>t.actorId===a.id)):[];if(!neu.length)return;
+    await AUS.stelle(s,await Promise.all(neu.map(async a=>(await a.getTokenDocument({hidden:false},{parent:s})).toObject())));
+  }
+  // Der Ort auf der Stadtkarte zu einer Szene. Verknüpft ist bei Geländen nur die Übersicht, die übrigen Karten haben dieselbe Nummer.
+  async function ortVon(s){
+    const V=Object.entries(alle()), hier=V.find(([,v])=>v.s===s.id), id=s.getFlag(ID,'karte');if(hier||!id)return hier??null;
+    const L=await karten.liste(), nr=L.find(k=>k.id===id)?.nr, G=L.filter(k=>k.nr===nr).map(k=>karten.szene(k.id)?.id), o=orte.find(o=>o.nr===nr);
+    return V.find(([,v])=>G.includes(v.s))??(o?[o.id,o]:null);
+  }
+  async function hinaus(s,feld,T,rufer){
+    const {ziel}=AUS.flagge(feld), A=[...new Set(T.map(t=>game.actors.get(t.actorId)))], wer=[...new Set([rufer,...A.flatMap(a=>figuren.nutzer(a).map(u=>u.id))])], nach=ziel&&karten.szene(ziel[0]);
+    const namen=und(T.map(t=>t.name)), weg=()=>s.deleteEmbeddedDocuments('Token',T.map(t=>t.id)), melden=t=>{if(!wer.includes(game.user.id))ui.notifications.info(t)};
+    if(nach){await AUS.stelle(nach,T.map(t=>t.toObject()),ziel[1]);await weg();melden(`${namen}: weiter nach „${nach.name}“.`);return ruf(nach.id,wer,true)}
+    const [ort,v]=await ortVon(s)??[];
+    if(v)for(const a of A){
+      const f=figuren.lage(a), nah=f.da&&!f.verborgen&&Math.hypot(f.x-v.x,f.y-v.y)<=NAH, p=nah?f:v;stand.set(a.id,`${p.x} ${p.y}`); // wer hinausgeht, kommt nicht gerade an
+      if(!nah)await a.update({[`flags.${ID}.figur`]:{x:p.x,y:p.y,verborgen:false}},{render:false});
+    }
+    await weg();melden(`${namen} ${T.length>1?'haben':'hat'} „${s.name}“ verlassen.`);return rufStadt(ort??null,wer);
+  }
+  // Ein Spieler darf keine Token löschen und keine Szene ändern. Er schreibt seinen Wunsch an den eigenen Akteur, die Spielleitung führt ihn aus.
+  const wuensche=new Map(), erledigt=new Set();
+  function wunsch(a){
+    const w=a.getFlag(ID,'raus');if(!w||erledigt.has(a.id+w.z))return;erledigt.add(a.id+w.z);a.unsetFlag(ID,'raus').catch(meldeFehler);
+    const s=game.scenes.get(w.s), t=s?.tokens.get(w.t), feld=t&&AUS.unter(t);if(t?.actorId!==a.id||feld?.id!==w.f)return;
+    const k=`${w.s} ${w.f}`, da=wuensche.get(k);if(da)return void da.push(t); // wer zusammen geht, geht zusammen
+    const T=[t];wuensche.set(k,T);setTimeout(()=>{wuensche.delete(k);hinaus(s,feld,T,w.u).catch(meldeFehler)},300);
+  }
+  async function gehe(s,feld,T){
+    const da=T.filter(t=>s.tokens.get(t.id)&&AUS.unter(t)?.id===feld.id);if(!da.length)return;
+    if(game.users.activeGM?.id===game.user.id)return hinaus(s,feld,da,game.user.id);
+    if(!game.users.activeGM)return ui.notifications.warn('Gerade ist keine Spielleitung angemeldet. Ohne sie kann niemand den Ort verlassen.');
+    const z=Date.now();for(const t of da)await game.actors.get(t.actorId).update({[`flags.${ID}.raus`]:{s:s.id,t:t.id,f:feld.id,u:game.user.id,z}},{render:false});
+  }
+  // Gefragt wird, wer das Token auf den Ausgang zieht. Wer nur darüber läuft oder schon darauf steht, wird nicht gefragt.
+  let offen=null;const vorher=new Map(), FRAGE='sb-ausgang';
+  async function frageHinaus(){
+    await foundry.applications.instances.get(FRAGE)?.close({animate:false});if(!offen?.T.size)return void(offen=null);
+    const {s,feld,T}=offen, L=[...T.values()], {name,ziel}=AUS.flagge(feld), weiter=ziel&&karten.szene(ziel[0]), D=foundry.applications.api.DialogV2, wir=esc(und(L.map(t=>t.name))), n=L.length>1;
+    const zu=ja=>{offen=null;if(ja)gehe(s,feld,L).catch(meldeFehler)};
+    new D({id:FRAGE,window:{title:weiter?'Weitergehen?':'Ort verlassen?',icon:'fa-solid fa-person-walking-arrow-right'},position:{width:400},
+      content:weiter?`<p><strong>${wir}</strong> ${n?'gehen':'geht'} weiter: <strong>${esc(name)}</strong>.</p>`:`<p><strong>${wir}</strong> ${n?'verlassen':'verlässt'} den Ort. ${n?'Die Token verschwinden':'Das Token verschwindet'} dann hier, und weiter geht es auf der Stadtkarte.</p>`,buttons:[
+      {action:'ja',label:weiter?'Weitergehen':'Ort verlassen',icon:'fa-solid fa-check',default:true,callback:()=>zu(true)},{action:'nein',label:'Hier bleiben',callback:()=>zu(false)}]}).render({force:true});
+  }
+  Hooks.on('preUpdateToken',t=>{vorher.set(t.id,AUS.unter(t)?.id??null)});
+  Hooks.on('updateToken',async(t,d,o,wer)=>{
+    if(wer!==game.user.id||!['x','y','elevation','level'].some(k=>k in d))return;
+    const war=vorher.get(t.id)??null, feld=AUS.unter(t);vorher.delete(t.id);
+    if(offen?.T.has(t.id)&&offen.feld.id!==feld?.id){offen.T.delete(t.id);await frageHinaus()} // weitergelaufen, ohne zu antworten
+    if(!feld||feld.id===war)return;const a=game.actors.get(t.actorId);if(!a||!figuren.lage(a).spieler)return;
+    await t.object?.movementAnimationPromise;if(AUS.unter(t)?.id!==feld.id||!t.parent?.tokens.get(t.id))return; // erst ankommen lassen
+    if(offen?.feld.id!==feld.id)offen={s:t.parent,feld,T:new Map};offen.T.set(t.id,t);frageHinaus().catch(meldeFehler);
+  });
+
   const punkt=a=>{const f=figuren.lage(a);return f.da&&!f.verborgen?`${f.x} ${f.y}`:''};
-  Hooks.once('ready',()=>{for(const a of game.actors)stand.set(a.id,punkt(a))});
+  Hooks.once('ready',()=>{const leitung=game.users.activeGM?.id===game.user.id;for(const a of game.actors){stand.set(a.id,punkt(a));if(leitung&&a.getFlag(ID,'raus'))a.unsetFlag(ID,'raus')}}); // liegengebliebene Wünsche gelten nicht mehr
   Hooks.on('updateActor',a=>{
+    if(game.users.activeGM?.id===game.user.id)wunsch(a);
     const p=punkt(a), alt=stand.get(a.id)??'';stand.set(a.id,p);if(!p||p===alt||game.users.activeGM?.id!==game.user.id)return; // bei mehreren GMs wird nur einer gefragt
     const f=figuren.lage(a), nah=([,v])=>Math.hypot(f.x-v.x,f.y-v.y);if(!f.spieler)return;
     const ziel=Object.entries(alle()).filter(e=>nah(e)<=NAH).sort((a,b)=>nah(a)-nah(b))[0];if(ziel)frage(ziel[0]).catch(meldeFehler);
@@ -86,7 +150,7 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,fenster}){
   return{melde,gerufen,bereit,folge,grundrisse,alleKarten,leeren(){hoerer.clear();plaene=[]},fuerKarte:{
     plaene(P,O){plaene=P;orte=O;fertig?.();fertig=null;namen().catch(e=>console.error(ID,e))}, grundrisse,
     karten:()=>karten.liste(), hatKarte:id=>!!karten.szene(id), licht:()=>karten.einstellen(), alleKarten, spielbar,
-    async karteAnsehen(id){await karten.szene(id).view();fenster()?.minimize()}, karteOeffnen:id=>fuerAlle(karten.szene(id)),
+    async karteAnsehen(id){await karten.szene(id).view();fenster()?.minimize()}, async karteOeffnen(id){const s=karten.szene(id), v=(await ortVon(s))?.[1];if(v)await hinein(s,dort(v));return fuerAlle(s)},
     hoere(f){hoerer.add(f)}, sag:(t,art='info')=>ui.notifications[art](t),
     alle:()=>Object.entries(alle()).map(([ort,v])=>({ort,...v,szene:game.scenes.get(v.s)?.name??'',spielbar:!!game.scenes.get(v.s)?.getFlag(ID,'karte')})),
     liste:()=>game.scenes.map(s=>({id:s.id,name:s.name})).sort((a,b)=>a.name.localeCompare(b.name,'de')),

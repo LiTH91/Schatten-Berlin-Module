@@ -25,6 +25,7 @@ Der Knopf mit den Hochhäusern steht links bei den Token-Werkzeugen und ein zwei
 - Eigene Orte: Die Spielleitung setzt Orte dazu, mit Text für alle, Text nur für sich, Bild und Szene. Spieler sehen sie erst, wenn sie freigegeben sind.
 - Notizen der Runde: Jeder schreibt Notizen an Orte oder als Stecknadel auf die Karte, für alle oder nur für sich. Private Notizen sind ausgeblendet, aber nicht verschlüsselt.
 - Spielbare Karten (Foundry 14): Szenen mit einer Ebene je Etage, Wänden, Türen und Licht. Auch sie kommen aus einem eigenen Paket, das nicht hier liegt. Zusatzpakete bringen weitere Karten mit, auch außerhalb Berlins. Manche Karten haben kurze Erklärungen für die Spieler, die sie per Doppelklick auf ein Buch lesen, sobald die Szene für sie offen ist.
+- Ein- und Ausgänge: Verlässt das Token eines Spielers eine spielbare Karte, geht bei ihm die Stadtkarte auf, und seine Figur steht dort am Ort. Geht die Szene eines Ortes auf, stehen die Angekommenen am Eingang.
 - Figuren (System Shadowrun 6th Edition): NPC-Akteure für Passanten, Arbeiter und Gäste, je Token einer. Auch sie kommen aus einem eigenen Paket, das nicht hier liegt.
 - Sammelpaket: Karten und Figuren lassen sich auch in einer einzigen ZIP-Datei laden und mit einem Klick anlegen.
 - Datum für alle und eigene Notizen der Spielleitung, gespeichert in der Welt

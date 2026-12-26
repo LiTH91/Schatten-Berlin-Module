@@ -1,6 +1,9 @@
 // Spielbare Karten: aus dem Kartenpaket des GM wird eine Szene mit einer Ebene je Etage, mit Wänden, Türen und Licht, dazu ein Journal
 // mit Originalplan und Legende, das zuerst nur der GM sieht, und bei manchen ein zweites mit kurzen Erklärungen für die Spieler. Mehrere Ebenen in einer Szene kann Foundry ab Fassung 14.
+import {ausgaenge} from './ausgaenge.js';
+
 export function karten(ID,{paket}){
+  const AUS=ausgaenge(ID);
   // Neben dem Hauptpaket mit den Berliner Karten können Zusatzpakete liegen. Jedes steht unter seiner Kennung in `zusatz` und ersetzt nur sich selbst.
   const geladen=new Map(), beklagt=new Set(), stand=()=>game.settings.get(ID,'karten')??{};
   const lager=()=>{const {zusatz,...H}=stand();return[H,...Object.values(zusatz??{})].filter(P=>P?.dateien?.['karten.json'])};
@@ -94,9 +97,16 @@ export function karten(ID,{paket}){
     if(g)notizen.push(...gastpins(k,ort,g));
     const ebenen=k.ebenen.map((E,i)=>({_id:e(E.id),name:E.name,sort:i*1000,elevation:{bottom:E.unten,top:E.oben},background:{src:datei(P,E.bild),color:'#0c0c10'}}));
     const regionen=k.uebergaenge.map(u=>({name:u.name,flags:{[ID]:{geheim:!!u.geheim}},color:'#2be4f0',levels:u.ebenen.map(e),shapes:[{type:'rectangle',x:u.x,y:u.y,width:u.b,height:u.h}],behaviors:[{name:'Ebene wechseln',type:'changeLevel',system:{movementActions:Object.keys(CONFIG.Token?.movement?.actions??{}).filter(a=>a!=='displace')}}]}));
-    return{name:`${k.name} (spielbar)`,folder:mappe,active:false,navigation:false,width:k.breite,height:k.hoehe,padding:0,tokenVision:true,journal:j.id,flags:{[ID]:{karte:ort,zonen:true,licht:true}},
+    return{name:`${k.name} (spielbar)`,folder:mappe,active:false,navigation:false,width:k.breite,height:k.hoehe,padding:0,tokenVision:true,journal:j.id,flags:{[ID]:{karte:ort,zonen:true,licht:true,...(k.ausgaenge?{ausgaenge:true}:{})}},
       grid:{type:CONST.GRID_TYPES.SQUARE,size:k.raster,distance:1,units:'m',alpha:.15,color:'#ffffff'},environment:helligkeit('heller'),
-      initialLevel:e(k.start),levels:ebenen,walls:waende,lights:lichter,notes:notizen,regions:regionen,drawings:[...zonen(regionen,ebenen),...streifen(waende,ebenen,k.raster)]};
+      initialLevel:e(k.start),levels:ebenen,walls:waende,lights:lichter,notes:notizen,regions:regionen,drawings:[...zonen(regionen,ebenen),...streifen(waende,ebenen,k.raster),...ausgangsfelder(k,ort)]};
+  }
+  const ausgangsfelder=(k,ort)=>AUS.zeichnungen(k.ausgaenge,e=>kennung(ort,e),e=>k.ebenen.find(E=>E.id===e).unten);
+  async function setzeAusgaenge(s,k){
+    const alt=[...s.drawings].filter(AUS.flagge).map(d=>d.id), da=new Set([...s.levels].map(l=>l._id)), neu=k?ausgangsfelder(k,s.getFlag(ID,'karte')).filter(d=>da.has(d.levels[0])):[];
+    if(alt.length)await s.deleteEmbeddedDocuments('Drawing',alt);
+    if(neu.length)await s.createEmbeddedDocuments('Drawing',neu);
+    if(!s.getFlag(ID,'ausgaenge'))await s.setFlag(ID,'ausgaenge',true);
   }
   // Szenen aus Fassungen bis 3.7.1 bekommen die Markierung der Treppen einmal nachträglich, die bis 3.12.0 das Licht und die Türstreifen; löscht der GM sie, bleiben sie weg.
   // Das Licht ändert sich nur, wo noch das alte des Moduls eingestellt ist.
@@ -111,24 +121,31 @@ export function karten(ID,{paket}){
       await tueren(s,true);await s.setFlag(ID,'licht',true);
     }
     if(alt.length)ui.notifications.info(`${alt.length===1?'Eine spielbare Karte ist':alt.length+' spielbare Karten sind'} jetzt heller und ${alt.length===1?'hat':'haben'} grüne Streifen an den Türen. Ändern kannst du das in der Karte unter „Leitung“ und „Stadt“.`);
+    // Ausgänge stehen im Kartenpaket seit Fassung 3.14.0
+    const ohne=game.scenes.filter(s=>s.getFlag(ID,'karte')&&!s.getFlag(ID,'ausgaenge'));let n=0;if(!ohne.length||!lager().length)return;
+    const A=await alle();for(const s of ohne){const k=A[s.getFlag(ID,'karte')]?.k;if(k?.ausgaenge){await setzeAusgaenge(s,k);n++}}
+    if(n)ui.notifications.info(`${n===1?'Eine spielbare Karte hat':n+' spielbare Karten haben'} jetzt pinke Felder an den Ausgängen. Geht die Figur eines Spielers darauf, wird er gefragt, ob sie den Ort verlässt.`);
   }
-  Hooks.once('ready',()=>nachtragen().catch(e=>console.error(ID,e)));
+  let reihe=Promise.resolve();const nachholen=()=>reihe=reihe.then(nachtragen).catch(e=>console.error(ID,e)); // nie zweimal zugleich
+  Hooks.once('ready',nachholen);
   return{
-    lager, ablegen, freigabe, vergiss(){geladen.clear();beklagt.clear()}, szene:id=>game.scenes.find(s=>s.getFlag(ID,'karte')===id),
+    lager, ablegen, alle, freigabe, nachholen, vergiss(){geladen.clear();beklagt.clear()}, szene:id=>game.scenes.find(s=>s.getFlag(ID,'karte')===id),
     async benenne({id,name}){const s=this.szene(id);if(s?.name===name)await s.update({name:`${name} (spielbar)`})}, // hieß bis 3.7.0 wie der Grundriss
-    // Fragt nach Helligkeit und Türstreifen, für die Karte, die gerade offen ist, oder für alle
+    // Fragt nach Helligkeit, Türstreifen und Ausgängen, für die Karte, die gerade offen ist, oder für alle
     async einstellen(){
-      if(!game.user.isGM)return ui.notifications.warn('Licht und Türen kann nur die Spielleitung einstellen.');
+      if(!game.user.isGM)return ui.notifications.warn('Licht, Türen und Ausgänge kann nur die Spielleitung einstellen.');
       const alle=game.scenes.filter(s=>s.getFlag(ID,'karte')), jetzt=alle.find(s=>s.id===canvas?.scene?.id);if(!alle.length)return ui.notifications.warn('Es gibt noch keine spielbaren Karten in dieser Welt.');
       const wahl=(name,text,O)=>`<div class="form-group"><label>${text}</label><select name="${name}">${O.map(([w,t])=>`<option value="${w}">${t}</option>`).join('')}</select></div>`, D=foundry.applications.api.DialogV2;
       await foundry.applications.instances.get('sb-licht')?.close({animate:false});
-      await new D({id:'sb-licht',window:{title:'Licht und Türen',icon:'fa-solid fa-lightbulb'},position:{width:440},
+      await new D({id:'sb-licht',window:{title:'Licht, Türen und Ausgänge',icon:'fa-solid fa-lightbulb'},position:{width:440},
         content:wahl('licht','Licht',[['','Lassen, wie es ist'],['heller','Heller (so legt das Modul Karten an)'],['hell','Sehr hell'],['dunkel','Dunkel, nur der Schein der Lampen']])
           +wahl('tueren','Türen',[['','Lassen, wie es ist'],['an','Grüne Streifen auf der Schwelle'],['aus','Ohne Streifen']])
+          +wahl('ausgaenge','Ausgänge',[['','Lassen, wie es ist'],['an','Pinke Felder, wie das Modul sie anlegt'],['aus','Ohne Ausgänge']])
           +wahl('wo','Gilt für',[...(jetzt?[['hier','Nur die offene Karte']]:[]),['alle','Alle spielbaren Karten']]),
         buttons:[{action:'ja',label:'Anwenden',icon:'fa-solid fa-check',default:true,callback:(_,knopf)=>{
-          const {licht,tueren:t,wo}=knopf.form.elements, stufe=licht.value, an=t.value, S=wo.value==='hier'?[jetzt]:alle;if(!stufe&&!an)return;
-          (async()=>{for(const s of S){if(stufe)await s.update({environment:helligkeit(stufe)});if(an)await tueren(s,an==='an')}ui.notifications.info(S.length===1?'Die Karte ist umgestellt.':`${S.length} Karten sind umgestellt.`)})().catch(e=>{console.error(ID,e);ui.notifications.error(e.message)});
+          const {licht,tueren:t,ausgaenge:g,wo}=knopf.form.elements, stufe=licht.value, an=t.value, aus=g.value, S=wo.value==='hier'?[jetzt]:alle;if(!stufe&&!an&&!aus)return;
+          (async()=>{const A=aus==='an'?await this.alle():{};if(aus==='an'&&!S.some(s=>A[s.getFlag(ID,'karte')]?.k.ausgaenge))throw new Error('Im geladenen Kartenpaket stehen noch keine Ausgänge. Bitte lade ein neueres.');
+            for(const s of S){if(aus){const k=A[s.getFlag(ID,'karte')]?.k;if(aus==='aus'||k?.ausgaenge)await setzeAusgaenge(s,k)}if(stufe)await s.update({environment:helligkeit(stufe)});if(an)await tueren(s,an==='an')}ui.notifications.info(S.length===1?'Die Karte ist umgestellt.':`${S.length} Karten sind umgestellt.`)})().catch(e=>{console.error(ID,e);ui.notifications.error(e.message)});
         }},{action:'nein',label:'Abbrechen'}]}).render({force:true});
     },
     // Welche Karten es gibt. nr ist die Nummer des Orts, bei Karten außerhalb Berlins passt sie zu keinem
