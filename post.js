@@ -146,7 +146,7 @@ export function post(ID,{figur,farbe,oeffnen}){
   }
   // Neue Nachricht des GM: Vorschläge aus Verläufen, Connections der Figuren und Akteuren
   let bildJetzt='', vonHand=false;
-  function vorschlaege(){const M=new Map(), dazu=(n,b)=>{n=n?.trim().slice(0,NAME);if(!n)return;const k=kennung(n);if(!M.get(k)?.b)M.set(k,{n:M.get(k)?.n??n,b:b??''})};for(const f of faeden())dazu(f.n,f.b);for(const u of spieler())for(const c of connections(figur(u)))dazu(c.n,c.b);for(const a of game.actors)if(a.type!=='Player'&&!spieler().some(u=>u.character===a))dazu(a.name,/^icons\/svg\//.test(a.img??'')?'':a.img);return M}
+  function vorschlaege(){const M=new Map(), dazu=(n,b)=>{n=n?.trim().slice(0,NAME);if(!n)return;const k=kennung(n);if(!M.get(k)?.b)M.set(k,{n:M.get(k)?.n??n,b:b??''})};for(const f of faeden())dazu(f.n,f.b);for(const u of spieler())for(const c of connections(figur(u)))dazu(c.n,c.b);for(const a of game.actors)if(!spieler().some(u=>u.character===a))dazu(a.name,/^icons\/svg\//.test(a.img??'')?'':a.img);return M}
   function probe(){const d=B.E.ownerDocument, n=B.neu.elements.als.value;if(!vonHand)bildJetzt=vorschlaege().get(kennung(n))?.b??'';B.probe.replaceChildren(kachel(d,n,bildJetzt));B.neu.querySelector('[data-tu=ohne]').hidden=!bildJetzt;logos()}
   function absender(){
     const d=B.E.ownerDocument, S=spieler(), s=S.map(u=>u.id+name(u)+u.active).join();if(B.an.dataset.stand!==s){const an=new Set([...B.an.querySelectorAll(':checked')].map(i=>i.value));B.an.dataset.stand=s;B.an.replaceChildren(...S.map(u=>{const l=el(d,'label'), i=el(d,'input');i.type='checkbox';i.value=u.id;i.checked=an.has(u.id)||S.length===1;l.append(i,name(u)+(u.active===false?' (nicht da)':''));return l}))}
