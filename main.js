@@ -10,6 +10,8 @@ import {beleben} from './beleben.js';
 import {commlink} from './commlink.js';
 import {post} from './post.js';
 import {ansichten} from './ansichten.js';
+import {empfang} from './empfang.js';
+import {heim} from './heim.js';
 
 const ID='schatten-berlin-karte', ORT=new URL('.',import.meta.url).href; // so stimmt der Pfad auch hinter einem Vorsatz oder bei einem Anbieter
 const {ApplicationV2}=foundry.applications.api;
@@ -34,7 +36,7 @@ const speicher={
   doc(pfad){const id=pfad.split('/')[1];return{set:d=>id==='stand'?schreibe(()=>game.settings.set(ID,'datum',d.datum)):notiz(id,d),delete:()=>notiz(id,null)}}
 };
 
-const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), AKTEURE=akteure(ID), BELEBEN=beleben(ID,{karten:KARTEN,akteure:AKTEURE}), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),fenster:()=>offen(),stadt:ort=>zeigeOrt(ort)}), RUNDE=runde(ID,schreibe,{folge:(...a)=>SZENEN.folge(...a)}), COMMLINK=commlink(ID), POST=post(ID,{figur:COMMLINK.figur,farbe:COMMLINK.farbe,oeffnen:()=>oeffnen()}), ANSICHTEN=ansichten(ID,{karten:KARTEN});
+const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), AKTEURE=akteure(ID), BELEBEN=beleben(ID,{karten:KARTEN,akteure:AKTEURE}), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),fenster:()=>offen(),stadt:ort=>zeigeOrt(ort)}), RUNDE=runde(ID,schreibe,{folge:(...a)=>SZENEN.folge(...a)}), COMMLINK=commlink(ID,{netz:()=>EMPFANG.lage()}), EMPFANG=empfang(ID,{figur:u=>COMMLINK.figur(u),geraet:u=>COMMLINK.geraet(u)}), POST=post(ID,{figur:COMMLINK.figur,farbe:COMMLINK.farbe,oeffnen:()=>oeffnen(),netz:u=>EMPFANG.lage(u),gehe:k=>HEIM.zeige(k)}), HEIM=heim(ID,{COMMLINK,EMPFANG,POST,runde:RUNDE.fuerKarte,figuren:FIGUREN.fuerKarte,karte:()=>offen()?.rahmen?.contentWindow?.KARTE,geladen:()=>!!paket()}), ANSICHTEN=ansichten(ID,{karten:KARTEN});
 
 /* ---------- Paket mit Texten und Bildern. Es liegt bei der Welt, nicht im Modul, und übersteht so jede Aktualisierung. ---------- */
 const paket=()=>{const P=game.settings.get(ID,'paket');return P?.dateien?.['spiel.json']?P:null};
@@ -73,25 +75,25 @@ class Karte extends ApplicationV2{
   _replaceHTML({P,daten},inhalt){
     if(this.rahmen)return; // einmal geladen, bleibt sie, wie sie ist
     const i=inhalt.ownerDocument.createElement('iframe'), skript=f=>`<script src="${ORT}karte/${f}"><\/script>`;
-    this.bruecke={spiel:!game.user.isGM,vor:`${game.world.id}.`,use:async n=>n==='db'?speicher:null,paket:P?.stand??null,daten,lade,figuren:FIGUREN.fuerKarte,szenen:game.user.isGM?SZENEN.fuerKarte:null,runde:RUNDE.fuerKarte,kopf:COMMLINK.kopf};
+    this.bruecke={spiel:!game.user.isGM,vor:`${game.world.id}.`,use:async n=>n==='db'?speicher:null,paket:P?.stand??null,daten,lade,figuren:FIGUREN.fuerKarte,szenen:game.user.isGM?SZENEN.fuerKarte:null,runde:RUNDE.fuerKarte,kopf:k=>{COMMLINK.kopf(k);HEIM.bald()}};
     const vor=this.element.classList.contains('sb-commlink');
     i.title='Karte von Berlin 2080';i.sbBruecke=this.bruecke;
     i.sbBilder=new Proxy({},{get:(_,f)=>typeof f==='string'&&P?adresse(P.dateien[f.includes('/')?f:'bilder/'+f]??''):undefined});
     i.srcdoc=SEITE.replaceAll('{{ORT}}',`${ORT}karte/`).replace('{{SKRIPTE}}',()=>'<script>window.BRUECKE=frameElement.sbBruecke;window.BILDER=frameElement.sbBilder<\/script>'+SKRIPTE.map(skript).join(''));
-    inhalt.replaceChildren(i);POST.haenge(inhalt);if(vor)COMMLINK.schalteEin(inhalt);
+    inhalt.replaceChildren(i);HEIM.haenge(inhalt);POST.haenge(inhalt);COMMLINK.haenge(inhalt);if(vor)COMMLINK.schalteEin(inhalt);
   }
   // Nach einem neuen Paket: dieselbe Karte noch einmal, jetzt mit Texten
   async neu(){this.sichern();hoerer.clear();FIGUREN.leeren();SZENEN.leeren();RUNDE.leeren();this.rahmen?.remove();await this.render({force:true})}
   sichern(){try{this.bruecke?.sichern?.()}catch{}}
   async _onFirstRender(...a){
-    await super._onFirstRender?.(...a);const E=this.element, W=E.ownerDocument.defaultView;COMMLINK.baue(this);POST.baue(this);
+    await super._onFirstRender?.(...a);const E=this.element, W=E.ownerDocument.defaultView;COMMLINK.baue(this);POST.baue(this);HEIM.baue(this);
     E.addEventListener('pointerdown',e=>{
       if(!e.target.closest('.window-header,.window-resize-handle'))return;
       E.classList.add('sb-zieht');const los=()=>{E.classList.remove('sb-zieht');for(const t of['pointerup','pointercancel','blur'])W.removeEventListener(t,los,true)};
       for(const t of['pointerup','pointercancel','blur'])W.addEventListener(t,los,true);
     },true);
   }
-  async close(o){this.sichern();hoerer.clear();FIGUREN.leeren();SZENEN.leeren();RUNDE.leeren();COMMLINK.fort();POST.fort();return super.close(o)}
+  async close(o){this.sichern();hoerer.clear();FIGUREN.leeren();SZENEN.leeren();RUNDE.leeren();COMMLINK.fort();POST.fort();HEIM.fort();return super.close(o)}
 }
 const offen=()=>foundry.applications.instances.get(ID);
 async function oeffnen(){
@@ -102,7 +104,7 @@ async function oeffnen(){
 }
 // Holt die Karte nach vorn und zeigt darauf einen Ort
 async function zeigeOrt(ort){
-  if(!await oeffnen())return;
+  if(!await oeffnen())return;HEIM.zeige('karte');
   for(let i=0;i<150;i++){const K=offen()?.rahmen?.contentWindow?.KARTE;if(K?.gibt('ort/'+ort))return K.geh('ort/'+ort);await new Promise(r=>setTimeout(r,100))} // bis sie geladen ist, eigene Orte kommen etwas später
 }
 // Der Knopf öffnet und schließt. Ein eingeklapptes Fenster holt er zurück.
@@ -179,7 +181,7 @@ async function makro(f){
 
 /* ---------- Anmeldung bei Foundry ---------- */
 Hooks.once('init',()=>{
-  COMMLINK.anmelden();ANSICHTEN.anmelden();POST.anmelden();
+  COMMLINK.anmelden();ANSICHTEN.anmelden();POST.anmelden();EMPFANG.anmelden();HEIM.anmelden();EMPFANG.hoere(()=>{POST.bald();COMMLINK.kleide();HEIM.bald()});
   game.settings.register(ID,'spieler',{name:'Spieler dürfen die Karte öffnen',hint:'Spieler sehen nie die Geheimnisse, deine Notizen in der Leitung oder die Grundrisse.',scope:'world',config:true,type:Boolean,default:true,onChange:an=>{if(!an&&!game.user.isGM)offen()?.close()}});
   game.settings.register(ID,'datum',{scope:'world',config:false,type:String,default:'2080-12-24',onChange:melde});
   game.settings.register(ID,'notizen',{scope:'world',config:false,type:Object,default:{},onChange:melde});
@@ -218,4 +220,4 @@ Hooks.on('renderActorDirectory',(app,el)=>{
     li.draggable=true;li.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',JSON.stringify({type:'Actor',uuid:a.uuid})));
   }
 });
-Hooks.once('ready',()=>{POST.start();const m=game.modules.get(ID);if(m)m.api={oeffnen,grundrisse,karten:alleKarten,akteure:alleAkteure,licht:()=>KARTEN.einstellen(),beleben:BELEBEN,ansicht:ANSICHTEN.schalte}});
+Hooks.once('ready',()=>{try{EMPFANG.start()}catch(e){console.error(ID,e)}POST.start();const m=game.modules.get(ID);if(m)m.api={oeffnen,grundrisse,karten:alleKarten,akteure:alleAkteure,licht:()=>KARTEN.einstellen(),beleben:BELEBEN,ansicht:ANSICHTEN.schalte}});

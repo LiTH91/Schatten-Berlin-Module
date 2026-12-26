@@ -17,49 +17,51 @@ const modellVon=g=>{const k=[klar(g.system?.genesisID),klar(g.name)], id=Object.
 const istKommlink=g=>g?.type==='gear'&&(g.system?.subtype==='COMMLINK'||!g.system?.subtype&&!!modellVon(g));
 const stufe=g=>Number(g.system?.devRating)||modellVon(g)?.s||0;
 
-export function commlink(ID){
-  const figur=u=>{if(u.character||u.isGM)return u.character??null;const E=game.actors.filter(a=>a.isOwner&&a.type==='Player');return E.length===1?E[0]:null};
+export function commlink(ID,{netz}){
+  const figur=u=>{if(u.character||u.isGM)return u.character??null;const E=game.actors.filter(a=>a.type==='Player'&&(a.ownership?.[u.id]??a.ownership?.default)===3);return E.length===1?E[0]:null};
   // Das eingeschaltete Kommlink zählt, sonst das beste
-  const geraet=()=>{
-    const u=game.user, a=figur(u);if(!a)return{...OHNE,rahmen:u.isGM?'glas':'strasse',wer:u.name};
+  const geraet=(u=game.user)=>{
+    const a=figur(u);if(!a)return{...OHNE,rahmen:u.isGM?'glas':'strasse',wer:u.name};
     const L=[...(a.items??[])].filter(istKommlink), [g]=(L.some(g=>g.system?.usedForPool)?L.filter(g=>g.system?.usedForPool):L).sort((x,y)=>stufe(y)-stufe(x));
     if(!g)return{...OHNE,rahmen:'strasse',wer:a.name};
-    const s=stufe(g);return{...(modellVon(g)??{...OHNE,n:g.name}),s,rahmen:rahmenVon(s),wer:a.name};
+    const s=stufe(g);return{...(modellVon(g)??{...OHNE,n:g.name}),s,d:Number(g.system?.d)||0,f2:Number(g.system?.f)||0,slots:Number(g.system?.progSlots)||0,rahmen:rahmenVon(s),wer:a.name};
   };
   const an=()=>game.settings.get(ID,'rahmen'), glas=()=>{const k=game.settings.get(ID,'glas');return GLAS[k]?k:'klar'};
-  let app=null, B=null, erst=true, alt='';
+  let app=null, B=null, erst=true, alt='', modus='spiel';
   const el=(d,art,klasse,text)=>{const e=d.createElement(art);if(klasse)e.className=klasse;if(text)e.textContent=text;return e};
   const zeichen=(d,g)=>{const s=el(d,'span','sb-marke');if(g.z)s.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${g.z}</svg>`;s.append(el(d,'span','',g.h));return s};
   const knopf=(d,klasse,titel,pfad)=>{const b=el(d,'button','header-control sb-k '+klasse);b.type='button';b.title=titel;b.setAttribute('aria-label',titel);if(pfad)b.innerHTML=`<svg viewBox="0 0 18 18" aria-hidden="true"><path d="${pfad}"/></svg>`;return b};
   const logo=d=>{const s=el(d,'span','sb-logo','Schatten-');s.append(el(d,'b','','Berlin'));return s};
 
   function kleide(){
-    const E=app?.element;if(!E||!B)return;const g=geraet(), d=E.ownerDocument, neu=[g.rahmen,g.n,g.wer,an(),glas()].join('|');if(neu===alt)return;alt=neu;
+    const E=app?.element;if(!E||!B)return;const g=geraet(), d=E.ownerDocument, l=netz(), neu=[g.rahmen,g.n,g.wer,g.s,an(),glas(),l.r,l.da,l.balken].join('|');if(neu===alt)return;alt=neu;
     E.dataset.rahmen=an()?g.rahmen:'aus';E.dataset.modell=an()&&g.id||'';const k=glas(), farbe=k==='geraet'?g.f:GLAS[k][1];E.style.setProperty('--sb-akz',farbe||g.f);
     if(farbe){E.style.setProperty('--sb-glas',farbe);E.dataset.glas=k}else{E.style.removeProperty('--sb-glas');delete E.dataset.glas}
     B.glas.title=`Glasfarbe: ${GLAS[k][0]}`;B.glas.setAttribute('aria-label',`Glasfarbe wechseln, jetzt ${GLAS[k][0]}`);
     B.pan.textContent='PAN '+g.wer;B.pan.title=g.n?`${g.n}, Gerätestufe ${g.s}`:'';
+    [...B.netz.querySelectorAll('i')].forEach((i,n)=>i.classList.toggle('sb-weg',n>=l.balken));B.kein.hidden=l.da;B.netz.title=l.da?l.r?`Rauschen ${l.r}`:'Voller Empfang':'Kein Netz';B.netz.setAttribute('aria-label',`Empfang ${l.balken} von 4`);
+    const S=B.stoer;S.hidden=!l.r;S.style.setProperty('--sb-s',l.balken?Math.min(.5,l.r/l.s*.4).toFixed(2):.7);
     B.voll.setAttribute('aria-pressed',String(!an()));B.voll.title=an()?'Rahmen ausblenden':'Rahmen einblenden';B.voll.setAttribute('aria-label',B.voll.title);
     B.zier.replaceChildren(...['o1','o2','u1','u2'].map(k=>el(d,'i','sb-schraube sb-'+k)),el(d,'span','sb-band',g.wer),...(g.h?[zeichen(d,g)]:[]));
   }
   // Datum und Ansicht kommen aus der Karte, die ihre eigene Kopfzeile hier nicht zeigt
   function kopf(k){
     if(!B)return;B.datum.textContent=k.text;B.datum.hidden=!k.text;B.datum.disabled=k.fest;B.datum.title=k.fest?'':'Datum ändern';
-    if(B.wahl)for(const b of B.wahl.children){b.setAttribute('aria-pressed',String(b.dataset.v===k.modus));b.textContent=b.dataset.v==='leit'?'Leitung':'Spiel'}
+    modus=k.modus;if(B.wahl)for(const b of B.wahl.children){b.setAttribute('aria-pressed',String(b.dataset.v===k.modus));b.textContent=b.dataset.v==='leit'?'Leitung':'Spiel'}
   }
   function baue(a){
     app=a;alt='';const E=a.element, d=E.ownerDocument, H=E.querySelector('.window-header'), I=E.querySelector('.window-content');if(!H||!I)return;
-    const klick=w=>app?.bruecke?.klick?.(w), L=el(d,'div','sb-leiste'), start=knopf(d,'sb-start-knopf','Zur Startansicht');start.append(logo(d));start.addEventListener('click',()=>klick('[data-tu=start]'));
+    const klick=w=>app?.bruecke?.klick?.(w), L=el(d,'div','sb-leiste'), start=knopf(d,'sb-start-knopf','Zum Startbildschirm');start.append(logo(d));
     B={datum:knopf(d,'sb-datum','Datum ändern'),pan:el(d,'span','sb-pan'),netz:el(d,'span','sb-netz'),zier:el(d,'div','sb-zier'),glas:knopf(d,'sb-glas','Glasfarbe wechseln','M9 2.5c2.6 3 4.5 5.3 4.5 8a4.5 4.5 0 0 1-9 0c0-2.7 1.9-5 4.5-8z'),klein:knopf(d,'sb-klein','Einklappen','M3 14h12'),voll:knopf(d,'sb-voll','Rahmen ausblenden','M3 7V3h4M11 3h4v4M15 11v4h-4M7 15H3v-4')};
-    B.datum.removeAttribute('aria-label');B.datum.hidden=true;B.netz.innerHTML='<i></i><i></i><i></i><i></i>';B.netz.setAttribute('aria-hidden','true');B.zier.setAttribute('aria-hidden','true');
+    B.datum.removeAttribute('aria-label');B.datum.hidden=true;B.netz.innerHTML='<i></i><i></i><i></i><i></i>';B.netz.setAttribute('role','img');B.kein=el(d,'span','sb-kein','Kein Netz');B.kein.hidden=true;B.stoer=el(d,'div','sb-stoer');B.stoer.hidden=true;B.zier.setAttribute('aria-hidden','true');
     B.datum.addEventListener('click',()=>klick('#datum'));
     if(game.user.isGM){B.wahl=el(d,'span','sb-wahl');for(const[v,n]of[['spiel','Spiel'],['leit','Leitung']]){const b=knopf(d,'',n==='Spiel'?'Geheimnisse, Notizen und Grundrisse sind ausgeblendet':'Zeigt auch, was nur die Leitung wissen darf');b.removeAttribute('aria-label');b.textContent=n;b.dataset.v=v;b.setAttribute('aria-pressed',String(v==='spiel'));b.addEventListener('click',()=>{const t=klick(`[data-tu=modus][data-v=${v}]`);if(t&&t!==n){b.textContent=t;setTimeout(()=>{b.textContent=n},2500)}});B.wahl.append(b)}}
     B.klein.addEventListener('click',()=>app?.minimized?app.maximize():app?.minimize());
     B.voll.addEventListener('click',()=>{game.settings.set(ID,'rahmen',!an())});
     B.glas.addEventListener('click',()=>{const K=Object.keys(GLAS);game.settings.set(ID,'glas',K[(K.indexOf(glas())+1)%K.length])});
-    L.append(start,B.datum,...(B.wahl?[B.wahl]:[]),el(d,'span','sb-luecke'),B.pan,B.netz,B.glas,B.klein,B.voll);
+    L.append(start,B.datum,...(B.wahl?[B.wahl]:[]),el(d,'span','sb-luecke'),B.pan,B.kein,B.netz,B.glas,B.klein,B.voll);
     H.querySelector('.window-title')?.after(L);if(!L.parentNode)H.prepend(L);
-    E.append(B.zier);E.classList.add('sb-commlink');kleide();schalteEin(I);
+    E.append(B.zier);E.classList.add('sb-commlink');I.append(B.stoer);kleide();schalteEin(I);
   }
   // Startbild liegt nur so lange über der Karte, wie sie lädt, beim ersten Öffnen mindestens gut eine Sekunde. Ein Klick überspringt es.
   function schalteEin(I){
@@ -76,5 +78,6 @@ export function commlink(ID){
     Hooks.on('updateActor',a=>{if(meins(a))kleide()});Hooks.on('updateUser',u=>{if(app&&u.id===game.user.id)kleide()});
   }
   const farbe=()=>{const k=glas(), g=geraet();return(k==='geraet'?g.f:GLAS[k][1])||g.f};
-  return{anmelden,kopf,figur,farbe,schalteEin,geraet,baue:(...a)=>{try{baue(...a)}catch(e){console.error(ID,e);a[0].element?.classList.remove('sb-commlink')}},fort(){app=B=null;alt=''}};
+  const setzeGlas=k=>game.settings.set(ID,'glas',k);
+  return{anmelden,kopf,figur,farbe,schalteEin,geraet,kleide,GLAS,glas,setzeGlas,an,modus:()=>modus,haenge(I){if(B&&I)I.append(B.stoer)},baue:(...a)=>{try{baue(...a)}catch(e){console.error(ID,e);a[0].element?.classList.remove('sb-commlink')}},fort(){app=B=null;alt='';modus='spiel'}};
 }

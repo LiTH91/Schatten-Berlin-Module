@@ -68,10 +68,11 @@ const Z=document.createElement('section');Z.id='zetteltafel';Z.hidden=true;Z.set
 function tafelAuf(ein){if(ein)W.ruhe();else{an=null;if(neueNadel){neueNadel=null;entwurf('neu')}}Z.hidden=!ein;karte.classList.toggle('figoffen',ein||!$('figtafel').hidden);auf.setAttribute('aria-pressed',ein);nadeln();if(ein)tafel()}
 K.zettelZu=()=>{if(!Z.hidden)tafelAuf(false)};
 function tafel(){
-  if(Z.hidden)return;const L=notizen().reverse(),N=L.filter(z=>!z.o),S=L.filter(z=>z.o&&K.gibt(z.o)),weg=L.filter(z=>z.o&&!K.gibt(z.o)&&z.mein),E=F.entwuerfe.get('neu');
+  if(Z.hidden)return;const L=notizen().reverse(),N=L.filter(z=>!z.o),lose=L.filter(z=>z.o==='frei'),S=L.filter(z=>z.o&&K.gibt(z.o)),weg=L.filter(z=>z.o&&z.o!=='frei'&&!K.gibt(z.o)&&z.mein),E=F.entwuerfe.get('neu');
   const nadel=z=>{const E=F.entwuerfe.get('nadel/'+z.id),da=an===z.id;return`<div class="zzeile${da?' zeilean':''}" style="--f:${farbe(z)}">${E?schreibfeld('nadel/'+z.id,E):`<button class="fw" data-rd="hin" data-v="${esc(z.id)}" title="Auf der Karte zeigen">${da?absatz(z.t,esc):`<p>${esc(kurz(z.t,90))}</p>`}</button>${vonWem(z)}<small>${esc(wo(z))}</small>${da?`<div class="ft">${z.mein?knopf('nadelneu','Bearbeiten',z.id)+knopf('nadelversetzen','Versetzen',z.id):''}${z.weg?knopf('zettelweg','Löschen',z.von+'/'+z.id):''}</div>`:''}`}</div>`};
   Z.innerHTML=`<header><b>Notizen</b><button data-rd="tafel">Schließen</button></header>${neueNadel&&E?`<h3>Neue Stecknadel</h3><p>${esc(wo(neueNadel))}</p>${schreibfeld('neu',E)}`:`<div class="reihe">${knopf('nadel','Nadel setzen','','haupt')}${N.length||aus?knopf('nadelnaus',aus?'Nadeln einblenden':'Nadeln ausblenden'):''}</div>`}
     ${N.length?`<h3>Auf der Karte</h3>${N.map(nadel).join('')}`:''}${S.length?`<h3>Auf den Seiten</h3>${S.map(z=>`<div class="zzeile" style="--f:${farbe(z)}"><button class="fw" data-rd="seite" data-v="${esc(z.o)}"><b>${esc(K.name(z.o))}</b><p>${esc(kurz(z.t,90))}</p></button>${vonWem(z)}</div>`).join('')}`:''}
+    ${lose.length?`<h3>Ohne Ort</h3>${lose.map(z=>`<div class="zzeile" style="--f:${farbe(z)}">${absatz(z.t,esc)}${vonWem(z)}${z.weg?`<div class="ft">${knopf('zettelweg','Löschen',z.von+'/'+z.id)}</div>`:''}</div>`).join('')}`:''}
     ${weg.length?`<h3>Seite nicht mehr da</h3>${weg.map(z=>`<div class="zzeile" style="--f:${farbe(z)}">${absatz(z.t,esc)}${vonWem(z)}<div class="ft">${knopf('zettelweg','Löschen',z.von+'/'+z.id)}</div></div>`).join('')}`:''}
     ${L.length?'':'<p>Hier sammelt ihr, was ihr euch merken wollt. Setz eine Stecknadel an eine Stelle der Karte oder schreib eine Notiz unten auf die Seite eines Orts, Bezirks oder einer Person.</p>'}`;
 }
@@ -123,5 +124,7 @@ document.addEventListener('submit',e=>{if(e.target.matches('.zfeld,.oform'))e.pr
 document.addEventListener('keydown',e=>{if(e.target.closest?.('.zfeld')&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();versuch(()=>TU.zettelspeichern(e.target.closest('.zfeld').dataset.k))}});
 T.addEventListener('error',e=>{if(e.target.closest?.('.eigenbild'))e.target.closest('.eigenbild').remove()},true);
 
+K.zeigNotiz=z=>{if(z.o)return K.geh(z.o);tafelAuf(true);an=null;TU.hin(z.id)}; // für die App „Notizen“
+K.wo=p=>wo(p);
 const vorher=K.beiSeite;K.beiSeite=()=>{vorher?.();zeichne()};F.hoere(()=>{schon=null;mitFokus(()=>{if(!reiheEin())K.neu();nadeln();machPlatz();tafel()})});zeichne();
 }
