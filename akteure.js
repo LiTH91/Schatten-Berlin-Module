@@ -36,6 +36,16 @@ export function akteure(ID){
       }
       return L.length;
     },
+    // Bringt ein neueres Paket ein anderes Porträt für eine Figur, die es schon gibt, bekommt sie es. Hat der GM ihr ein eigenes Bild gegeben, bleibt das.
+    async bilder(){
+      const A=await alle(), D=stand().dateien??{};let n=0;
+      for(const a of game.actors){
+        const x=A[a.getFlag(ID,'akteur')], neu=x&&D[`akteure/${x.bild}`], alt=src=>neu&&src!==neu&&src?.includes(`/${ID}/akteure/`)&&src.endsWith(`/${x.bild}`), wert={};
+        if(alt(a.img))wert.img=neu;if(alt(a.prototypeToken?.texture?.src))wert['prototypeToken.texture.src']=neu;
+        if(Object.keys(wert).length){await a.update(wert);n++}
+      }
+      return n;
+    },
     async anlegen(){
       if(game.system.id!==SYSTEM)throw new Error('Die Figuren brauchen das Spielsystem Shadowrun 6th Edition.');
       const A=await alle(), D=stand().dateien, neu=Object.entries(A).filter(([id])=>!da(id));if(!neu.length)return 0;

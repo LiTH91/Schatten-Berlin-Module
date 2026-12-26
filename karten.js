@@ -130,8 +130,10 @@ export function karten(ID,{paket}){
   }
   let reihe=Promise.resolve();const nachholen=()=>reihe=reihe.then(nachtragen).catch(e=>console.error(ID,e)); // nie zweimal zugleich
   Hooks.once('ready',nachholen);
+  // Von einer Allzweck-Karte gibt es je Ort eine eigene Szene mit der Flagge `kopie`. Journale und Texte teilen sich alle Szenen einer Karte.
+  const vonKarte=id=>game.scenes.filter(s=>s.getFlag(ID,'karte')===id);
   return{
-    lager, ablegen, alle, kennung, freigabe, nachholen, vergiss(){geladen.clear();beklagt.clear()}, szene:id=>game.scenes.find(s=>s.getFlag(ID,'karte')===id),
+    lager, ablegen, alle, kennung, freigabe, nachholen, vergiss(){geladen.clear();beklagt.clear()}, szene:id=>vonKarte(id).find(s=>!s.getFlag(ID,'kopie')),
     async benenne({id,name}){const s=this.szene(id);if(s?.name===name)await s.update({name:`${name} (spielbar)`})}, // hieß bis 3.7.0 wie der Grundriss
     // Fragt nach Helligkeit, Türstreifen und Ausgängen, für die Karte, die gerade offen ist, oder für alle
     async einstellen(){
@@ -158,34 +160,38 @@ export function karten(ID,{paket}){
     // Gleichnamige Seiten behalten ihre Kennung, damit eigene Pins des GM weiter stimmen. Gelöscht wird nur, was das Paket als entfallen nennt, eigene Seiten des GM bleiben.
     // Die Bücher zu den Seiten des Pakets setzt das Modul neu, denn ein Paket kann Einträge zusammenlegen.
     async erneuere(id){
-      const k=(await alle())[id]?.k, j=heft(id), s=this.szene(id);if(!k||!j)return;
+      const k=(await alle())[id]?.k, j=heft(id), S=vonKarte(id);if(!k||!j)return;
       const abgleich=async(j,L,entfallen,neu=seiten(L))=>{
         const da=new Map([...j.pages].filter(p=>p.type==='text').map(p=>[p.name,p.id])), weg=[...j.pages].filter(p=>p.type==='text'&&entfallen.includes(p.name)).map(p=>p.id); // auch, wenn ein Name mehrmals vorkommt
         const aendern=neu.filter(p=>da.has(p.name)).map(p=>({_id:da.get(p.name),...p})), dazu=neu.filter(p=>!da.has(p.name));
         if(aendern.length)await j.updateEmbeddedDocuments('JournalEntryPage',aendern);
         if(dazu.length)await j.createEmbeddedDocuments('JournalEntryPage',dazu);
         if(weg.length){
-          const pins=[...s?.notes??[]].filter(n=>weg.includes(n.pageId)).map(n=>n.id);
-          if(pins.length)await s.deleteEmbeddedDocuments('Note',pins);
+          for(const s of S){const pins=[...s.notes].filter(n=>weg.includes(n.pageId)).map(n=>n.id);if(pins.length)await s.deleteEmbeddedDocuments('Note',pins)}
           await j.deleteEmbeddedDocuments('JournalEntryPage',weg);
         }
         await j.setFlag(ID,'texte',stempel(L));
       };
-      const paketseiten=new Set([...k.journal.map(([n])=>n),...(k.entfallen??[])]), alteBuecher=[...s?.notes??[]].filter(n=>n.entryId===j.id&&paketseiten.has(j.pages.get(n.pageId)?.name)).map(n=>n.id);
-      if(alteBuecher.length)await s.deleteEmbeddedDocuments('Note',alteBuecher);
+      const paketseiten=new Set([...k.journal.map(([n])=>n),...(k.entfallen??[])]);
+      for(const s of S){const alt=[...s.notes].filter(n=>n.entryId===j.id&&paketseiten.has(j.pages.get(n.pageId)?.name)).map(n=>n.id);if(alt.length)await s.deleteEmbeddedDocuments('Note',alt)}
       await abgleich(j,k.journal,k.entfallen??[]);
-      if(s)await s.createEmbeddedDocuments('Note',gmpins(k,id,j));
+      for(const s of S)await s.createEmbeddedDocuments('Note',gmpins(k,id,j));
       if(!k.gast)return;
       // Die Bücher der Spieler setzt das Modul neu, in älteren Szenen also zum ersten Mal
-      const g=await gastheft(k,id);await abgleich(g,k.gast,k.gastEntfallen??[],gastseiten(k.gast));if(!s)return;
-      const alt=[...s.notes].filter(n=>n.entryId===g.id).map(n=>n.id);if(alt.length)await s.deleteEmbeddedDocuments('Note',alt);
-      await s.createEmbeddedDocuments('Note',gastpins(k,id,g));if(s.active)await freigeben(s);
+      const g=await gastheft(k,id);await abgleich(g,k.gast,k.gastEntfallen??[],gastseiten(k.gast));
+      for(const s of S){
+        const alt=[...s.notes].filter(n=>n.entryId===g.id).map(n=>n.id);if(alt.length)await s.deleteEmbeddedDocuments('Note',alt);
+        await s.createEmbeddedDocuments('Note',gastpins(k,id,g));if(s.active)await freigeben(s);
+      }
     },
-    async anlegen(id){
+    // o: Ort {id, n}, für den eine Allzweck-Karte ihre eigene Szene bekommt. Hat er sie schon, bleibt es bei der einen.
+    async anlegen(id,o){
       if(!(game.release.generation>=14))throw new Error('Die spielbaren Karten brauchen Foundry 14, weil sie mehrere Ebenen in einer Szene nutzen.');
       const {k,P}=(await alle())[id]??{};if(!k)throw new Error('Diese Karte ist nicht im geladenen Kartenpaket.');
-      const da=this.szene(id);if(da)return{szene:da,neu:false};
-      const j=await journal(k,id,P), g=k.gast?await gastheft(k,id):null;return{szene:await getDocumentClass('Scene').create(szene(k,id,j,g,(await ordner('Scene')).id,P)),neu:true};
+      const da=o?vonKarte(id).find(s=>s.getFlag(ID,'kopie')===o.id):this.szene(id);if(da)return{szene:da,neu:false};
+      const j=await journal(k,id,P), g=k.gast?await gastheft(k,id):null;const d=szene(k,id,j,g,(await ordner('Scene')).id,P);
+      if(o){d.name=`${o.n}: ${k.name}`;d.flags[ID].kopie=o.id}
+      return{szene:await getDocumentClass('Scene').create(d),neu:true};
     }
   };
 }

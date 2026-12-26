@@ -38,16 +38,19 @@ const paket=()=>{const P=game.settings.get(ID,'paket');return P?.dateien?.['spie
 const adresse=p=>new URL(p,document.baseURI).href;
 let laedt=false;
 const schonDa=P=>(P.art==='schatten-berlin-figuren'?game.settings.get(ID,'akteure'):P.art==='schatten-berlin-karten'?KARTEN.lager().find(L=>L.zusatz===P.zusatz):paket())?.dateien; // gleichartiges Paket, das diese Welt schon hat
+async function figurenDa(P){
+  await AKTEURE.ablegen(P);const n=await AKTEURE.bilder();if(n)ui.notifications.info(`${n===1?'Eine Figur, die du schon hast, hat':n+' Figuren, die du schon hast, haben'} ein neues Porträt.`);
+}
 async function lade(datei,sag){
   if(!game.user.isGM)return;if(laedt)throw new Error('Das Paket wird gerade schon geladen.');
   if(game.user.can?.('FILES_UPLOAD')===false)throw new Error('Dir fehlt in dieser Welt das Recht „Dateien hochladen“. Du findest es unter „Benutzerrechte konfigurieren“.');
   laedt=true;
   try{const L=await ladePakete(datei,`worlds/${game.world.id}/${ID}`,sag,schonDa), [P]=L;
     if(L.length>1){
-      for(const P of L)await(P.art==='schatten-berlin-figuren'?AKTEURE.ablegen(P):P.art==='schatten-berlin-karten'?KARTEN.ablegen(P):game.settings.set(ID,'paket',P));
+      for(const P of L)await(P.art==='schatten-berlin-figuren'?figurenDa(P):P.art==='schatten-berlin-karten'?KARTEN.ablegen(P):game.settings.set(ID,'paket',P));
       ui.notifications.info('Das Sammelpaket ist geladen.');frageAlles().catch(e=>{console.error(ID,e);ui.notifications.error(e.message)});return;
     }
-    if(P.art==='schatten-berlin-figuren'){await AKTEURE.ablegen(P);ui.notifications.info('Das Figurenpaket ist geladen.');frageAkteure().catch(e=>{console.error(ID,e);ui.notifications.error(e.message)});return}
+    if(P.art==='schatten-berlin-figuren'){await figurenDa(P);ui.notifications.info('Das Figurenpaket ist geladen.');frageAkteure().catch(e=>{console.error(ID,e);ui.notifications.error(e.message)});return}
     const K=P.art==='schatten-berlin-karten';await(K?KARTEN.ablegen(P):game.settings.set(ID,'paket',P));ui.notifications.info(!K?'Texte und Bilder sind geladen.':P.zusatz?'Das Zusatzpaket mit Karten ist geladen.':'Die spielbaren Karten sind geladen.');if(K)frageKarten().catch(e=>console.error(ID,e))}
   finally{laedt=false}
 }
@@ -115,9 +118,16 @@ async function frage(id,text,ja,nein,tu,danach){
   new D({id,window:{title:'Schatten-Berlin',icon:'fa-solid fa-city'},position:{width:440},content:text,buttons:[
     {action:'ja',label:ja,icon:'fa-solid fa-map',default:true,callback:()=>{tu().then(danach)}},{action:'nein',label:nein,callback:()=>{danach?.()}}]}).render({force:true});
 }
+const neueKarten=async()=>(await KARTEN.liste()).filter(k=>!k.vorlage&&!KARTEN.szene(k.id)).length;
+// Allzweck-Karten werden nicht auf Vorrat angelegt. Bis der GM die erste benutzt, sagt ihm das Modul nach dem Laden, wo es sie gibt.
+async function hinweisVorlagen(){
+  const V=(await KARTEN.liste()).filter(k=>k.vorlage).map(k=>k.id);if(!V.length||game.scenes.find(s=>V.includes(s.getFlag(ID,'karte'))))return;
+  ui.notifications.info(`${V.length} Allzweck-Karten stehen bereit. In „Leitung“ legst du sie auf der Seite eines Orts an, jeder Ort bekommt seine eigene.`,{permanent:true});
+}
 async function frageKarten(){
   if(!(game.release.generation>=14))return;
-  const n=paket()?(await KARTEN.liste()).filter(k=>!KARTEN.szene(k.id)).length:0, texte=()=>frageTexte().catch(e=>console.error(ID,e));if(!n)return texte();
+  if(paket())await hinweisVorlagen();
+  const n=paket()?await neueKarten():0, texte=()=>frageTexte().catch(e=>console.error(ID,e));if(!n)return texte();
   await frage('sb-karten',`<p>${n===1?'Eine spielbare Karte ist':n+' spielbare Karten sind'} neu. ${n===1?'Soll sie':'Sollen sie alle'} jetzt als Szene angelegt werden?</p>`,n===1?'Anlegen':'Alle anlegen','Später',alleKarten,texte);
 }
 async function frageTexte(){
@@ -134,9 +144,10 @@ async function frageAkteure(){
 }
 // Nach einem Sammelpaket: eine Frage für alles, was es in dieser Welt noch nicht gibt
 async function frageAlles(){
-  const V14=game.release.generation>=14, bereit=!!paket(), k=V14&&bereit?(await KARTEN.liste()).filter(k=>!KARTEN.szene(k.id)).length:0, a=(await AKTEURE.fehlen()).length, o=await AKTEURE.offen(), texte=()=>V14&&bereit?frageTexte().catch(e=>console.error(ID,e)):null;
+  const V14=game.release.generation>=14, bereit=!!paket(), k=V14&&bereit?await neueKarten():0, a=(await AKTEURE.fehlen()).length, o=await AKTEURE.offen(), texte=()=>V14&&bereit?frageTexte().catch(e=>console.error(ID,e)):null;
   if(!bereit)ui.notifications.warn('Für die Karten fehlt noch das Paket mit Texten und Bildern. Lade es in der Karte, danach geht es unter „Stadt“ mit „Alle spielbaren Karten anlegen“ weiter.',{permanent:true});
   else if(!V14)ui.notifications.warn('Die spielbaren Karten brauchen Foundry 14.');
+  else await hinweisVorlagen();
   if(!k&&!a)return o?frageAkteure().then(texte):texte();
   const was=[k&&(k===1?'eine spielbare Karte':k+' spielbare Karten'),a&&(a===1?'eine Figur':a+' Figuren')].filter(Boolean).join(' und '), eins=k+a===1;
   await frage('sb-alles',`<p>Neu ${eins?'ist':'sind'} ${was}. ${eins?'Soll sie jetzt':'Soll jetzt alles'} angelegt werden?</p><p>Aus Karten werden Szenen mit Journalen, aus Figuren Akteure mit Bild und Werten. ${ORTE_AKTEURE} Auf den Karten stehen sie noch nicht.</p>${AUSRUESTUNG(o)}`,eins?'Anlegen':'Alles anlegen','Später',

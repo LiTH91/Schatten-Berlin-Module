@@ -138,11 +138,14 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,fenster,stadt}){
     const {szene:s,neu}=await karten.anlegen(id);if(!o)return{name:s.name,neu};
     const v=alle()[o.id], jetzt=v&&game.scenes.get(v.s);if(!jetzt||jetzt.getFlag(ID,'plan'))await setzen(o.id,{s:s.id,n:o.n,x:o.x,y:o.y});return{name:s.name,neu};
   }
+  // Eine Allzweck-Karte für diesen Ort: eigene Szene, damit Token, offene Türen und Notizen bei ihm bleiben
+  async function vorlage(o,id){const {szene:s,neu}=await karten.anlegen(id,o);await setzen(o.id,{s:s.id,n:o.n,x:o.x,y:o.y});return{name:s.name,neu}}
+  // Allzweck-Karten sind nicht dabei, die entstehen erst an einem Ort
   async function alleKarten(){
-    const L=await karten.liste();if(!L.length)throw new Error('Es ist noch kein Kartenpaket geladen. Lade „schatten-berlin-karten.zip“ in der Karte unter „Leitung“ und „Stadt“.');
-    const M=L.map(k=>({k,o:k.nr==null?undefined:orte.find(o=>o.nr===k.nr)})), n=M.filter(m=>!karten.szene(m.k.id)).length, b=n>1?ui.notifications.info(`${n} Karten werden angelegt.`,{progress:true}):null; // Balken, denn viele Karten dauern
+    const L=(await karten.liste()).filter(k=>!k.vorlage);if(!L.length)throw new Error('Es ist noch kein Kartenpaket geladen. Lade „schatten-berlin-karten.zip“ in der Karte unter „Leitung“ und „Stadt“.');
+    const M=L.map(k=>({k,o:orte.find(o=>o.nr===k.nr)})), n=M.filter(m=>!karten.szene(m.k.id)).length, b=n>1?ui.notifications.info(`${n} Karten werden angelegt.`,{progress:true}):null; // Balken, denn viele Karten dauern
     let neu=0,fern=0;try{for(const {k,o} of M){if(!karten.szene(k.id))b?.update?.({pct:neu/n,message:`Karte ${neu+1} von ${n} wird angelegt: ${k.name}`});if((await spielbar(o,k.id)).neu){neu++;if(!o)fern++}}}finally{b?.update?.({pct:1})}
-    ui.notifications.info(neu?`${neu===1?'Eine spielbare Karte ist':neu+' spielbare Karten sind'} angelegt${neu>fern?' und am Ort auf der Karte verknüpft':''}. Im Ordner „Schatten-Berlin“ steht hinter dem Namen „(spielbar)“.${fern?` ${L.some(k=>k.vorlage)?'Allzweck-Karten und Karten':'Karten'} außerhalb Berlins öffnest du auch in „Leitung“ unter „Stadt“.`:''}`:'Alle spielbaren Karten sind schon da.');return neu;
+    ui.notifications.info(neu?`${neu===1?'Eine spielbare Karte ist':neu+' spielbare Karten sind'} angelegt${neu>fern?' und am Ort auf der Karte verknüpft':''}. Im Ordner „Schatten-Berlin“ steht hinter dem Namen „(spielbar)“.${fern?` Karten außerhalb Berlins öffnest du auch in „Leitung“ unter „Stadt“.`:''}`:'Alle spielbaren Karten sind schon da.');return neu;
   }
   const bereit=()=>new Promise((ja,nein)=>{if(plaene.length)return ja();const z=setTimeout(()=>nein(new Error('Die Karte ist nicht rechtzeitig fertig geworden. Bitte versuch es noch einmal.')),30000);fertig=()=>{clearTimeout(z);ja()}});
 
@@ -150,7 +153,7 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,fenster,stadt}){
   const folge=(id,o)=>{const v=alle()[id];if(v&&(!o||v.n!==o.n||v.x!==o.x||v.y!==o.y))return setzen(id,o?{...v,n:o.n,x:o.x,y:o.y}:null)};
   return{melde,gerufen,bereit,folge,grundrisse,alleKarten,leeren(){hoerer.clear();plaene=[]},fuerKarte:{
     plaene(P,O){plaene=P;orte=O;fertig?.();fertig=null;namen().catch(e=>console.error(ID,e))}, grundrisse,
-    karten:()=>karten.liste(), hatKarte:id=>!!karten.szene(id), licht:()=>karten.einstellen(), alleKarten, spielbar,
+    karten:()=>karten.liste(), hatKarte:id=>!!karten.szene(id), licht:()=>karten.einstellen(), alleKarten, spielbar, vorlage,
     async karteAnsehen(id){await karten.szene(id).view();fenster()?.minimize()}, async karteOeffnen(id){const s=karten.szene(id), v=(await ortVon(s))?.[1];if(v)await hinein(s,dort(v));return fuerAlle(s)},
     hoere(f){hoerer.add(f)}, sag:(t,art='info')=>ui.notifications[art](t),
     alle:()=>Object.entries(alle()).map(([ort,v])=>({ort,...v,szene:game.scenes.get(v.s)?.name??'',spielbar:!!game.scenes.get(v.s)?.getFlag(ID,'karte')})),

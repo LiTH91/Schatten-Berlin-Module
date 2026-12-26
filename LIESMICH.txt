@@ -1,4 +1,4 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.15.0, Stufe 4)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.16.0, Stufe 4)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
 Von selbst legt das Modul keine Szenen und keine Journale an.
@@ -27,6 +27,7 @@ Benutzen
 - Der Knopf mit den Hochhäusern steht links bei den Token-Werkzeugen und ein zweites Mal rechts oben bei den Journalen.
   Er öffnet und schließt die Karte. Unter "Steuerung konfigurieren" kannst du auch eine Taste dafür festlegen.
 - Das Fenster lässt sich verschieben, in der Größe ziehen und einklappen.
+- Die Karte selbst verschiebst du wie jede Szene mit gedrückter rechter Maustaste, das Mausrad zoomt.
 - Spieler sehen nur die Ansicht "Spiel". Die Spielleitung kann oben rechts zu "Leitung" wechseln, dafür braucht es
   zwei Klicks. Dort stehen Geheimnisse, Grundrisse und eigene Notizen.
 - Das Datum stellt die Spielleitung in "Leitung" ein. Alle sehen es sofort.
@@ -166,7 +167,16 @@ Zusatzpakete mit weiteren Karten (brauchen Foundry 14)
   Berlins", mit "Anlegen", "Für mich" und "Für alle". Wer sie trotzdem auf der Karte haben will, setzt einen eigenen Ort und
   wählt dort die angelegte Szene aus.
 - Neue Zusatzpakete brauchen mindestens Fassung 3.15.0 des Moduls. Ältere Fassungen lehnen sie ab.
-- Allzweck-Karten, die zu keinem bestimmten Ort gehören, stehen in "Leitung" unter "Stadt" in einem eigenen Abschnitt.
+
+Allzweck-Karten für Orte ohne eigene Karte (seit Fassung 3.16.0)
+- Kneipe, Restaurant, Laden, Hotel, Wohnung, Büro, Klinik, Lager, U-Bahnhof, Kreuzung, Hinterhof und Park, jede in zwei Looks. Sie stecken
+  im Sammelpaket oder kommen einzeln als "schatten-berlin-karten-allzweck.zip". Angelegt wird nach dem Laden noch nichts.
+- In "Leitung" den Ort öffnen, bei "Allzweck-Karte" eine auswählen und "Für diesen Ort anlegen" anklicken. Oben stehen die, die zur Art
+  des Orts passen. Das geht auch bei eigenen Orten. Orte mit eigener spielbarer Karte haben diese Auswahl nicht.
+- Jeder Ort bekommt eine eigene Szene mit seinem Namen und ist sofort mit ihr verknüpft. Token, offene Türen und Änderungen bleiben also
+  bei diesem Ort, auch wenn ein anderer dieselbe Karte benutzt. Nur die Bücher und ihre Texte teilen sich beide.
+- Eine andere Karte für denselben Ort: "Verknüpfung lösen" und neu wählen. Die alte Szene bleibt in Foundry, bis die Spielleitung sie löscht.
+- Ganz ohne Ort geht es in "Leitung" unter "Stadt" im Abschnitt "Allzweck-Karten".
 
 Figuren für die Szenen: Passanten, Arbeiter, Gäste, Musiker
 - Sie kommen aus einer eigenen Datei, "schatten-berlin-figuren.zip". Die lädt die Spielleitung wie die Karten: "Leitung",
@@ -180,6 +190,8 @@ Figuren für die Szenen: Passanten, Arbeiter, Gäste, Musiker
   dahintersteckt, steht in den Notizen des Akteurs.
 - Neuere Figurenpakete bringen auch Ausrüstung aus den Büchern mit, dazu Gegner im Ordner "Schatten-Berlin Gegner". Figuren, die es in
   der Welt schon gibt, bekommen ihre Ausrüstung einmal dazu. Was die Spielleitung geändert oder gelöscht hat, bleibt so.
+- Ist ein Porträt in einem neueren Paket überarbeitet, bekommen es auch vorhandene Figuren (seit Fassung 3.16.0). Ein Bild, das die
+  Spielleitung selbst gewählt hat, bleibt. Token, die schon auf einer Karte stehen, behalten das alte.
 - Das Figurenpaket braucht mindestens Fassung 3.10.0 des Moduls, Gegner und Ausrüstung brauchen 3.15.0.
 
 Alles auf einmal: das Sammelpaket
