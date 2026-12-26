@@ -40,6 +40,11 @@ export function karten(ID,{paket}){
     const s=j.pages.find(p=>p.name===name);
     return s?wo.map(([e,x,y])=>({entryId:j.id,pageId:s.id,x,y,levels:[kennung(ort,e)],elevation:k.ebenen.find(E=>E.id===e).unten,iconSize:40,fontSize:24,text:name,texture:{src:'icons/svg/book.svg'}})):[];
   });
+  // Die Bücher des GM: E.pins = [[x, y, Name der Seite oder ihre Nummer aus der Legende], …]
+  const gmpins=(k,ort,j)=>k.ebenen.flatMap(E=>E.pins.flatMap(([x,y,nr])=>{
+    const s=j.pages.find(p=>p.name===nr)??j.pages.find(p=>p.name.startsWith(nr+' '));
+    return s?[{entryId:j.id,pageId:s.id,x,y,levels:[kennung(ort,E.id)],elevation:E.unten,iconSize:40,fontSize:24,text:s.name,texture:{src:'icons/svg/book.svg'}}]:[];
+  }));
   async function freigeben(s,wer){
     const ort=s?.getFlag(ID,'karte'), j=ort&&heft(ort,true);if(!j)return;
     const neu=Object.fromEntries((wer??['default']).filter(u=>(j.ownership[u]??0)<2).map(u=>[u,2]));
@@ -57,7 +62,7 @@ export function karten(ID,{paket}){
       text,fontSize:Math.round(Math.max(14,Math.min(30,width/4))),textColor:'#ffffff',textAlpha:.85,flags:{[ID]:{zone:true}}}));
   });
   function szene(k,ort,j,g,mappe,P){
-    const e=id=>kennung(ort,id), waende=[], lichter=[], notizen=[], W=(c,levels,mehr={})=>waende.push({c,levels,...mehr});
+    const e=id=>kennung(ort,id), waende=[], lichter=[], notizen=gmpins(k,ort,j), W=(c,levels,mehr={})=>waende.push({c,levels,...mehr});
     for(const E of k.ebenen){
       const L=[e(E.id)];
       for(const c of E.waende)W(c,L);
@@ -67,7 +72,6 @@ export function karten(ID,{paket}){
       // Geheimtür: verschlossen, ohne Türblatt, Foundry zeigt sie nur dem GM
       for(const t of E.tueren)W(t.c,L,{door:t.geheim?2:1,ds:t.zu?2:0,doorSound:TUER[t.art],...(t.art==='glas'?{sight:0,light:0}:t.art==='milch'?{light:0}:{}),...(t.geheim?{}:{animation:{type:'swing',texture:datei(P,`tueren/${t.art}.webp`),direction:t.dreh}})});
       for(const [x,y,r,color,s] of E.lichter)lichter.push({x,y,levels:L,elevation:E.unten,config:{dim:r,bright:Math.round(r*40)/100,color,alpha:Math.round(s*45)/100,luminosity:.5,attenuation:.6}});
-      for(const [x,y,nr] of E.pins){const s=j.pages.find(p=>p.name===nr||p.name.startsWith(nr+' '));if(s)notizen.push({entryId:j.id,pageId:s.id,x,y,levels:L,elevation:E.unten,iconSize:40,fontSize:24,text:s.name,texture:{src:'icons/svg/book.svg'}})}
     }
     if(g)notizen.push(...gastpins(k,ort,g));
     const ebenen=k.ebenen.map((E,i)=>({_id:e(E.id),name:E.name,sort:i*1000,elevation:{bottom:E.unten,top:E.oben},background:{src:datei(P,E.bild),color:'#0c0c10'}}));
@@ -91,11 +95,12 @@ export function karten(ID,{paket}){
     liste:async()=>Object.entries(await alle()).map(([id,{k}])=>({id,nr:k.ort,name:k.name})),
     // Vorhandene Journale, deren Texte nicht die des geladenen Pakets sind
     veraltet:async()=>Object.entries(await alle()).filter(([id,{k}])=>{const j=heft(id);return j&&(j.getFlag(ID,'texte')!==stempel(k.journal)||k.gast&&heft(id,true)?.getFlag(ID,'texte')!==stempel(k.gast))}).map(([id,{k}])=>({id,name:k.name})),
-    // Gleichnamige Seiten behalten ihre Kennung, damit die Pins weiter stimmen. Gelöscht wird nur, was das Paket als entfallen nennt, eigene Seiten des GM bleiben.
+    // Gleichnamige Seiten behalten ihre Kennung, damit eigene Pins des GM weiter stimmen. Gelöscht wird nur, was das Paket als entfallen nennt, eigene Seiten des GM bleiben.
+    // Die Bücher zu den Seiten des Pakets setzt das Modul neu, denn ein Paket kann Einträge zusammenlegen.
     async erneuere(id){
       const k=(await alle())[id]?.k, j=heft(id), s=this.szene(id);if(!k||!j)return;
       const abgleich=async(j,L,entfallen)=>{
-        const da=new Map([...j.pages].filter(p=>p.type==='text').map(p=>[p.name,p.id])), neu=seiten(L), weg=entfallen.filter(n=>da.has(n)).map(n=>da.get(n));
+        const da=new Map([...j.pages].filter(p=>p.type==='text').map(p=>[p.name,p.id])), neu=seiten(L), weg=[...j.pages].filter(p=>p.type==='text'&&entfallen.includes(p.name)).map(p=>p.id); // auch, wenn ein Name mehrmals vorkommt
         const aendern=neu.filter(p=>da.has(p.name)).map(p=>({_id:da.get(p.name),...p})), dazu=neu.filter(p=>!da.has(p.name));
         if(aendern.length)await j.updateEmbeddedDocuments('JournalEntryPage',aendern);
         if(dazu.length)await j.createEmbeddedDocuments('JournalEntryPage',dazu);
@@ -106,7 +111,10 @@ export function karten(ID,{paket}){
         }
         await j.setFlag(ID,'texte',stempel(L));
       };
+      const paketseiten=new Set([...k.journal.map(([n])=>n),...(k.entfallen??[])]), alteBuecher=[...s?.notes??[]].filter(n=>n.entryId===j.id&&paketseiten.has(j.pages.get(n.pageId)?.name)).map(n=>n.id);
+      if(alteBuecher.length)await s.deleteEmbeddedDocuments('Note',alteBuecher);
       await abgleich(j,k.journal,k.entfallen??[]);
+      if(s)await s.createEmbeddedDocuments('Note',gmpins(k,id,j));
       if(!k.gast)return;
       // Die Bücher der Spieler setzt das Modul neu, in älteren Szenen also zum ersten Mal
       const g=await gastheft(k,id);await abgleich(g,k.gast,k.gastEntfallen??[]);if(!s)return;

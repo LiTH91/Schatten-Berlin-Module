@@ -1,7 +1,7 @@
 // Die privaten Pakete: eines mit Texten, Bildern und Grundrissen, eines mit den spielbaren Karten, dazu Zusatzpakete mit weiteren Karten und eines mit Figuren. Jedes ist eine ZIP-Datei für sich, oder mehrere stecken in einem Sammelpaket. Entpackt wird im Browser, hochgeladen über Foundrys eigene Dateiverwaltung.
 const ARTEN={
   'schatten-berlin':{passt:/^(?:spiel\.json|leitung\.json|(?:bilder|plaene)\/[\w-]+\.webp)$/,muss:['spiel.json','leitung.json'],ordner:['bilder','plaene'],unter:''},
-  'schatten-berlin-karten':{passt:/^(?:karten\.json|(?:karten|tueren)\/[\w-]+\.webp)$/,muss:['karten.json'],ordner:['karten','tueren'],unter:'/karten',format:4},
+  'schatten-berlin-karten':{passt:/^(?:karten\.json|(?:karten|tueren)\/[\w-]+\.webp)$/,muss:['karten.json'],ordner:['karten','tueren'],unter:'/karten',format:5},
   'schatten-berlin-figuren':{passt:/^(?:akteure\.json|akteure\/[\w-]+\.webp)$/,muss:['akteure.json'],ordner:['akteure'],unter:'/akteure'}
 }, GROESSTE=12e6, SAMMLUNG=5; // höchstes Format eines Sammelpakets
 const nein=t=>{throw new Error(t)};
@@ -39,8 +39,9 @@ async function pruefe(Z,vor){
   return{P,A,vor};
 }
 
-/** Prüft die ZIP-Datei und legt ihre Pakete unter `ziel` ab. Liefert je Paket {art, stand, kennung, zusatz?, dateien: Name → Adresse}. `sag` meldet den Fortschritt. */
-export async function ladePakete(datei,ziel,sag){
+/** Prüft die ZIP-Datei und legt ihre Pakete unter `ziel` ab. Liefert je Paket {art, stand, kennung, zusatz?, dateien: Name → Adresse}. `sag` meldet den Fortschritt.
+    `frueher` nennt zu einem Paket die Dateien, die es in dieser Welt schon gibt: Bilder, die gleich groß sind, werden weiter benutzt statt noch einmal hochgeladen. */
+export async function ladePakete(datei,ziel,sag,frueher=()=>null){
   sag('Das Paket wird gelesen.');
   const Z=await entpacken(datei), pfad=[...Z.keys()].find(n=>/^(?:[^/]+\/)?paket\.json$/.test(n));if(!pfad)nein(FREMD);
   const vor=pfad.slice(0,-'paket.json'.length);let kopf;try{kopf=await lies(Z,pfad)}catch{nein(FREMD)}
@@ -65,6 +66,7 @@ export async function ladePakete(datei,ziel,sag){
     for(const p of[ziel,...(T.A.unter?[ziel+T.A.unter]:[]),T.wurzel,...T.A.ordner.map(o=>`${T.wurzel}/${o}`)])await ordner(p);
     // Was von einem früheren Laden schon daliegt, muss nicht noch einmal hinauf
     for(const o of T.A.ordner)for(const f of(await FP.browse('data',`${T.wurzel}/${o}`)).files??[])T.da.set(`${o}/${decodeURIComponent(f).split('/').pop()}`,f);
+    for(const[n,f]of Object.entries(frueher(T.P)??{}))if(n.endsWith('.webp')&&!T.da.has(n))T.da.set(n,f);
     liste.push(...T.P.dateien.map(n=>({T,n})).sort((a,b)=>a.n.endsWith('.json')-b.n.endsWith('.json')));
   }}catch(e){warum(e)}
   const ganz=async(f,gross)=>{const r=await fetch(new URL(f,document.baseURI),{method:'HEAD',cache:'no-store'}).catch(()=>null);return !!r?.ok&&+(r.headers.get('content-length')??-1)===gross};

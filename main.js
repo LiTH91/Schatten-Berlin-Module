@@ -36,11 +36,12 @@ const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), AKTEU
 const paket=()=>{const P=game.settings.get(ID,'paket');return P?.dateien?.['spiel.json']?P:null};
 const adresse=p=>new URL(p,document.baseURI).href;
 let laedt=false;
+const schonDa=P=>(P.art==='schatten-berlin-figuren'?game.settings.get(ID,'akteure'):P.art==='schatten-berlin-karten'?KARTEN.lager().find(L=>L.zusatz===P.zusatz):paket())?.dateien; // gleichartiges Paket, das diese Welt schon hat
 async function lade(datei,sag){
   if(!game.user.isGM)return;if(laedt)throw new Error('Das Paket wird gerade schon geladen.');
   if(game.user.can?.('FILES_UPLOAD')===false)throw new Error('Dir fehlt in dieser Welt das Recht „Dateien hochladen“. Du findest es unter „Benutzerrechte konfigurieren“.');
   laedt=true;
-  try{const L=await ladePakete(datei,`worlds/${game.world.id}/${ID}`,sag), [P]=L;
+  try{const L=await ladePakete(datei,`worlds/${game.world.id}/${ID}`,sag,schonDa), [P]=L;
     if(L.length>1){
       for(const P of L)await(P.art==='schatten-berlin-figuren'?AKTEURE.ablegen(P):P.art==='schatten-berlin-karten'?KARTEN.ablegen(P):game.settings.set(ID,'paket',P));
       ui.notifications.info('Das Sammelpaket ist geladen.');frageAlles().catch(e=>{console.error(ID,e);ui.notifications.error(e.message)});return;
@@ -115,8 +116,8 @@ async function frageKarten(){
 }
 async function frageTexte(){
   const V=await KARTEN.veraltet();if(!V.length)return;
-  await frage('sb-texte',`<p>Das Paket bringt andere Texte für ${V.length===1?'das Journal':'die Journale'} ${new Intl.ListFormat('de').format(V.map(v=>v.name))} mit. Sollen sie ersetzt werden?</p><p>Was du in diesen Seiten selbst geändert hast, geht dabei verloren. Eigene zusätzliche Seiten bleiben.</p>`,'Texte ersetzen','Behalten',
-    async()=>{try{for(const v of V)await KARTEN.erneuere(v.id);ui.notifications.info('Die Texte der Karten sind auf dem neuen Stand.')}catch(e){console.error(ID,e);ui.notifications.error(e.message)}});
+  await frage('sb-texte',`<p>Das Paket bringt andere Texte für ${V.length===1?'das Journal':V.length>5?V.length+' Journale':'die Journale'} ${V.length>5?'':new Intl.ListFormat('de').format(V.map(v=>v.name))+' '}mit. Sollen sie ersetzt werden?</p><p>Die Bücher auf den Karten werden dabei neu gesetzt. Was du in diesen Seiten selbst geändert hast, geht verloren. Eigene zusätzliche Seiten und ihre Bücher bleiben, ebenso Figuren, Wände und Licht.</p>`,'Texte ersetzen','Behalten',
+    async()=>{try{if(V.length>5)ui.notifications.info(`Die Texte von ${V.length} Karten werden ersetzt. Das dauert einen Moment.`);for(const v of V)await KARTEN.erneuere(v.id);ui.notifications.info('Die Texte der Karten sind auf dem neuen Stand.')}catch(e){console.error(ID,e);ui.notifications.error(e.message)}});
 }
 // Nach dem Laden des Figurenpakets: ein Klick legt die Akteure an, die es in dieser Welt noch nicht gibt
 async function frageAkteure(){
