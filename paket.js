@@ -1,9 +1,9 @@
-// Die privaten Pakete: je eine ZIP-Datei, eine mit Texten, Bildern und Grundrissen, eine mit den spielbaren Karten, dazu Zusatzpakete mit weiteren Karten und eines mit Figuren. Entpackt wird im Browser, hochgeladen über Foundrys eigene Dateiverwaltung.
+// Die privaten Pakete: eines mit Texten, Bildern und Grundrissen, eines mit den spielbaren Karten, dazu Zusatzpakete mit weiteren Karten und eines mit Figuren. Jedes ist eine ZIP-Datei für sich, oder mehrere stecken in einem Sammelpaket. Entpackt wird im Browser, hochgeladen über Foundrys eigene Dateiverwaltung.
 const ARTEN={
   'schatten-berlin':{passt:/^(?:spiel\.json|leitung\.json|(?:bilder|plaene)\/[\w-]+\.webp)$/,muss:['spiel.json','leitung.json'],ordner:['bilder','plaene'],unter:''},
   'schatten-berlin-karten':{passt:/^(?:karten\.json|(?:karten|tueren)\/[\w-]+\.webp)$/,muss:['karten.json'],ordner:['karten','tueren'],unter:'/karten',format:4},
   'schatten-berlin-figuren':{passt:/^(?:akteure\.json|akteure\/[\w-]+\.webp)$/,muss:['akteure.json'],ordner:['akteure'],unter:'/akteure'}
-}, GROESSTE=12e6;
+}, GROESSTE=12e6, SAMMLUNG=5; // höchstes Format eines Sammelpakets
 const nein=t=>{throw new Error(t)};
 
 // Liest das Verzeichnis am Ende der ZIP-Datei. Liefert Name → Funktion, die den Inhalt entpackt.
@@ -18,41 +18,67 @@ async function entpacken(datei){
       const art=v.getUint16(p+10,true), klein=v.getUint32(p+20,true), gross=v.getUint32(p+24,true), nl=v.getUint16(p+28,true), name=new TextDecoder().decode(b.subarray(p+46,p+46+nl)), o=v.getUint32(p+42,true), von=o+30+v.getUint16(o+26,true)+v.getUint16(o+28,true);
       p+=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true);
       if(name.endsWith('/')||name.startsWith('__MACOSX/')||gross>GROESSTE)continue;
-      M.set(name,async()=>{const t=b.subarray(von,von+klein);if(!art)return t;if(art!==8)nein(falsch);return new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())});
+      M.set(name,Object.assign(async()=>{const t=b.subarray(von,von+klein);if(!art)return t;if(art!==8)nein(falsch);return new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())},{gross}));
     }
   }catch{nein(falsch)}
   return M;
 }
 
-/** Prüft das Paket und legt es unter `ziel` ab. Liefert {art, stand, kennung, zusatz?, dateien: Name → Adresse}. `sag` meldet den Fortschritt. */
-export async function ladePaket(datei,ziel,sag){
-  sag('Das Paket wird gelesen.');
-  const Z=await entpacken(datei), pfad=[...Z.keys()].find(n=>/^(?:[^/]+\/)?paket\.json$/.test(n)), fremd='Das ist kein Paket für diese Karte. Gesucht ist „schatten-berlin-paket.zip“, „schatten-berlin-karten.zip“, „schatten-berlin-figuren.zip“ oder ein Zusatzpaket mit Karten.';
-  if(!pfad)nein(fremd);
-  const vor=pfad.slice(0,-'paket.json'.length), text=async n=>new TextDecoder().decode(await Z.get(vor+n)());
-  let P;try{P=JSON.parse(await text('paket.json'))}catch{nein(fremd)}
+const FREMD='Das ist kein Paket für diese Karte. Gesucht ist eine ZIP-Datei, deren Name mit „schatten-berlin-“ beginnt.', ALT='Dieses Paket gehört zu einer neueren Fassung des Moduls. Bitte aktualisiere zuerst das Modul.', LUECKE='Im Paket fehlen Dateien. Bitte lade die ZIP-Datei noch einmal herunter.';
+const lies=async(Z,n)=>JSON.parse(new TextDecoder().decode(await Z.get(n)()));
+
+// Prüft ein einzelnes Paket im Ordner `vor` der ZIP-Datei
+async function pruefe(Z,vor){
+  let P;try{P=await lies(Z,vor+'paket.json')}catch{nein(FREMD)}
   const A=Object.hasOwn(ARTEN,P?.art??'')?ARTEN[P.art]:null;
-  if(!A||!/^\d{4}-\d\d-\d\d$/.test(P.stand)||!/^[0-9a-f]{8}$/.test(P.kennung)||!Array.isArray(P.dateien))nein(fremd);
-  if(P.zusatz!==undefined&&!(A.format>=4&&/^[a-z0-9-]{1,40}$/.test(P.zusatz)))nein(fremd); // Zusatzpakete gibt es nur bei den Karten, seit Format 4
-  if(!(P.format<=(A.format??1)))nein('Dieses Paket gehört zu einer neueren Fassung des Moduls. Bitte aktualisiere zuerst das Modul.');
-  if(P.dateien.some(n=>!A.passt.test(n)||!Z.has(vor+n))||!A.muss.every(n=>P.dateien.includes(n)))nein('Im Paket fehlen Dateien. Bitte lade die ZIP-Datei noch einmal herunter.');
-  for(const n of A.muss)try{JSON.parse(await text(n))}catch{nein('Das Paket ist beschädigt. Bitte lade die ZIP-Datei noch einmal herunter.')}
+  if(!A||!/^\d{4}-\d\d-\d\d$/.test(P.stand)||!/^[0-9a-f]{8}$/.test(P.kennung)||!Array.isArray(P.dateien))nein(FREMD);
+  if(P.zusatz!==undefined&&!(A.format>=4&&/^[a-z0-9-]{1,40}$/.test(P.zusatz)))nein(FREMD); // Zusatzpakete gibt es nur bei den Karten, seit Format 4
+  if(!(P.format<=(A.format??1)))nein(ALT);
+  if(P.dateien.some(n=>!A.passt.test(n)||!Z.has(vor+n))||!A.muss.every(n=>P.dateien.includes(n)))nein(LUECKE);
+  for(const n of A.muss)try{await lies(Z,vor+n)}catch{nein('Das Paket ist beschädigt. Bitte lade die ZIP-Datei noch einmal herunter.')}
+  return{P,A,vor};
+}
+
+/** Prüft die ZIP-Datei und legt ihre Pakete unter `ziel` ab. Liefert je Paket {art, stand, kennung, zusatz?, dateien: Name → Adresse}. `sag` meldet den Fortschritt. */
+export async function ladePakete(datei,ziel,sag){
+  sag('Das Paket wird gelesen.');
+  const Z=await entpacken(datei), pfad=[...Z.keys()].find(n=>/^(?:[^/]+\/)?paket\.json$/.test(n));if(!pfad)nein(FREMD);
+  const vor=pfad.slice(0,-'paket.json'.length);let kopf;try{kopf=await lies(Z,pfad)}catch{nein(FREMD)}
+  // Ein Sammelpaket nennt in `pakete` seine Ordner. Darin liegt je ein ganzes Paket.
+  let teile=[vor];
+  if(kopf?.pakete!==undefined){
+    if(!(kopf.format<=SAMMLUNG))nein(ALT);
+    if(!Array.isArray(kopf.pakete)||!kopf.pakete.length||kopf.pakete.some(n=>!/^[\w-]{1,60}$/.test(n)||!Z.has(`${vor}${n}/paket.json`)))nein(LUECKE);
+    teile=[...new Set(kopf.pakete)].map(n=>`${vor}${n}/`);
+  }
+  const L=[];for(const t of teile)L.push(await pruefe(Z,t)); // erst alles prüfen, dann hochladen
 
   // Jede Fassung bekommt ihren eigenen Ordner. Geht unterwegs etwas schief, bleibt die bisherige unberührt.
-  const FP=foundry.applications.apps.FilePicker.implementation, wurzel=`${ziel}${A.unter}/${P.kennung}`, dateien={};
+  const FP=foundry.applications.apps.FilePicker.implementation, liste=[], alle=L.reduce((n,{P})=>n+P.dateien.length,0);let fertig=0;
   const ordner=async p=>{ // legt an, was fehlt
     const oben=p.slice(0,p.lastIndexOf('/')), da=await FP.browse('data',oben);
     if(!da.dirs.some(d=>decodeURIComponent(d)===p))await FP.createDirectory('data',p);
   };
   const warum=e=>nein(`Der Server hat das Paket nicht angenommen${e?.message?` (${e.message})`:''}. Bitte prüfe, ob du in dieser Welt Dateien hochladen darfst, und versuche es noch einmal.`);
-  try{for(const p of[ziel,...(A.unter?[ziel+A.unter]:[]),wurzel,...A.ordner.map(o=>`${wurzel}/${o}`)])await ordner(p)}catch(e){warum(e)}
-  const liste=P.dateien.slice().sort((a,b)=>a.endsWith('.json')-b.endsWith('.json'));let fertig=0;
-  const einer=async()=>{for(let n;n=liste.shift();){
-    const i=n.lastIndexOf('/'), f=new File([await Z.get(vor+n)()],n.slice(i+1),{type:n.endsWith('.json')?'application/json':'image/webp'});let r;
-    for(let mal=0;mal<2&&!r?.path;mal++)r=await FP.upload('data',i<0?wurzel:`${wurzel}/${n.slice(0,i)}`,f,{},{notify:false}); // ein zweiter Versuch, falls das Netz kurz hakt
-    if(!r?.path)nein(n);
-    dateien[n]=r.path;sag(`Das Paket wird hochgeladen, ${++fertig} von ${P.dateien.length} Dateien. Bitte lass das Fenster so lange offen.`);
+  try{for(const T of L){
+    T.wurzel=`${ziel}${T.A.unter}/${T.P.kennung}`;T.dateien={};T.da=new Map;
+    for(const p of[ziel,...(T.A.unter?[ziel+T.A.unter]:[]),T.wurzel,...T.A.ordner.map(o=>`${T.wurzel}/${o}`)])await ordner(p);
+    // Was von einem früheren Laden schon daliegt, muss nicht noch einmal hinauf
+    for(const o of T.A.ordner)for(const f of(await FP.browse('data',`${T.wurzel}/${o}`)).files??[])T.da.set(`${o}/${decodeURIComponent(f).split('/').pop()}`,f);
+    liste.push(...T.P.dateien.map(n=>({T,n})).sort((a,b)=>a.n.endsWith('.json')-b.n.endsWith('.json')));
+  }}catch(e){warum(e)}
+  const ganz=async(f,gross)=>{const r=await fetch(new URL(f,document.baseURI),{method:'HEAD',cache:'no-store'}).catch(()=>null);return !!r?.ok&&+(r.headers.get('content-length')??-1)===gross};
+  const einer=async()=>{for(let x;x=liste.shift();){
+    const{T,n}=x, i=n.lastIndexOf('/'), q=Z.get(T.vor+n), da=T.da.get(n);
+    if(da&&await ganz(da,q.gross))T.dateien[n]=da;
+    else{
+      const f=new File([await q()],n.slice(i+1),{type:n.endsWith('.json')?'application/json':'image/webp'});let r;
+      for(let mal=0;mal<2&&!r?.path;mal++)r=await FP.upload('data',i<0?T.wurzel:`${T.wurzel}/${n.slice(0,i)}`,f,{},{notify:false}); // ein zweiter Versuch, falls das Netz kurz hakt
+      if(!r?.path)nein(n);
+      T.dateien[n]=r.path;
+    }
+    sag(`Das Paket wird hochgeladen, ${++fertig} von ${alle} Dateien. Bitte lass das Fenster so lange offen.`);
   }};
   try{await Promise.all([einer(),einer(),einer()])}catch(e){liste.length=0;warum(e)}
-  return{art:P.art,stand:P.stand,kennung:P.kennung,...(P.zusatz?{zusatz:P.zusatz}:{}),dateien};
+  return L.map(({P,dateien})=>({art:P.art,stand:P.stand,kennung:P.kennung,...(P.zusatz?{zusatz:P.zusatz}:{}),dateien}));
 }

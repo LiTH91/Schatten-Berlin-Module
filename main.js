@@ -1,6 +1,6 @@
 // Schatten-Berlin in Foundry: ein Knopf für alle öffnet die Karte in einem Fenster. Die Karte läuft für sich in einem iframe.
 import {SEITE,SKRIPTE} from './karte/seite.js';
-import {ladePaket} from './paket.js';
+import {ladePakete} from './paket.js';
 import {figuren} from './figuren.js';
 import {szenen} from './szenen.js';
 import {karten} from './karten.js';
@@ -40,7 +40,11 @@ async function lade(datei,sag){
   if(!game.user.isGM)return;if(laedt)throw new Error('Das Paket wird gerade schon geladen.');
   if(game.user.can?.('FILES_UPLOAD')===false)throw new Error('Dir fehlt in dieser Welt das Recht „Dateien hochladen“. Du findest es unter „Benutzerrechte konfigurieren“.');
   laedt=true;
-  try{const P=await ladePaket(datei,`worlds/${game.world.id}/${ID}`,sag);
+  try{const L=await ladePakete(datei,`worlds/${game.world.id}/${ID}`,sag), [P]=L;
+    if(L.length>1){
+      for(const P of L)await(P.art==='schatten-berlin-figuren'?AKTEURE.ablegen(P):P.art==='schatten-berlin-karten'?KARTEN.ablegen(P):game.settings.set(ID,'paket',P));
+      ui.notifications.info('Das Sammelpaket ist geladen.');frageAlles().catch(e=>{console.error(ID,e);ui.notifications.error(e.message)});return;
+    }
     if(P.art==='schatten-berlin-figuren'){await AKTEURE.ablegen(P);ui.notifications.info('Das Figurenpaket ist geladen.');frageAkteure().catch(e=>{console.error(ID,e);ui.notifications.error(e.message)});return}
     const K=P.art==='schatten-berlin-karten';await(K?KARTEN.ablegen(P):game.settings.set(ID,'paket',P));ui.notifications.info(!K?'Texte und Bilder sind geladen.':P.zusatz?'Das Zusatzpaket mit Karten ist geladen.':'Die spielbaren Karten sind geladen.');if(K)frageKarten().catch(e=>console.error(ID,e))}
   finally{laedt=false}
@@ -118,6 +122,16 @@ async function frageTexte(){
 async function frageAkteure(){
   const n=(await AKTEURE.fehlen()).length;if(!n){ui.notifications.info('Alle Figuren aus dem Paket gibt es in dieser Welt schon.');return}
   await frage('sb-akteure',`<p>${n===1?'Eine Figur aus dem Paket fehlt':n+' Figuren aus dem Paket fehlen'} noch in dieser Welt. ${n===1?'Soll sie':'Sollen sie alle'} jetzt als NPC-Akteur angelegt werden, mit Bild und einfachen Werten?</p><p>Sie kommen in den Ordner „Schatten-Berlin Passanten“ und stehen noch auf keiner Karte. Spieler sehen sie dort nicht.</p>`,n===1?'Anlegen':'Alle anlegen','Später',alleAkteure,()=>{});
+}
+// Nach einem Sammelpaket: eine Frage für alles, was es in dieser Welt noch nicht gibt
+async function frageAlles(){
+  const V14=game.release.generation>=14, bereit=!!paket(), k=V14&&bereit?(await KARTEN.liste()).filter(k=>!KARTEN.szene(k.id)).length:0, a=(await AKTEURE.fehlen()).length, texte=()=>V14&&bereit?frageTexte().catch(e=>console.error(ID,e)):null;
+  if(!bereit)ui.notifications.warn('Für die Karten fehlt noch das Paket mit Texten und Bildern. Lade es in der Karte, danach geht es unter „Stadt“ mit „Alle spielbaren Karten anlegen“ weiter.',{permanent:true});
+  else if(!V14)ui.notifications.warn('Die spielbaren Karten brauchen Foundry 14.');
+  if(!k&&!a)return texte();
+  const was=[k&&(k===1?'eine spielbare Karte':k+' spielbare Karten'),a&&(a===1?'eine Figur':a+' Figuren')].filter(Boolean).join(' und '), eins=k+a===1;
+  await frage('sb-alles',`<p>Neu ${eins?'ist':'sind'} ${was}. ${eins?'Soll sie jetzt':'Soll jetzt alles'} angelegt werden?</p><p>Aus Karten werden Szenen mit Journalen, aus Figuren NPC-Akteure mit Bild und einfachen Werten im Ordner „Schatten-Berlin Passanten“. Auf den Karten stehen sie noch nicht.</p>`,eins?'Anlegen':'Alles anlegen','Später',
+    async()=>{if(k)await alleKarten();if(a)await alleAkteure()},texte);
 }
 // Auch als Makro: api.akteure()
 async function alleAkteure(){

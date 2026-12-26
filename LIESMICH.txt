@@ -1,4 +1,4 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.10.0, Stufe 4)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.11.0, Stufe 4)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
 Von selbst legt das Modul keine Szenen und keine Journale an.
@@ -135,6 +135,15 @@ Figuren für die Szenen: Passanten, Arbeiter, Gäste, Musiker
 - Die Werte sind für das System "Shadowrun 6th Edition" (geprüft am Quelltext der Fassung 4.0.11). Welche Vorlage aus welchem Buch
   dahintersteckt, steht in den Notizen des Akteurs. Panzerung und Waffen sind nicht dabei.
 - Das Figurenpaket braucht mindestens Fassung 3.10.0 des Moduls.
+
+Alles auf einmal: das Sammelpaket
+- "schatten-berlin-karten-und-figuren.zip" enthält alle spielbaren Karten und alle Figuren in einer Datei. Geladen wird es wie die
+  anderen: "Leitung", "Stadt", "Neues Paket laden", ohne die ZIP zu entpacken. Es braucht mindestens Fassung 3.11.0 des Moduls.
+- Danach kommt eine einzige Frage: "Alles anlegen" legt alle Szenen, Journale und NPC-Akteure an, die es in der Welt noch nicht gibt.
+  Vorhandenes bleibt, wie es ist.
+- Das Paket mit Texten und Bildern der Stadt, "schatten-berlin-paket.zip", muss schon geladen sein, sonst lassen sich nur
+  die Figuren anlegen.
+- Bricht das Hochladen ab, einfach noch einmal laden. Bilder, die schon auf dem Server liegen, werden dabei übersprungen.
 
 Was Spieler herausfinden können
 Die Karte der Spieler lädt die Geheimnisse gar nicht erst. Nach "Paket laden" liegen sie aber im Ordner der Welt
