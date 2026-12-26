@@ -6,6 +6,7 @@ import {szenen} from './szenen.js';
 import {karten} from './karten.js';
 import {akteure} from './akteure.js';
 import {runde} from './runde.js';
+import {beleben} from './beleben.js';
 
 const ID='schatten-berlin-karte', ORT=new URL('.',import.meta.url).href; // so stimmt der Pfad auch hinter einem Vorsatz oder bei einem Anbieter
 const {ApplicationV2}=foundry.applications.api;
@@ -30,7 +31,7 @@ const speicher={
   doc(pfad){const id=pfad.split('/')[1];return{set:d=>id==='stand'?schreibe(()=>game.settings.set(ID,'datum',d.datum)):notiz(id,d),delete:()=>notiz(id,null)}}
 };
 
-const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), AKTEURE=akteure(ID), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),fenster:()=>offen(),stadt:ort=>zeigeOrt(ort)}), RUNDE=runde(ID,schreibe,{folge:(...a)=>SZENEN.folge(...a)});
+const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), AKTEURE=akteure(ID), BELEBEN=beleben(ID,{karten:KARTEN,akteure:AKTEURE}), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),fenster:()=>offen(),stadt:ort=>zeigeOrt(ort)}), RUNDE=runde(ID,schreibe,{folge:(...a)=>SZENEN.folge(...a)});
 
 /* ---------- Paket mit Texten und Bildern. Es liegt bei der Welt, nicht im Modul, und übersteht so jede Aktualisierung. ---------- */
 const paket=()=>{const P=game.settings.get(ID,'paket');return P?.dateien?.['spiel.json']?P:null};
@@ -125,26 +126,31 @@ async function frageTexte(){
     async()=>{try{if(V.length>5)ui.notifications.info(`Die Texte von ${V.length} Karten werden ersetzt. Das dauert einen Moment.`);for(const v of V)await KARTEN.erneuere(v.id);ui.notifications.info('Die Texte der Karten sind auf dem neuen Stand.')}catch(e){console.error(ID,e);ui.notifications.error(e.message)}});
 }
 // Nach dem Laden des Figurenpakets: ein Klick legt die Akteure an, die es in dieser Welt noch nicht gibt
+const ORTE_AKTEURE='Passanten kommen in den Ordner „Schatten-Berlin Passanten“, Gegner in „Schatten-Berlin Gegner“.', AUSRUESTUNG=o=>o?`<p>${o===1?'Eine Figur, die du schon hast, bekommt':o+' Figuren, die du schon hast, bekommen'} außerdem ihre Ausrüstung aus dem Buch. Deine Änderungen daran bleiben.</p>`:'';
 async function frageAkteure(){
-  const n=(await AKTEURE.fehlen()).length;if(!n){ui.notifications.info('Alle Figuren aus dem Paket gibt es in dieser Welt schon.');return}
-  await frage('sb-akteure',`<p>${n===1?'Eine Figur aus dem Paket fehlt':n+' Figuren aus dem Paket fehlen'} noch in dieser Welt. ${n===1?'Soll sie':'Sollen sie alle'} jetzt als NPC-Akteur angelegt werden, mit Bild und einfachen Werten?</p><p>Sie kommen in den Ordner „Schatten-Berlin Passanten“ und stehen noch auf keiner Karte. Spieler sehen sie dort nicht.</p>`,n===1?'Anlegen':'Alle anlegen','Später',alleAkteure,()=>{});
+  const n=(await AKTEURE.fehlen()).length, o=await AKTEURE.offen();if(!n&&!o){ui.notifications.info('Alle Figuren aus dem Paket gibt es in dieser Welt schon.');return}
+  if(!n)return frage('sb-akteure',`<p>${o===1?'Für eine Figur':'Für '+o+' Figuren'} in dieser Welt bringt das Paket Ausrüstung aus dem Buch mit. Soll sie ergänzt werden?</p><p>Was du an den Figuren geändert hast, bleibt.</p>`,'Ergänzen','Später',alleAkteure,()=>{});
+  await frage('sb-akteure',`<p>${n===1?'Eine Figur aus dem Paket fehlt':n+' Figuren aus dem Paket fehlen'} noch in dieser Welt. ${n===1?'Soll sie':'Sollen sie alle'} jetzt als Akteur angelegt werden, mit Bild und Werten?</p>${AUSRUESTUNG(o)}<p>${ORTE_AKTEURE} Auf den Karten stehen sie noch nicht, und Spieler sehen sie dort nicht.</p>`,n===1?'Anlegen':'Alle anlegen','Später',alleAkteure,()=>{});
 }
 // Nach einem Sammelpaket: eine Frage für alles, was es in dieser Welt noch nicht gibt
 async function frageAlles(){
-  const V14=game.release.generation>=14, bereit=!!paket(), k=V14&&bereit?(await KARTEN.liste()).filter(k=>!KARTEN.szene(k.id)).length:0, a=(await AKTEURE.fehlen()).length, texte=()=>V14&&bereit?frageTexte().catch(e=>console.error(ID,e)):null;
+  const V14=game.release.generation>=14, bereit=!!paket(), k=V14&&bereit?(await KARTEN.liste()).filter(k=>!KARTEN.szene(k.id)).length:0, a=(await AKTEURE.fehlen()).length, o=await AKTEURE.offen(), texte=()=>V14&&bereit?frageTexte().catch(e=>console.error(ID,e)):null;
   if(!bereit)ui.notifications.warn('Für die Karten fehlt noch das Paket mit Texten und Bildern. Lade es in der Karte, danach geht es unter „Stadt“ mit „Alle spielbaren Karten anlegen“ weiter.',{permanent:true});
   else if(!V14)ui.notifications.warn('Die spielbaren Karten brauchen Foundry 14.');
-  if(!k&&!a)return texte();
+  if(!k&&!a)return o?frageAkteure().then(texte):texte();
   const was=[k&&(k===1?'eine spielbare Karte':k+' spielbare Karten'),a&&(a===1?'eine Figur':a+' Figuren')].filter(Boolean).join(' und '), eins=k+a===1;
-  await frage('sb-alles',`<p>Neu ${eins?'ist':'sind'} ${was}. ${eins?'Soll sie jetzt':'Soll jetzt alles'} angelegt werden?</p><p>Aus Karten werden Szenen mit Journalen, aus Figuren NPC-Akteure mit Bild und einfachen Werten im Ordner „Schatten-Berlin Passanten“. Auf den Karten stehen sie noch nicht.</p>`,eins?'Anlegen':'Alles anlegen','Später',
-    async()=>{if(k)await alleKarten();if(a)await alleAkteure()},texte);
+  await frage('sb-alles',`<p>Neu ${eins?'ist':'sind'} ${was}. ${eins?'Soll sie jetzt':'Soll jetzt alles'} angelegt werden?</p><p>Aus Karten werden Szenen mit Journalen, aus Figuren Akteure mit Bild und Werten. ${ORTE_AKTEURE} Auf den Karten stehen sie noch nicht.</p>${AUSRUESTUNG(o)}`,eins?'Anlegen':'Alles anlegen','Später',
+    async()=>{if(k)await alleKarten();if(a||o)await alleAkteure()},texte);
 }
 // Auch als Makro: api.akteure()
 async function alleAkteure(){
   if(!game.user.isGM){ui.notifications.warn('Akteure aus dem Paket kann nur die Spielleitung anlegen.');return 0}
   try{
     if(!AKTEURE.geladen()){ui.notifications.warn('Das Figurenpaket fehlt noch. Bitte lade es zuerst in der Karte.');return 0}
-    const n=await AKTEURE.anlegen();ui.notifications.info(!n?'Alle Figuren aus dem Paket gibt es in dieser Welt schon.':n===1?'Ein Akteur ist angelegt.':n+' Akteure sind angelegt. Du findest sie im Ordner „Schatten-Berlin Passanten“.');return n;
+    const o=await AKTEURE.ausruesten(), n=await AKTEURE.anlegen();
+    if(n||!o)ui.notifications.info(!n?'Alle Figuren aus dem Paket gibt es in dieser Welt schon.':n===1?'Ein Akteur ist angelegt.':`${n} Akteure sind angelegt. ${ORTE_AKTEURE}`);
+    if(o)ui.notifications.info(o===1?'Eine Figur hat ihre Ausrüstung bekommen.':`${o} Figuren haben ihre Ausrüstung bekommen.`);
+    return n;
   }catch(e){console.error(ID,e);ui.notifications.error(e.message);return 0}
 }
 async function makro(f){
@@ -172,6 +178,7 @@ Hooks.once('init',()=>{
 // Der Knopf steht bei den Token-Werkzeugen, die auch Spieler sehen
 Hooks.on('getSceneControlButtons',c=>{
   const T=c.tokens?.tools;if(T)T.schattenBerlin={name:'schattenBerlin',title:'Schatten-Berlin öffnen',icon:'fa-solid fa-city',order:Object.keys(T).length,button:true,visible:true,onChange:()=>{knopf()}};
+  if(T&&game.user?.isGM)T.schattenBerlinBeleben={name:'schattenBerlinBeleben',title:'Karte beleben: Gäste und Passanten verteilen oder wegräumen',icon:'fa-solid fa-people-group',order:Object.keys(T).length,button:true,visible:true,onChange:()=>{BELEBEN()}};
 });
 // Ohne geladene Szene verwirft Foundry jeden Klick in dieser Leiste. Die Karte braucht keine Szene, also hört der Knopf dann selbst zu.
 Hooks.on('renderSceneControls',(app,el)=>{
@@ -192,4 +199,4 @@ Hooks.on('renderActorDirectory',(app,el)=>{
     li.draggable=true;li.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',JSON.stringify({type:'Actor',uuid:a.uuid})));
   }
 });
-Hooks.once('ready',()=>{const m=game.modules.get(ID);if(m)m.api={oeffnen,grundrisse,karten:alleKarten,akteure:alleAkteure,licht:()=>KARTEN.einstellen()}});
+Hooks.once('ready',()=>{const m=game.modules.get(ID);if(m)m.api={oeffnen,grundrisse,karten:alleKarten,akteure:alleAkteure,licht:()=>KARTEN.einstellen(),beleben:BELEBEN}});

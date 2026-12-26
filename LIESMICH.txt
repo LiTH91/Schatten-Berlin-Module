@@ -1,4 +1,4 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.14.0, Stufe 4)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.15.0, Stufe 4)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
 Von selbst legt das Modul keine Szenen und keine Journale an.
@@ -50,6 +50,9 @@ Figuren und Entfernungen
 - "Messen" zeigt Entfernungen in Kilometern: Punkte nacheinander anklicken. Ein Klick mit gedrückter Umschalttaste
   misst das Stück als Luftlinie. Ein Doppelklick beendet die Strecke, Escape beendet das Messen.
 - Der Straßenweg ist der schnellste Weg wie bei einem Navi. Einbahnstraßen, Sperren und Verkehr kennt er nicht.
+- Beim Ziehen und beim Messen stehen auch ungefähre Reisezeiten dabei: zu Fuß, mit der M-Bahn samt Linien, mit Auto und Motorrad, bei der
+  Luftlinie mit dem Flugtaxi. Gerechnet wird von Tür zu Tür, mit Warten, Umsteigen und Parken. Die Tempi sind geschätzt, Kontrollen,
+  Sperrstunden und Verfolger rechnet die Spielleitung dazu.
 
 Notizen der Runde
 - Jeder kann Notizen schreiben: unten auf der Seite eines Orts, Bezirks oder einer Person mit "Notiz schreiben", oder als
@@ -91,7 +94,7 @@ Spielbare Karten (brauchen Foundry 14)
   "Stadt" mit "Alle spielbaren Karten anlegen", einzeln auf der Seite des Orts mit "Spielbare Karte anlegen", oder mit
   diesem Skript-Makro: game.modules.get('schatten-berlin-karte').api.karten();
 - Angelegt werden eine Szene mit einer Ebene je Etage, mit Wänden, Türen und Licht, und ein Journal mit Originalplan und
-  Legende. Das Journal sieht zuerst nur die Spielleitung, seine Seiten hängen als Pins auf der Karte.
+  Legende. Das Journal sieht nur die Spielleitung. Was die ganze Karte betrifft, hängt daraus als Pin auf der Karte.
 - Manche Karten bringen auch Bücher für die Spieler mit, mit dem gewohnten Buchzeichen: kurze Erklärungen, was die Dinge im
   Raum sind und was man damit tun kann. Ein Doppelklick öffnet die Seite. Sie liegen in einem zweiten Journal, "... (für
   Spieler)", das verborgen bleibt, bis die Spielleitung die Szene öffnet: mit "Für alle", mit "Nur wer dort ist" (dann nur
@@ -111,7 +114,7 @@ Spielbare Karten (brauchen Foundry 14)
   mehreren Karten: die Emma-Goldman-Schule (4), der Spreeland Funpark (5) und die Osramhöfe (10).
 - Bei einem Gelände stehen alle Karten in "Leitung" auf der Seite des Orts zum Aufklappen, jede mit "Für mich" und
   "Für alle" zum Öffnen. Kommt dort eine Figur an, geht die Übersichtskarte auf: Schulhof, Platz des Funparks oder Hof I.
-- Das Kartenpaket braucht mindestens Fassung 3.7.3 des Moduls, also zuerst das Modul aktualisieren und dann das Paket laden.
+- Das Kartenpaket braucht mindestens Fassung 3.15.0 des Moduls, also zuerst das Modul aktualisieren und dann das Paket laden.
 - Vorhänge versperren den Blick, aber nicht den Weg. Geheimtüren sieht nur die Spielleitung, sie öffnet sie mit einem
   Klick auf das Türzeichen. Milchglas lässt Licht durch, aber keinen Blick.
 - Im Ordner "Schatten-Berlin" steht hinter dem Namen "(spielbar)" oder "(Grundriss)". Szenen aus älteren Fassungen, die
@@ -131,9 +134,28 @@ Ein- und Ausgänge (seit Fassung 3.14.0)
 - Eine Spielleitung muss angemeldet sein, denn nur sie darf in Foundry Token anlegen und löschen. Tun muss sie dafür nichts.
 - Die Felder sind normale Zeichnungen. Die Spielleitung kann sie verschieben, verbergen, löschen und in eigene Szenen kopieren.
   Ganz abschalten oder neu setzen: in "Leitung" unter "Stadt" mit "Licht, Türen, Ausgänge".
-- Vorhandene Karten bekommen die Felder nachträglich. Dafür einmal die kleine Datei "schatten-berlin-ausgaenge.zip" laden, wie jedes
-  andere Paket. Sie enthält keine Bilder und setzt voraus, dass die Karten schon geladen sind. In neueren großen Kartenpaketen sind
-  die Ausgänge schon dabei.
+- Vorhandene Karten bekommen die Felder nachträglich, mit der kleinen Datei "schatten-berlin-nachtrag.zip" (siehe "Ein Buch je Raum").
+
+Karte beleben (seit Fassung 3.15.0)
+- Links bei den Token-Werkzeugen hat die Spielleitung einen Knopf mit einer Menschengruppe, "Karte beleben". Er verteilt auf der offenen
+  spielbaren Karte passende Figuren aus dem Figurenpaket: Gäste an Tischen und Tresen, Personal an seinem Platz, Passanten auf der Straße.
+- Vorher fragt er, wie viel los ist: "Ruhig", "Normal" oder "Voll". Die Figuren stehen sofort auf allen Ebenen, und Spieler sehen sie,
+  sobald ihr Token die Stelle sieht. Jedes Mal stehen andere da.
+- Noch ein Klick räumt sie wieder weg oder verteilt sie neu. Token, die die Spielleitung selbst hingestellt hat, bleiben stehen, ebenso
+  alle, die in einem laufenden Kampf sind.
+- Manche Karten bleiben mit Absicht leer, das sagt der Knopf dann. Leute mit Namen setzt er nie, die stellt die Spielleitung selbst hin.
+- Es braucht das Figurenpaket und ein Kartenpaket ab Dezember 2026 mit den Plätzen, siehe unten "schatten-berlin-nachtrag.zip".
+  Als Skript-Makro: game.modules.get('schatten-berlin-karte').api.beleben();
+
+Ein Buch je Raum (seit Fassung 3.15.0)
+- Jeder Raum und jedes Lokal hat nur noch ein Buch. Spieler lesen darin die kurze Erklärung. Die Spielleitung sieht darunter zusätzlich
+  einen Abschnitt "Nur für die Spielleitung" mit allem, was sie über den Raum wissen muss.
+- Den Abschnitt zeigt Foundry den Spielern nicht. An ihm hat die Spielleitung einen Knopf von Foundry, mit dem sie ihn aufdecken kann.
+  Den also nur anklicken, wenn die Runde das wirklich lesen soll.
+- Vorhandene Karten stellst du mit einem neuen Paket um: laden und bei der Frage danach "Texte ersetzen" anklicken.
+- Die kleine Datei "schatten-berlin-nachtrag.zip" bringt Bücher, Ausgänge und die Plätze für "Karte beleben" auf vorhandene Karten. Sie
+  enthält keine Bilder und setzt voraus, dass die Karten schon geladen sind. Sie ersetzt "schatten-berlin-ausgaenge.zip". Neuere große
+  Pakete enthalten das alles schon.
 
 Zusatzpakete mit weiteren Karten (brauchen Foundry 14)
 - Weitere spielbare Karten kommen als kleine Zusatzpakete, deren Name mit "schatten-berlin-karten-" beginnt. Man lädt sie
@@ -143,23 +165,26 @@ Zusatzpakete mit weiteren Karten (brauchen Foundry 14)
 - Karten außerhalb Berlins haben keinen Ort auf der Stadtkarte. Sie stehen in "Leitung" unter "Stadt" bei "Karten außerhalb
   Berlins", mit "Anlegen", "Für mich" und "Für alle". Wer sie trotzdem auf der Karte haben will, setzt einen eigenen Ort und
   wählt dort die angelegte Szene aus.
-- Zusatzpakete brauchen mindestens Fassung 3.8.0 des Moduls. Ältere lehnen sie ab. Bücher für die Spieler gibt es ab 3.9.0.
+- Neue Zusatzpakete brauchen mindestens Fassung 3.15.0 des Moduls. Ältere Fassungen lehnen sie ab.
+- Allzweck-Karten, die zu keinem bestimmten Ort gehören, stehen in "Leitung" unter "Stadt" in einem eigenen Abschnitt.
 
 Figuren für die Szenen: Passanten, Arbeiter, Gäste, Musiker
 - Sie kommen aus einer eigenen Datei, "schatten-berlin-figuren.zip". Die lädt die Spielleitung wie die Karten: "Leitung",
   "Stadt", "Neues Paket laden". Karten, Texte und Bilder bleiben dabei, wie sie sind.
 - Danach fragt Foundry, ob alle Figuren angelegt werden sollen. Je Token entsteht ein NPC-Akteur mit Bild und einfachen Werten,
-  alle im Ordner "Schatten-Berlin Passanten". Auf Karten stellt das Modul sie nicht, das macht die Spielleitung durch Ziehen.
+  alle im Ordner "Schatten-Berlin Passanten". Auf Karten kommen sie durch Ziehen oder mit "Karte beleben".
   Später geht es mit diesem Skript-Makro: game.modules.get('schatten-berlin-karte').api.akteure();
 - Eine Figur kann mehrmals auf eine Karte. Jeder Token hat seinen eigenen Zustand, Schaden trifft nur ihn.
 - Umbenennen, verschieben und ändern ist erlaubt. Beim nächsten Laden kommt nur dazu, was fehlt, Vorhandenes bleibt unverändert.
 - Die Werte sind für das System "Shadowrun 6th Edition" (geprüft am Quelltext der Fassung 4.0.11). Welche Vorlage aus welchem Buch
-  dahintersteckt, steht in den Notizen des Akteurs. Panzerung und Waffen sind nicht dabei.
-- Das Figurenpaket braucht mindestens Fassung 3.10.0 des Moduls.
+  dahintersteckt, steht in den Notizen des Akteurs.
+- Neuere Figurenpakete bringen auch Ausrüstung aus den Büchern mit, dazu Gegner im Ordner "Schatten-Berlin Gegner". Figuren, die es in
+  der Welt schon gibt, bekommen ihre Ausrüstung einmal dazu. Was die Spielleitung geändert oder gelöscht hat, bleibt so.
+- Das Figurenpaket braucht mindestens Fassung 3.10.0 des Moduls, Gegner und Ausrüstung brauchen 3.15.0.
 
 Alles auf einmal: das Sammelpaket
 - "schatten-berlin-karten-und-figuren.zip" enthält alle spielbaren Karten und alle Figuren in einer Datei. Geladen wird es wie die
-  anderen: "Leitung", "Stadt", "Neues Paket laden", ohne die ZIP zu entpacken. Es braucht mindestens Fassung 3.12.0 des Moduls.
+  anderen: "Leitung", "Stadt", "Neues Paket laden", ohne die ZIP zu entpacken. Es braucht mindestens Fassung 3.15.0 des Moduls.
 - Danach kommt eine einzige Frage: "Alles anlegen" legt alle Szenen, Journale und NPC-Akteure an, die es in der Welt noch nicht gibt.
   Vorhandenes bleibt, wie es ist.
 - Das Paket mit Texten und Bildern der Stadt, "schatten-berlin-paket.zip", muss schon geladen sein, sonst lassen sich nur
@@ -167,13 +192,13 @@ Alles auf einmal: das Sammelpaket
 - Bricht das Hochladen ab, einfach noch einmal laden. Bilder, die schon auf dem Server liegen, werden dabei übersprungen.
 - Bringt ein neues Paket andere Texte mit, fragt Foundry "Texte ersetzen". Das erneuert die Journale vorhandener Karten und setzt ihre
   Bücher neu. Eigene zusätzliche Seiten und ihre Bücher bleiben, ebenso Figuren, Wände und Licht.
-- Seit Fassung 3.12.0 hat ein Raum höchstens einen Eintrag für die Spielleitung und ein Buch für die Spieler. Alles aus dem Raum steht
-  darin untereinander. Große Hallen, Höfe und Straßen haben mehrere, mit Abstand.
+- Seit Fassung 3.15.0 hat ein Raum nur noch ein Buch für alle, siehe "Ein Buch je Raum". Große Hallen, Höfe und Straßen haben mehrere.
 
 Was Spieler herausfinden können
 Die Karte der Spieler lädt die Geheimnisse gar nicht erst. Nach "Paket laden" liegen sie aber im Ordner der Welt
 (worlds/<Welt>/schatten-berlin-karte), ebenso die Notizen. Wer mit den Entwicklerwerkzeugen des Browsers gezielt
-danach sucht, kann beides finden, und auch verborgene Figuren, verborgene eigene Orte und private Notizen.
+danach sucht, kann beides finden, und auch verborgene Figuren, verborgene eigene Orte, private
+Notizen, die Journale der spielbaren Karten und die Abschnitte "Nur für die Spielleitung" in den Büchern.
 
 Von einer älteren Fassung
 Fassung 3.0.0 oder 3.1.0 von Hand entpackt: Das Modul in Foundry deinstallieren und über die Adresse neu installieren.

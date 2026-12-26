@@ -48,7 +48,8 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,fenster,stadt}){
   // Der Ort auf der Stadtkarte zu einer Szene. Verknüpft ist bei Geländen nur die Übersicht, die übrigen Karten haben dieselbe Nummer.
   async function ortVon(s){
     const V=Object.entries(alle()), hier=V.find(([,v])=>v.s===s.id), id=s.getFlag(ID,'karte');if(hier||!id)return hier??null;
-    const L=await karten.liste(), nr=L.find(k=>k.id===id)?.nr, G=L.filter(k=>k.nr===nr).map(k=>karten.szene(k.id)?.id), o=orte.find(o=>o.nr===nr);
+    const L=await karten.liste(), nr=L.find(k=>k.id===id)?.nr;if(nr==null)return null; // eine Allzweck-Karte gehört zu keinem Ort, bis der GM sie verknüpft
+    const G=L.filter(k=>k.nr===nr).map(k=>karten.szene(k.id)?.id), o=orte.find(o=>o.nr===nr);
     return V.find(([,v])=>G.includes(v.s))??(o?[o.id,o]:null);
   }
   async function hinaus(s,feld,T,rufer){
@@ -139,9 +140,9 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,fenster,stadt}){
   }
   async function alleKarten(){
     const L=await karten.liste();if(!L.length)throw new Error('Es ist noch kein Kartenpaket geladen. Lade „schatten-berlin-karten.zip“ in der Karte unter „Leitung“ und „Stadt“.');
-    const M=L.map(k=>({k,o:orte.find(o=>o.nr===k.nr)})), n=M.filter(m=>!karten.szene(m.k.id)).length, b=n>1?ui.notifications.info(`${n} Karten werden angelegt.`,{progress:true}):null; // Balken, denn viele Karten dauern
+    const M=L.map(k=>({k,o:k.nr==null?undefined:orte.find(o=>o.nr===k.nr)})), n=M.filter(m=>!karten.szene(m.k.id)).length, b=n>1?ui.notifications.info(`${n} Karten werden angelegt.`,{progress:true}):null; // Balken, denn viele Karten dauern
     let neu=0,fern=0;try{for(const {k,o} of M){if(!karten.szene(k.id))b?.update?.({pct:neu/n,message:`Karte ${neu+1} von ${n} wird angelegt: ${k.name}`});if((await spielbar(o,k.id)).neu){neu++;if(!o)fern++}}}finally{b?.update?.({pct:1})}
-    ui.notifications.info(neu?`${neu===1?'Eine spielbare Karte ist':neu+' spielbare Karten sind'} angelegt${neu>fern?' und am Ort auf der Karte verknüpft':''}. Im Ordner „Schatten-Berlin“ steht hinter dem Namen „(spielbar)“.${fern?' Karten außerhalb Berlins öffnest du auch in „Leitung“ unter „Stadt“.':''}`:'Alle spielbaren Karten sind schon da.');return neu;
+    ui.notifications.info(neu?`${neu===1?'Eine spielbare Karte ist':neu+' spielbare Karten sind'} angelegt${neu>fern?' und am Ort auf der Karte verknüpft':''}. Im Ordner „Schatten-Berlin“ steht hinter dem Namen „(spielbar)“.${fern?` ${L.some(k=>k.vorlage)?'Allzweck-Karten und Karten':'Karten'} außerhalb Berlins öffnest du auch in „Leitung“ unter „Stadt“.`:''}`:'Alle spielbaren Karten sind schon da.');return neu;
   }
   const bereit=()=>new Promise((ja,nein)=>{if(plaene.length)return ja();const z=setTimeout(()=>nein(new Error('Die Karte ist nicht rechtzeitig fertig geworden. Bitte versuch es noch einmal.')),30000);fertig=()=>{clearTimeout(z);ja()}});
 

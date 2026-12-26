@@ -1,12 +1,12 @@
 {
   "id": "schatten-berlin-karte",
   "title": "Schatten-Berlin 2080",
-  "description": "Interaktive Stadtkarte von Berlin 2080 in einem Fenster: ein Knopf für alle, mit Suche, Bezirken, Orten, eigenen Figuren, eigenen Orten, Notizen, Entfernungen in Kilometern und Szenen an Orten, mit Ein- und Ausgängen. Texte und Bilder kommen aus einem eigenen Paket. Inoffizielles Fanprojekt.",
-  "version": "3.14.0",
+  "description": "Interaktive Stadtkarte von Berlin 2080 in einem Fenster: ein Knopf für alle, mit Suche, Bezirken, Orten, eigenen Figuren, eigenen Orten, Notizen, Entfernungen in Kilometern und Szenen an Orten, mit Ein- und Ausgängen, ungefähren Reisezeiten und einem Knopf, der Karten mit Figuren belebt. Texte und Bilder kommen aus einem eigenen Paket. Inoffizielles Fanprojekt.",
+  "version": "3.15.0",
   "compatibility": { "minimum": "13" },
   "esmodules": ["main.js"],
   "styles": ["fenster.css"],
   "url": "https://github.com/LiTH91/Schatten-Berlin-Module",
   "manifest": "https://raw.githubusercontent.com/LiTH91/Schatten-Berlin-Module/main/module.json",
-  "download": "https://raw.githubusercontent.com/LiTH91/Schatten-Berlin-Module/main/fassungen/schatten-berlin-karte-3.14.0.zip"
+  "download": "https://raw.githubusercontent.com/LiTH91/Schatten-Berlin-Module/main/fassungen/schatten-berlin-karte-3.15.0.zip"
 }

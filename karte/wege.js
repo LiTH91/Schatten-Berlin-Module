@@ -1,7 +1,8 @@
 // Wege auf der Straße. Das Netz dafür steht in wegenetz.js und wird erst geladen, wenn die Karte steht.
 // Gesucht wird der schnellste Weg wie bei einem Navi: große Straßen sind schneller. Einbahnstraßen und Sperren kennt das Netz nicht.
+// Zu Fuß ist jede Straße gleich schnell, und die Autobahn kommt nicht in Frage.
 const WEGE=(()=>{
-const TEMPO=[70,50,46,40,28,14], RASTER=32, ZELLE=4, ort=new URL('.',document.currentScript.src).href; // Tempo je Art: Autobahn bis Wohnstraße, zuletzt Fußgängerzone
+const TEMPO=[70,50,46,40,28,14], ZUFUSS=[.1,5,5,5,5,5], RASTER=32, ZELLE=4, ort=new URL('.',document.currentScript.src).href; // Tempo je Art: Autobahn bis Wohnstraße, zuletzt Fußgängerzone
 let N=null, laedt=null;
 const lade=()=>laedt??=(async()=>{
   await new Promise((gut,schlecht)=>{const s=document.createElement('script');s.src=ort+'wegenetz.js';s.onload=gut;s.onerror=()=>schlecht(Error('Das Straßennetz ließ sich nicht laden.'));document.head.append(s)});
@@ -37,27 +38,28 @@ function anStrasse({x,y}){
   return{e,j:j0,s:Math.min(s,lang[e]),x:X[j0]+(X[j0+1]-X[j0])*t0,y:Y[j0]+(Y[j0+1]-Y[j0])*t0,d};
 }
 // Einmal von einem Punkt aus zu allen Kreuzungen (Dijkstra). Danach ist jedes Ziel sofort da, auch während man zieht.
-function ab(p){
+function ab(p,TEMPO=WEGE.TEMPO){
   const {n,U,V,art,lang,A0,A}=N,a=anStrasse(p),zeit=new Float64Array(n).fill(1/0),durch=new Int32Array(n).fill(-1),H=[],T=[];
   const rein=(k,t)=>{let i=H.length;H.push(k);T.push(t);while(i){const v=i-1>>1;if(T[v]<=t)break;H[i]=H[v];T[i]=T[v];i=v}H[i]=k;T[i]=t};
   const raus=()=>{const k=H[0],t=T[0],h=H.pop(),u=T.pop(),l=H.length;if(l){let i=0;for(;;){let c=2*i+1;if(c>=l)break;if(c+1<l&&T[c+1]<T[c])c++;if(T[c]>=u)break;H[i]=H[c];T[i]=T[c];i=c}H[i]=h;T[i]=u}return[k,t]};
   const tempo=TEMPO[art[a.e]];zeit[U[a.e]]=a.s/tempo;rein(U[a.e],zeit[U[a.e]]);const tv=(lang[a.e]-a.s)/tempo;if(tv<zeit[V[a.e]]){zeit[V[a.e]]=tv;rein(V[a.e],tv)}
   while(H.length){const [k,t]=raus();if(t>zeit[k])continue;for(let i=A0[k];i<A0[k+1];i++){const e=A[i],v=U[e]===k?V[e]:U[e],w=t+lang[e]/TEMPO[art[e]];if(w<zeit[v]){zeit[v]=w;durch[v]=e;rein(v,w)}}}
-  return{p,a,zeit,durch};
+  return{p,a,zeit,durch,TEMPO};
 }
-// Der Weg zu einem Ziel: Länge in Karteneinheiten und Punkte für die Linie. Liegt keine Straße dazwischen, bleibt die gerade Strecke.
+// Der Weg zu einem Ziel: Länge in Karteneinheiten, Punkte für die Linie und Zeit auf der Straße in Karteneinheiten je Tempo.
+// Liegt keine Straße dazwischen, bleibt die gerade Strecke, und die Zeit fehlt.
 function nach(W,p){
-  const {U,V,art,lang,P0,X,Y}=N,a=W.a,z=anStrasse(p),gerade=Math.hypot(p.x-W.p.x,p.y-W.p.y);if(a.d+z.d>=gerade)return{l:gerade,P:[W.p,p]};
+  const {U,V,art,lang,P0,X,Y}=N,TEMPO=W.TEMPO,a=W.a,z=anStrasse(p),gerade=Math.hypot(p.x-W.p.x,p.y-W.p.y);if(a.d+z.d>=gerade)return{l:gerade,P:[W.p,p]};
   const stueck=(e,von,bis)=>{ // Teil einer Kante zwischen zwei Lagen darauf, in Laufrichtung
     const o=[],r=von>bis,A=Math.min(von,bis),B=Math.max(von,bis);let s=0;const bei=(j,t)=>({x:X[j]+(X[j+1]-X[j])*t,y:Y[j]+(Y[j+1]-Y[j])*t});
     for(let j=P0[e];j<P0[e+1]-1;j++){const l=Math.hypot(X[j+1]-X[j],Y[j+1]-Y[j]);if(l&&s+l>=A&&s<=B){if(!o.length)o.push(bei(j,Math.max(0,(A-s)/l)));o.push(bei(j,Math.min(1,(B-s)/l)))}s+=l}
     return r?o.reverse():o};
-  const t=TEMPO[art[z.e]],zu=W.zeit[U[z.e]]+z.s/t,zv=W.zeit[V[z.e]]+(lang[z.e]-z.s)/t;let l=a.d+z.d,M;
-  if(a.e===z.e&&Math.abs(a.s-z.s)/t<=Math.min(zu,zv)){l+=Math.abs(a.s-z.s);M=stueck(a.e,a.s,z.s)}
+  const t=TEMPO[art[z.e]],zu=W.zeit[U[z.e]]+z.s/t,zv=W.zeit[V[z.e]]+(lang[z.e]-z.s)/t;let l=a.d+z.d,M,dauer=Math.min(zu,zv);
+  if(a.e===z.e&&Math.abs(a.s-z.s)/t<=dauer){dauer=Math.abs(a.s-z.s)/t;l+=Math.abs(a.s-z.s);M=stueck(a.e,a.s,z.s)}
   else{const T=[];let k;if(zu<=zv){k=U[z.e];T.push(stueck(z.e,0,z.s));l+=z.s}else{k=V[z.e];T.push(stueck(z.e,lang[z.e],z.s));l+=lang[z.e]-z.s}
     while(W.durch[k]>=0){const e=W.durch[k],v=U[e]===k;T.push(stueck(e,v?lang[e]:0,v?0:lang[e]));l+=lang[e];k=v?V[e]:U[e]}
     const anfang=U[a.e]===k&&(V[a.e]!==k||a.s<=lang[a.e]/2);T.push(stueck(a.e,a.s,anfang?0:lang[a.e]));l+=anfang?a.s:lang[a.e]-a.s;M=T.reverse().flat()}
-  return{l:Math.max(l,gerade),P:[W.p,...M,p]};
+  return{l:Math.max(l,gerade),P:[W.p,...M,p],dauer:dauer+(a.d+z.d)/TEMPO[5]};
 }
-return{lade,ab,nach,get bereit(){return!!N}};
+return{lade,ab,nach,TEMPO,ZUFUSS,get bereit(){return!!N}};
 })();

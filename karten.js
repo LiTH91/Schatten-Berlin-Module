@@ -26,6 +26,8 @@ export function karten(ID,{paket}){
 
   const heft=(ort,gast=false)=>game.journal.find(j=>j.getFlag(ID,'karte')===ort&&!!j.getFlag(ID,'gast')===gast);
   const seiten=L=>L.map(([name,html],i)=>({name,type:'text',sort:(i+2)*1000,title:{show:true,level:1},text:{format:1,content:html}}));
+  // Je Raum gibt es ein Buch. Was darin nur der GM lesen soll, steht als viertes in k.gast und wird ein geheimer Abschnitt, den Foundry Spielern nicht zeigt.
+  const gastseiten=L=>seiten(L.map(([name,html,,gm])=>[name,gm?`${html}\n<section class="secret" id="secret-${stempel([name,gm]).padEnd(16,'0')}"><p><em>Nur für die Spielleitung</em></p>\n${gm}</section>`:html]));
   const stempel=L=>{let h=0;for(const c of JSON.stringify(L))h=Math.imul(h,31)+c.charCodeAt(0)|0;return(h>>>0).toString(36)}; // woran ein Journal erkennt, ob seine Texte noch die des Pakets sind
   async function journal(k,ort,P){
     const da=heft(ort);if(da)return da;
@@ -34,10 +36,10 @@ export function karten(ID,{paket}){
     (k.bilder??[]).forEach(([name,d],i)=>{const src=P.dateien[`karten/${d}`];if(src)S.push({name,type:'image',src,sort:(k.journal.length+i+2)*1000,title:{show:true,level:1}})}); // Porträts am Ende
     return getDocumentClass('JournalEntry').create({name:k.name,folder:(await ordner('JournalEntry')).id,ownership:{default:0},pages:S,flags:{[ID]:{karte:ort,texte:stempel(k.journal)}}});
   }
-  // Das Journal der Spieler: k.gast = [[Name, Text, [[Ebene, x, y], …]], …]. Angelegt wird es verborgen, damit niemand den Ort vorher in der Seitenleiste liest.
+  // Das Journal der Spieler: k.gast = [[Name, Text, [[Ebene, x, y], …], Text nur für den GM], …]. Angelegt wird es verborgen, damit niemand den Ort vorher in der Seitenleiste liest.
   // Freigegeben wird es, wenn die Spielleitung die Szene für die Spieler öffnet, und nur für die, die dorthin kommen.
   async function gastheft(k,ort){
-    return heft(ort,true)??getDocumentClass('JournalEntry').create({name:`${k.name} (für Spieler)`,folder:(await ordner('JournalEntry')).id,ownership:{default:0},pages:seiten(k.gast),flags:{[ID]:{karte:ort,gast:true,texte:stempel(k.gast)}}});
+    return heft(ort,true)??getDocumentClass('JournalEntry').create({name:`${k.name} (für Spieler)`,folder:(await ordner('JournalEntry')).id,ownership:{default:0},pages:gastseiten(k.gast),flags:{[ID]:{karte:ort,gast:true,texte:stempel(k.gast)}}});
   }
   const gastpins=(k,ort,j)=>k.gast.flatMap(([name,,wo])=>{
     const s=j.pages.find(p=>p.name===name);
@@ -129,7 +131,7 @@ export function karten(ID,{paket}){
   let reihe=Promise.resolve();const nachholen=()=>reihe=reihe.then(nachtragen).catch(e=>console.error(ID,e)); // nie zweimal zugleich
   Hooks.once('ready',nachholen);
   return{
-    lager, ablegen, alle, freigabe, nachholen, vergiss(){geladen.clear();beklagt.clear()}, szene:id=>game.scenes.find(s=>s.getFlag(ID,'karte')===id),
+    lager, ablegen, alle, kennung, freigabe, nachholen, vergiss(){geladen.clear();beklagt.clear()}, szene:id=>game.scenes.find(s=>s.getFlag(ID,'karte')===id),
     async benenne({id,name}){const s=this.szene(id);if(s?.name===name)await s.update({name:`${name} (spielbar)`})}, // hieß bis 3.7.0 wie der Grundriss
     // Fragt nach Helligkeit, Türstreifen und Ausgängen, für die Karte, die gerade offen ist, oder für alle
     async einstellen(){
@@ -148,16 +150,17 @@ export function karten(ID,{paket}){
             for(const s of S){if(aus){const k=A[s.getFlag(ID,'karte')]?.k;if(aus==='aus'||k?.ausgaenge)await setzeAusgaenge(s,k)}if(stufe)await s.update({environment:helligkeit(stufe)});if(an)await tueren(s,an==='an')}ui.notifications.info(S.length===1?'Die Karte ist umgestellt.':`${S.length} Karten sind umgestellt.`)})().catch(e=>{console.error(ID,e);ui.notifications.error(e.message)});
         }},{action:'nein',label:'Abbrechen'}]}).render({force:true});
     },
-    // Welche Karten es gibt. nr ist die Nummer des Orts, bei Karten außerhalb Berlins passt sie zu keinem
-    liste:async()=>Object.entries(await alle()).map(([id,{k}])=>({id,nr:k.ort,name:k.name})),
+    // Welche Karten es gibt. nr ist die Nummer des Orts, bei Karten außerhalb Berlins passt sie zu keinem.
+    // Allzweck-Karten haben keine, dafür in `vorlage` die Arten von Orten, zu denen sie passen
+    liste:async()=>Object.entries(await alle()).map(([id,{k}])=>({id,nr:k.ort??null,name:k.name,vorlage:k.vorlage??null})),
     // Vorhandene Journale, deren Texte nicht die des geladenen Pakets sind
     veraltet:async()=>Object.entries(await alle()).filter(([id,{k}])=>{const j=heft(id);return j&&(j.getFlag(ID,'texte')!==stempel(k.journal)||k.gast&&heft(id,true)?.getFlag(ID,'texte')!==stempel(k.gast))}).map(([id,{k}])=>({id,name:k.name})),
     // Gleichnamige Seiten behalten ihre Kennung, damit eigene Pins des GM weiter stimmen. Gelöscht wird nur, was das Paket als entfallen nennt, eigene Seiten des GM bleiben.
     // Die Bücher zu den Seiten des Pakets setzt das Modul neu, denn ein Paket kann Einträge zusammenlegen.
     async erneuere(id){
       const k=(await alle())[id]?.k, j=heft(id), s=this.szene(id);if(!k||!j)return;
-      const abgleich=async(j,L,entfallen)=>{
-        const da=new Map([...j.pages].filter(p=>p.type==='text').map(p=>[p.name,p.id])), neu=seiten(L), weg=[...j.pages].filter(p=>p.type==='text'&&entfallen.includes(p.name)).map(p=>p.id); // auch, wenn ein Name mehrmals vorkommt
+      const abgleich=async(j,L,entfallen,neu=seiten(L))=>{
+        const da=new Map([...j.pages].filter(p=>p.type==='text').map(p=>[p.name,p.id])), weg=[...j.pages].filter(p=>p.type==='text'&&entfallen.includes(p.name)).map(p=>p.id); // auch, wenn ein Name mehrmals vorkommt
         const aendern=neu.filter(p=>da.has(p.name)).map(p=>({_id:da.get(p.name),...p})), dazu=neu.filter(p=>!da.has(p.name));
         if(aendern.length)await j.updateEmbeddedDocuments('JournalEntryPage',aendern);
         if(dazu.length)await j.createEmbeddedDocuments('JournalEntryPage',dazu);
@@ -174,7 +177,7 @@ export function karten(ID,{paket}){
       if(s)await s.createEmbeddedDocuments('Note',gmpins(k,id,j));
       if(!k.gast)return;
       // Die Bücher der Spieler setzt das Modul neu, in älteren Szenen also zum ersten Mal
-      const g=await gastheft(k,id);await abgleich(g,k.gast,k.gastEntfallen??[]);if(!s)return;
+      const g=await gastheft(k,id);await abgleich(g,k.gast,k.gastEntfallen??[],gastseiten(k.gast));if(!s)return;
       const alt=[...s.notes].filter(n=>n.entryId===g.id).map(n=>n.id);if(alt.length)await s.deleteEmbeddedDocuments('Note',alt);
       await s.createEmbeddedDocuments('Note',gastpins(k,id,g));if(s.active)await freigeben(s);
     },

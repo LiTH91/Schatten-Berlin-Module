@@ -21,8 +21,9 @@ function wo(p){ // „Alexanderplatz, Mitte“ oder „nahe Alexanderplatz, Mitt
 // liegt keine Straße dazwischen, bleibt es bei der Luftlinie. Von jedem Startpunkt aus wird das Netz nur einmal durchsucht.
 let umschalt=false;const netze=new WeakMap();
 function wegVon(von,nach,luft=umschalt){
-  if(!luft&&WEGE.bereit&&laenge(von,nach)){let n=netze.get(von);if(!n)netze.set(von,n=WEGE.ab(von));const w=WEGE.nach(n,nach);if(w.P.length>2)return{m:w.l*METER,P:w.P,luft:false}}
-  return{m:laenge(von,nach),P:[von,nach],luft:true}}
+  if(!luft&&WEGE.bereit&&laenge(von,nach)){let n=netze.get(von);if(!n)netze.set(von,n=WEGE.ab(von));const w=WEGE.nach(n,nach);if(w.P.length>2)return{m:w.l*METER,P:w.P,luft:false,zeit:REISE.zeiten(von,nach,w)}}
+  const m=laenge(von,nach);return{m,P:[von,nach],luft:true,zeit:luft?REISE.luft(m):{fuss:m/1000/5*60}}}
+const zeiten=W=>REISE.text(REISE.summe(W.map(w=>w.zeit))); // ungefähre Reisezeiten für das Schild am Ende
 const fehler=e=>{F.sag(e?.message||'Das hat nicht geklappt.');zeichne()};
 
 /* ---------- Zeichnen ---------- */
@@ -87,7 +88,7 @@ addEventListener('pointermove',e=>{
   const p=drin(punktBei({clientX:e.clientX-zug.ab[0],clientY:e.clientY-zug.ab[1]})),o=rasten(p);zug.p=o?{x:o.x,y:o.y}:p;
   ordne();zugBild();
 },true);
-function zugBild(){const w=wegVon(zug.von,zug.p);strecke([zug.von,zug.p],[w],[...w.luft?[weite(w.m)+' Luftlinie']:[weite(w.m)+' Straße',weite(laenge(zug.von,zug.p))+' Luftlinie'],wo(zug.p)])}
+function zugBild(){const w=wegVon(zug.von,zug.p);strecke([zug.von,zug.p],[w],[...w.luft?[weite(w.m)+' Luftlinie']:[weite(w.m)+' Straße',weite(laenge(zug.von,zug.p))+' Luftlinie'],wo(zug.p),...zeiten([w])])}
 const lass=e=>{
   if(!zug||(e.pointerId!==undefined&&e.pointerId!==zug.zeiger))return;e.stopImmediatePropagation?.();const {f,p,weit,gesagt}=zug;klickWeg=true;karte.classList.remove('figzug');strecke([]);
   if(weit&&e.type==='pointerup'){steht.set(f.id,p);unterwegs.set(f.id,p);zug=null;const an=()=>{if(unterwegs.get(f.id)===p)unterwegs.delete(f.id)};F.setze(f.id,p).then(()=>{an();zeichne()},e=>{an();fehler(e)});zeichne()}
@@ -107,10 +108,10 @@ const messPunkt=e=>{const g=e.target.closest?.('.fig'),f=g&&L.find(f=>f.id===g.d
 function messBild(maus){
   if(!mess)return strecke([]);mess.maus=maus;const vor=maus&&!mess.fertig&&mess.P.length,P=vor?[...mess.P,maus]:mess.P,W=vor?[...mess.W,wegVon(mess.P.at(-1),maus)]:mess.W;if(!W.length)return strecke(P);
   const summe=weite(W.reduce((a,w)=>a+w.m,0)),l=W.at(-1),art=w=>w.luft?'Luftlinie':'Straße';
-  strecke(P,W,W.length>1?[W.every(w=>w.luft===l.luft)?`${summe} ${art(l)}`:`${summe} gesamt`,`letztes Stück ${weite(l.m)} ${art(l)}`]:l.luft?[summe+' Luftlinie']:[summe+' Straße',weite(laenge(...P))+' Luftlinie'])}
+  strecke(P,W,W.length>1?[W.every(w=>w.luft===l.luft)?`${summe} ${art(l)}`:`${summe} gesamt`,`letztes Stück ${weite(l.m)} ${art(l)}`,...zeiten(W)]:[...l.luft?[summe+' Luftlinie']:[summe+' Straße',weite(laenge(...P))+' Luftlinie'],...zeiten(W)])}
 // Umschalttaste gedrückt oder losgelassen: die Vorschau wechselt sofort, auch wenn die Maus stillsteht
 for(const t of['keydown','keyup'])addEventListener(t,e=>{if(e.key==='Tab'||e.key.startsWith('Arrow'))karte.classList.remove('maus');if(e.key!=='Shift'||e.repeat)return;umschalt=t==='keydown';if(zug?.weit)zugBild();else if(mess?.maus)messBild(mess.maus)});
-function messen(ein){if(ein)oeffne(false);mess=ein?leer():null;karte.classList.toggle('misst',ein);$('werk').children[1].setAttribute('aria-pressed',ein);messBild();if(ein)F.sag('Klicke auf der Karte zwei oder mehr Punkte an. Mit gedrückter Umschalttaste misst du Luftlinie. Escape beendet das Messen.','info')}
+function messen(ein){if(ein)oeffne(false);mess=ein?leer():null;karte.classList.toggle('misst',ein);werk.querySelector('[data-fig-tu=messen]').setAttribute('aria-pressed',ein);messBild();if(ein)F.sag('Klicke auf der Karte zwei oder mehr Punkte an. Mit gedrückter Umschalttaste misst du Luftlinie. Die Reisezeiten sind ungefähr. Escape beendet das Messen.','info')}
 addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(zug)lass({type:'abbruch'});else if(mess)mess.P.length?(mess=leer(),messBild()):messen(false);else if(!$('figtafel').hidden)oeffne(false)});
 
 /* ---------- Tafel mit allen Figuren ---------- */
@@ -129,7 +130,7 @@ function tafel(){
   const A=F.eigene(),ich=new Set(A.map(f=>f.id)),B=L.filter(f=>!ich.has(f.id)&&f.spieler),N=L.filter(f=>!ich.has(f.id)&&!f.spieler);
   $('figliste').innerHTML=(A.length?`<h3>${F.leitung?'Charaktere der Spieler':'Deine Figuren'}</h3>${A.map(zeile).join('')}`:`<p>${F.leitung?'Noch hat kein Spieler einen Charakter. Das stellst du in Foundry in der Benutzerkonfiguration des Spielers ein.':'Dir ist noch kein Charakter zugewiesen. Das stellt die Spielleitung in Foundry in deiner Benutzerkonfiguration ein.'}</p>`)
     +(B.length?`<h3>${F.leitung?'Weitere Figuren von Spielern':'Andere aus der Runde'}</h3>${B.map(zeile).join('')}`:'')+(N.length?`<h3>${F.leitung?'NSCs':'Sonst auf der Karte'}</h3>${N.map(zeile).join('')}`:'')
-    +(A.length||F.leitung?'<p>Zieh eine Figur aus dieser Liste oder einen Akteur aus der Seitenleiste von Foundry auf die Karte.</p>':'')+(F.leitung?'<p>NSCs, die du in „Leitung“ ablegst, sind erst verborgen. In „Spiel“ sehen alle sie sofort.</p>':'')+(L.some(f=>f.mein)?'<p>Mit gedrückter Umschalttaste siehst du beim Bewegen die Luftlinie statt der Straße.</p>':'');
+    +(A.length||F.leitung?'<p>Zieh eine Figur aus dieser Liste oder einen Akteur aus der Seitenleiste von Foundry auf die Karte.</p>':'')+(F.leitung?'<p>NSCs, die du in „Leitung“ ablegst, sind erst verborgen. In „Spiel“ sehen alle sie sofort.</p>':'')+(L.some(f=>f.mein)?'<p>Mit gedrückter Umschalttaste siehst du beim Bewegen die Luftlinie statt der Straße. Die Reisezeiten sind ungefähr, ohne Kontrollen und Pannen.</p>':'');
   if(F.leitung){$('figneu').hidden=!K.leit;treffer()}
 }
 function treffer(){const q=$('figsuche').value.trim(),A=F.suche(q);$('figtreffer').innerHTML=q?A.map(f=>`<div class="fzeile" draggable="true" data-zug="${esc(f.id)}">${bild(f)}<span class="fw"><b>${esc(f.name)}</b></span><div class="ft">${knopf('nsc',f.id,'Verborgen dazusetzen')}</div></div>`).join('')+`<p>${knopf('frei','',`„${q.slice(0,40)}“ ohne Akteur dazusetzen`)}</p>`:''}
