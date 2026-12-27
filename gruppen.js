@@ -1,4 +1,4 @@
-// Gruppen im Commlink: Chats mit mehreren und alle Anrufe, bei denen Spieler einander erreichen.
+// Gruppen im Kommlink: Chats mit mehreren und alle Anrufe, bei denen Spieler einander erreichen.
 // Jeder schreibt nur in seinen eigenen Benutzer, so gelten Foundrys Rechte ohne eigenen Sender:
 //   gruppen.<Gruppe>.e.<id>={e:'neu'|'dazu'|'weg'|'ja'|'nein'|'ruf'|'aus',z,d,n?,L?,m?,o?}   was in der Gruppe geschah
 //   gruppen.<Gruppe>.m.<id>={a?,t,d,z,w?,an?,o?}   Nachrichten. a=als wer der GM schreibt, w=ohne Netz geschrieben, an=Zeit der Zustellung, o=wer gerade kein Netz hatte
@@ -41,7 +41,7 @@ export function anruf(T,z){
 }
 
 export function gruppen(ID,H){
-  const{zeit,gm,name,bildFigur,spieler,netz,figur,connections,kennung,flagge,stumm,el,knopf,kachel,ecke,leerEcke,ton,klage,besetzt,vorschlaege,leitung,rueck,bald,NAME,TEXT}=H;
+  const{zeit,gm,name,bildFigur,spieler,netz,figur,connections,kennung,flagge,stumm,el,knopf,kachel,ecke,leerEcke,ton,klage,besetzt,ORT,vorschlaege,leitung,rueck,bald,NAME,TEXT}=H;
   const alle=()=>game.users.filter(()=>true), ich=()=>game.user, mich=()=>'u-'+ich().id, zufall=()=>foundry.utils.randomID(8), P=(...t)=>[`flags.${ID}`,...t].join('.'), nutzer=id=>id.startsWith('u-')?game.users.get(id.slice(2)):null;
   const warn=t=>{ui.notifications.warn(t);return false}, ohneNetz=()=>!gm()&&!netz(ich()).da&&(warn('Du hast hier kein Netz.'),true);
 
@@ -80,7 +80,7 @@ export function gruppen(ID,H){
       G.id=id;const R=stand(id,G), meins=eintrag(ich(),id), Z=[], weg=(o,z)=>!gm()&&Array.isArray(o)&&o.includes(ich().id)&&stumm(ich(),z), npc=z=>[...G.M.values()].some(x=>!x.id.startsWith('u-')&&dabei(G,x.id,z));
       for(const x of A.M){const a=x.u.isGM?x.a:'u-'+x.u.id;if(typeof a!=='string'||x.u.isGM===a.startsWith('u-')||!dabei(G,a,+x.z))continue;const z=+x.an||+x.z, wartet=!!x.w&&!x.an, mein=gm()?x.u.isGM:a===I;
         if(!gm()&&!mein&&(wartet||!dabei(G,I,z)||weg(x.o,z)))continue;
-        Z.push({id:x.id,z,d:x.d??'',t:x.t.slice(0,TEXT),art:mein?'ich':'er',wer:mein&&!gm()?'':heisst(G,a),wartet,w:!!x.o?.includes?.(ich().id),spaet:!!x.an,neu:!mein&&!wartet&&(!gm()||npc(z))})}
+        Z.push({id:x.id,z,d:x.d??'',t:x.t.slice(0,TEXT)||(ORT.lies(x.l)?ORT.kurz(ORT.lies(x.l)):''),l:ORT.lies(x.l),nurOrt:!x.t,art:mein?'ich':'er',wer:mein&&!gm()?'':heisst(G,a),wartet,w:!!x.o?.includes?.(ich().id),spaet:!!x.an,neu:!mein&&!wartet&&(!gm()||npc(z))})}
       for(const e of G.L){const z=+e.z, ruf=e.e==='ruf', laeuft=ruf&&R?.lebt&&R.id===e.c, war=ruf&&(e.u.id===ich().id||meins?.id===e.c||gehoert(e.c));
         if(!gm()&&(!dabei(G,I,z)&&!e.W.includes(I)||weg(e.o,z)))continue;
         const neu=e.u.id!==ich().id&&(ruf?!laeuft&&!war&&(!gm()||npc(z)):gm()?!e.u.isGM&&['neu','dazu'].includes(e.e)&&e.W.some(i=>!i.startsWith('u-')):['neu','dazu'].includes(e.e)&&e.W.includes(I));
@@ -96,9 +96,9 @@ export function gruppen(ID,H){
     const g='g'+zufall(), O=L.map(x=>nutzer(x.id)).filter(u=>u&&!netz(u).da).map(u=>u.id);
     await ich().update({[P('gruppen',g)]:{e:{[zufall()]:{e:'neu',n,L,z:zeit(),d:game.settings.get(ID,'datum'),...O.length?{o:O}:{}}},m:{}}});return g;
   }
-  async function sende(f,t,wer){
+  async function sende(f,t,wer,l){if(!t&&!l)return false;
     const G=f.g, a=gm()?nsc(G).some(m=>m.id===wer)?wer:als(f):null, z=Math.max(zeit(),1+Math.max(0,...f.Z.map(m=>m.z)));if(gm()&&!a)return warn('Wähle erst aus, als wer du schreibst.');
-    if(a)await stimmt(a);await ich().update({[P('gruppen',f.id,'m',zufall())]:{t,z,d:game.settings.get(ID,'datum'),...a?{a}:{},...gm()||netz(ich()).da?ohne(G):{w:1}}});
+    if(a)await stimmt(a);await ich().update({[P('gruppen',f.id,'m',zufall())]:{t,...l?{l}:{},z,d:game.settings.get(ID,'datum'),...a?{a}:{},...gm()||netz(ich()).da?ohne(G):{w:1}}});
     const M=folge(flagge(ich(),'gruppen')[f.id]?.m).sort((a,b)=>a[1].z-b[1].z);for(const[id]of M.slice(0,Math.max(0,M.length-MAX)))await ich().unsetFlag(ID,`gruppen.${f.id}.m.${id}`);
     return true;
   }
@@ -232,7 +232,7 @@ export function gruppen(ID,H){
   function auswahl(d,G,merk,geaendert,sofort){
     const A=el(d,'div','sb-auswahl'), drinnen=id=>G&&['da','ein'].includes(G.M.get(id)?.s), haken=(x,t)=>{const l=el(d,'label'), i=el(d,'input');i.type='checkbox';i.value=x.id;i.checked=merk.has(x.id);i.addEventListener('change',()=>{i.checked?merk.set(x.id,x):merk.delete(x.id);geaendert()});l.append(i,t);return l}, feld=(t,L)=>{const f=el(d,'fieldset'), r=el(d,'div','sb-an');f.append(el(d,'legend','',t),r);r.append(...L);A.append(f)};
     const T=spieler().filter(u=>u.id!==ich().id&&!drinnen('u-'+u.id));if(T.length)feld(gm()?'Spieler':'Team',T.map(u=>haken({id:'u-'+u.id},alias('u-'+u.id,name(u)))));
-    if(!gm()){const C=connections().map(c=>({c,id:`n-${ich().id}-${kennung(c.n)}`})).filter((x,i,L)=>!drinnen(x.id)&&L.findIndex(y=>y.id===x.id)===i);if(C.length)feld('Connections und Nummern',C.map(({c,id})=>haken({id,n:c.n,b:c.b,wert:c.einfluss||c.treue?`Einfluss ${c.einfluss}, Loyalität ${c.treue}`:''},alias(kennung(c.n),c.n))))}
+    if(!gm()){const C=connections().map(c=>({c,id:`n-${ich().id}-${kennung(c.n)}`})).filter((x,i,L)=>!drinnen(x.id)&&L.findIndex(y=>y.id===x.id)===i);if(C.length)feld('Connections und Kommcodes',C.map(({c,id})=>haken({id,n:c.n,b:c.b,wert:c.einfluss||c.treue?`Einfluss ${c.einfluss}, Loyalität ${c.treue}`:''},alias(kennung(c.n),c.n))))}
     else{const N=[...merk.values()].filter(x=>!x.id.startsWith('u-')), r=el(d,'div','sb-npcwahl'), i=el(d,'input'), bekannt=k=>spieler().filter(u=>flagge(u,'faeden')[k]?.n||H.bekannte(u).some(c=>kennung(c.n)===k)), h=()=>{const n=i.value.trim().replace(/\s+/g,' ').slice(0,NAME);if(!n)return warn('Trag einen Namen ein.');const id='n-g-'+kennung(n);if(drinnen(id)||G&&nsc(G).some(m=>kennung(m.n)===kennung(n)))return warn(`${n} ist schon dabei.`);const W=bekannt(kennung(n)), x={id,n,b:W.length?vorschlaege().get(kennung(n))?.b??'':'',selbe:W.length>0,wo:W.map(name)};npcText='';merk.set(id,x);sofort&&!W.length?sofort():geaendert(true)};
       if(N.length)feld('NSC',N.map(x=>haken(x,x.n)));for(const x of N)if(x.wo?.length){const l=el(d,'label','sb-schalter'), c=el(d,'input');c.type='checkbox';c.value='selbe-'+x.id;c.checked=x.selbe;c.addEventListener('change',()=>{x.selbe=c.checked;geaendert()});l.append(c,`Dieselbe Person wie „${x.n}“ bei ${reihe(x.wo)}`);A.append(l)}i.type='text';i.maxLength=NAME;i.placeholder='zum Beispiel Herr Schmidt';i.value=npcText;i.addEventListener('input',()=>{npcText=i.value});i.setAttribute('list','sb-gabsender');i.name='gnpc';i.dataset.npc='1';i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();h()}});{const dl=el(d,'datalist');dl.id='sb-gabsender';dl.append(...[...vorschlaege().values()].slice(0,400).map(v=>{const o=el(d,'option');o.value=v.n;return o}));const l=el(d,'label','','Name des NSC');l.append(i);r.append(l,knopf(d,'',sofort?'NSC dazuholen':'NSC eintragen',h),dl)}A.append(r)}
     const E=[...merk.values()].filter(x=>!x.id.startsWith('u-'));const n=E.map(x=>gm()?x.n:alias(kennung(x.n),x.n));A.append(el(d,'p','sb-hinweis2',(!gm()&&E.length?`${reihe(n)} ${n.length>1?'werden':'wird'} eingeladen. `:'')+(gm()&&E.length?`Alle in der Gruppe sehen dann ${reihe(n.map(x=>`„${x}“`))}. `:'')+'Wer dabei ist, liest ab dann mit und sieht die anderen Mitglieder.'));
@@ -280,5 +280,5 @@ export function gruppen(ID,H){
   function start(){for(const[k,x]of Object.entries(flagge(ich(),'gruf'))){if(zeit()-x?.von<KLINGELN)continue; // es klingelt noch, nach dem Neuladen geht es weiter
     if(!drin(x)||zeit()-x.von<LANGE&&alle().some(u=>u!==ich()&&u.active!==false&&eintrag(u,k)?.id===x.id&&drin(eintrag(u,k))))continue;ich().unsetFlag(ID,'gruf.'+k).catch(e=>console.error(ID,e))}}
   Hooks.on('userConnected',()=>bald());Hooks.on('deleteUser',u=>{erbe(u).catch(e=>console.error(ID,e));bald()});
-  return{notiz,notizfeld,kurz,mitFokus,genau,alias,faeden,sende,zustellen,rufe,zeige,imAnruf,leer:()=>!karten.size,start,loesche,stift,namensfeld,als,verlasse,form,mitglieder,kopf,unter,gmZeile,zeichen,paarzeile,tu,vonGM:(u,k)=>flagge(u,'namen')[k]??''};
+  return{nameVon:(f,id)=>heisst(f.g,id),stimmtNsc:a=>stimmt(a),warDa:(f,id,z)=>dabei(f.g,id,z),hatNsc:f=>nsc(f.g).length>0,notiz,notizfeld,kurz,mitFokus,genau,alias,faeden,sende,zustellen,rufe,zeige,imAnruf,leer:()=>!karten.size,start,loesche,stift,namensfeld,als,verlasse,form,mitglieder,kopf,unter,gmZeile,zeichen,paarzeile,tu,vonGM:(u,k)=>flagge(u,'namen')[k]??''};
 }

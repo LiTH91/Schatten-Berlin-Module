@@ -1,4 +1,4 @@
-// Das Kartenfenster als Commlink. Welches Gerät es ist, entscheidet das Kommlink am eigenen Charakter: Stufe 1 und 2 Straße, 3 und 4 Glas, 5 und 6 AR.
+// Das Kartenfenster als Kommlink. Welches Gerät es ist, entscheidet das Kommlink am eigenen Charakter: Stufe 1 und 2 Straße, 3 und 4 Glas, 5 und 6 AR.
 // Reiner Schmuck am Fensterrahmen: nichts läuft dauernd, nichts wird gespeichert oder verschickt. Fällt hier etwas aus, bleibt das Fenster ohne Rahmen benutzbar.
 // Die Zeichen der Hersteller sind selbst gezeichnet, keine Logos aus den Büchern.
 const MODELLE={
@@ -44,9 +44,9 @@ export function commlink(ID,{netz}){
     if(farbe){E.style.setProperty('--sb-glas',farbe);E.dataset.glas=k}else{E.style.removeProperty('--sb-glas');delete E.dataset.glas}
     B.glas.title=`Glasfarbe: ${GLAS[k][0]}`;B.glas.setAttribute('aria-label',`Glasfarbe wechseln, jetzt ${GLAS[k][0]}`);
     B.pan.textContent='PAN '+g.wer;B.pan.title=g.n?`${g.n}, Gerätestufe ${g.s}`:'';
-    [...B.netz.querySelectorAll('i')].forEach((i,n)=>i.classList.toggle('sb-weg',n>=l.balken));B.kein.hidden=l.da;B.netz.title=l.da?l.r?`Rauschen ${l.r}`:'Voller Empfang':'Kein Netz';B.netz.setAttribute('aria-label',`Empfang ${l.balken} von 4`);
-    const st=!l.r?0:!l.balken?3:l.r/l.s<=.4?1:2;if(st!==stoerung){stoerung=st;plane(true)}
-    const S=B.stoer;S.hidden=!l.r;S.style.setProperty('--sb-s',l.balken?Math.min(.5,l.r/l.s*.4).toFixed(2):.7);
+    [...B.netz.querySelectorAll('i')].forEach((i,n)=>i.classList.toggle('sb-weg',n>=l.balken));B.kein.hidden=l.da;B.netz.title=l.da?l.r>=99?'Kaum Signal':l.r?`Rauschen ${l.r}`:'Voller Empfang':'Kein Netz';B.netz.setAttribute('aria-label',`Empfang ${l.balken} von 4`);
+    const schwach=l.r>l.s, st=!l.r?0:schwach?3:l.r/l.s<=.4?1:2;if(st!==stoerung){stoerung=st;plane(true)}
+    const S=B.stoer;S.hidden=!l.r;S.style.setProperty('--sb-s',!schwach?Math.min(.5,l.r/l.s*.4).toFixed(2):.7);
     B.voll.setAttribute('aria-pressed',String(!an()));B.voll.title=an()?'Rahmen ausblenden':'Rahmen einblenden';B.voll.setAttribute('aria-label',B.voll.title);
     B.zier.replaceChildren(...['o1','o2','u1','u2'].map(k=>el(d,'i','sb-schraube sb-'+k)),el(d,'span','sb-band',g.wer),...(g.h?[zeichen(d,g)]:[]));
   }
@@ -57,7 +57,7 @@ export function commlink(ID,{netz}){
   }
   const kleideSpaeter=I=>I?.querySelector('iframe')?.addEventListener('load',()=>{try{kleideKarte()}catch(e){console.error(ID,e)}});
   // Schlechter Empfang stört das Bild ab und zu für weniger als eine Sekunde. Dazwischen läuft nichts außer einer Uhr. Die Karte selbst wird nie bewegt.
-  // Stufe 1 leicht, 2 deutlich, 3 kein Netz. Wer in seinem System weniger Bewegung eingestellt hat, sieht nur das stehende Bild.
+  // Stufe 1 leicht, 2 deutlich, 3 mehr Rauschen, als das Gerät verträgt. Wer in seinem System weniger Bewegung eingestellt hat, sieht nur das stehende Bild.
   const PAUSE=[0,[14,24],[8,15],[6,12]], DAUER=[0,220,380,600];let stoerung=0, uhr=0, ende=0, laeuft=[];
   // Jede Störung endet spätestens nach ihrer Zeit, auch wenn ein langsamer Rechner die Bewegung verspätet anfängt.
   const ruhe=()=>{clearTimeout(ende);for(const a of laeuft)a?.cancel();laeuft=[]};

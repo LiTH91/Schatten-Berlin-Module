@@ -51,8 +51,9 @@ function machPlatz(){const s=JSON.stringify(K.belegt(1));if(s!==belegt){belegt=s
 const setzt=(g,z)=>{g.style.setProperty('--x',z.x);g.style.setProperty('--y',z.y)};
 
 /* ---------- Eine Stelle auf der Karte wählen ---------- */
-let waehlt=null, unten=null;
-function stelle(text,dann){W.ruhe();tafelAuf(false);waehlt=dann;karte.classList.add('misst');F.sag(text+' Escape bricht ab.')}
+let waehlt=null, abbruch=null, unten=null;
+function stelle(text,dann,sonst){W.ruhe();tafelAuf(false);waehlt=dann;abbruch=sonst;focus(); // sonst landet Escape im Fenster von Foundry
+  karte.classList.add('misst');F.sag(text+' Escape bricht ab.')}
 const fertig=()=>{waehlt=null;karte.classList.remove('misst')};
 svg.addEventListener('pointerdown',e=>{unten=[e.clientX,e.clientY]},true);
 svg.addEventListener('click',e=>{
@@ -60,7 +61,7 @@ svg.addEventListener('click',e=>{
   const g=e.target.closest?.('.nadel');if(!g||karte.classList.contains('misst')||g.dataset.nadel==='neu')return;e.stopPropagation();an=g.dataset.nadel;tafelAuf(true);zeichne();Z.querySelector('.zeilean')?.scrollIntoView({block:'nearest'});
 },true);
 svg.addEventListener('dblclick',e=>{if(waehlt||e.target.closest?.('.nadel'))e.stopPropagation()},true);
-addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(waehlt)fertig();else if(!Z.hidden&&!e.target.closest?.('textarea'))tafelAuf(false)});
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(waehlt){fertig();abbruch?.()}else if(!Z.hidden&&!e.target.closest?.('textarea'))tafelAuf(false)});
 
 /* ---------- Tafel mit allen Notizen ---------- */
 const auf=document.createElement('button');auf.dataset.rd='tafel';auf.setAttribute('aria-pressed',false);auf.setAttribute('aria-controls','zetteltafel');auf.textContent='Notizen';werk.children[0].after(auf);
@@ -125,6 +126,6 @@ document.addEventListener('keydown',e=>{if(e.target.closest?.('.zfeld')&&e.key==
 T.addEventListener('error',e=>{if(e.target.closest?.('.eigenbild'))e.target.closest('.eigenbild').remove()},true);
 
 K.zeigNotiz=z=>{if(z.o)return K.geh(z.o);tafelAuf(true);an=null;TU.hin(z.id)}; // für die App „Notizen“
-K.wo=p=>wo(p);
+K.wo=p=>wo(p);K.waehleStelle=(t,f)=>stelle(t,f,()=>f(null));K.waehleAb=()=>{if(waehlt)fertig()};
 const vorher=K.beiSeite;K.beiSeite=()=>{vorher?.();zeichne()};F.hoere(()=>{schon=null;mitFokus(()=>{if(!reiheEin())K.neu();nadeln();machPlatz();tafel()})});zeichne();
 }

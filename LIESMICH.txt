@@ -1,4 +1,4 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.25.0, Stufe 4)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.26.0, Stufe 4)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
 Von selbst legt das Modul keine Szenen und keine Journale an.
@@ -34,8 +34,8 @@ Benutzen
 - Die Notizen in "Leitung" werden in der Welt gespeichert. Alle Spielleitungen dieser Welt teilen sie sich.
 - Unter "Einstellungen konfigurieren" kann die Spielleitung die Karte für Spieler sperren und wieder freigeben.
 
-Das Fenster als Commlink (seit Fassung 3.17.0)
-- Die Karte steckt in einem Commlink. Welches, richtet sich nach dem Kommlink am Charakter des Spielers: Gerätestufe 1 und 2 (Meta Link,
+Das Fenster als Kommlink (seit Fassung 3.17.0)
+- Die Karte steckt in einem Kommlink. Welches, richtet sich nach dem Kommlink am Charakter des Spielers: Gerätestufe 1 und 2 (Meta Link,
   Sony Emperor) sind klobig, 3 und 4 (Renraku Sensei, Erika Elite) schmal, 5 und 6 (Hermes Ikon, Transys Avalon) werfen die Karte als
   AR-Bild. Hat er mehrere, zählt das im Charakterbogen eingeschaltete, sonst das beste. Ohne Kommlink gibt es das klobige.
 - Welcher Charakter das ist, steht in der Benutzerkonfiguration des Spielers. Ohne Charakter sieht die Spielleitung den schmalen Rahmen.
@@ -53,11 +53,11 @@ Eigene Oberfläche je Kommlink (seit Fassung 3.23.0)
 - Wem das zu bunt ist: In der App "Gerät" oder unter "Einstellungen konfigurieren" schaltet jeder für sich auf die schlichte Ansicht um.
 - In "Spiel" zeigt der Startbildschirm der Spielleitung weder Absender noch Text neuer Nachrichten, und auch keine Orte verborgener
   Figuren, falls alle auf ihren Schirm schauen. Meldungen nennen dort nur, welche Figur schreibt. Die App "Nachrichten" selbst zeigt
-  den Verlauf auch in "Spiel", das Commlink der Spielleitung öffnet sich aber nie von selbst dort.
+  den Verlauf auch in "Spiel", das Kommlink der Spielleitung öffnet sich aber nie von selbst dort.
 - Für Tablets sind alle Tasten mindestens 44 Punkte hoch. Auf der Karte haben Jewühl und Westhafen einen hellen Rand und eine Schraffur,
   damit sie sich vom Grau der Alternativbezirke abheben, und in der Gesamtansicht sind Figuren kleiner und ohne Namen.
 
-Startbildschirm und Apps im Commlink (seit Fassung 3.20.0)
+Startbildschirm und Apps im Kommlink (seit Fassung 3.20.0)
 - Ein Klick auf "Schatten-Berlin" oben links öffnet den Startbildschirm mit fünf Apps: Karte, Nachrichten, Notizen, Kontakte und Gerät.
   Darüber stehen die letzten Nachrichten und Notizen, der eigene Standort und wo das Team gerade ist. Verborgene Figuren fehlen dort.
   Das Fenster öffnet beim nächsten Mal mit der App, die zuletzt offen war. Die ganze Stadt zeigt der Knopf "Ganze Stadt" auf der Karte.
@@ -68,24 +68,26 @@ Startbildschirm und Apps im Commlink (seit Fassung 3.20.0)
 - Gerät: Modell, Werte aus dem Charakterbogen, Rauschen, Glasfarbe, Rahmen und Klingelton.
 
 Leiste unten und Flackern (seit Fassung 3.21.0)
-- Unten im Commlink sitzt eine feste Leiste: Zurück, Start und alle Apps, auch über der Karte. "Zurück" geht zur App davor.
+- Unten im Kommlink sitzt eine feste Leiste: Zurück, Start und alle Apps, auch über der Karte. "Zurück" geht zur App davor.
   Der Knopf "Nachrichten" ist von oben dorthin gewandert, die Zahl daran zählt ungelesene Nachrichten.
 - Bei schlechtem Empfang stört das Bild ab und zu kurz, je schlechter, desto öfter: alle 6 bis 24 Sekunden, jeweils unter einer Sekunde.
   Die Karte selbst wackelt nicht. In der App "Gerät" oder unter "Einstellungen konfigurieren" stellt jeder für sich Aus, Dezent oder
   Kräftig ein. Wer in seinem System weniger Bewegung eingestellt hat, sieht kein Flackern.
 
 Empfang und Rauschen (seit Fassung 3.20.0)
-- Steht die Figur eines Spielers auf der Stadtkarte, bestimmt die Gegend das Rauschen. Ist es höher als die Gerätestufe des Kommlinks, hat
-  sie kein Netz (Grundregelwerk, S. 177). Ohne Kommlink im Bogen zählt Gerätestufe 1, bei
+- Steht die Figur eines Spielers auf der Stadtkarte, bestimmt die Gegend das Rauschen. Ist es höher als die Gerätestufe des Kommlinks,
+  flimmert das Bild stark, Nachrichten und Anrufe gehen aber trotzdem durch (seit Fassung 3.26.0). Ohne Kommlink im Bogen zählt Gerätestufe 1, bei
   Technomancern die Resonanz (S. 188). Ohne Figur auf der Karte ist der Empfang voll.
 - Schreibt die Spielleitung als jemand, schlägt das Modul nur den Namen vor, nie das Bild des Akteurs. Das könnte zu viel verraten.
-- Ohne Netz warten Nachrichten, bis die Figur wieder Empfang hat. Anrufe kommen nicht durch und stehen danach als verpasst im Verlauf.
+- Ganz weg ist das Netz nur, wenn die Spielleitung einer Figur in der App "Empfang" selbst mehr Rauschen gibt, als ihr Kommlink
+  verträgt (Grundregelwerk, S. 177), zum Beispiel bei einem Störsender. Dann warten Nachrichten, bis die Figur wieder Empfang hat. Anrufe kommen nicht durch und stehen danach als verpasst im Verlauf.
   Laufende Anrufe reißen ab. Die Spielleitung sieht an der Nachricht "wartet auf Netz". Karte und Notizen gehen immer.
 - Die Werte je Bezirk sind eine Hausregel nach dem Schattenkompendium (S. 166): Arme Gegenden mit Sicherheitsstufe C bis E geben
   Rauschen 1. Bezirke, die bis Z reichen, geben 2, das ist geschätzt, ebenso die Stärke 3 und 2 der beiden Spamzonen.
-  Aus "Berlin 2080" kommen nur diese Stellen: Brunnenkiez und Schlüters ohne Netz, Kanazuri-dori und Q-Mall als Spamzonen.
+  Aus "Berlin 2080" kommen nur diese Stellen: Brunnenkiez und Schlüters ohne Signal (hier nur stärkstes Flimmern), Kanazuri-dori und Q-Mall als Spamzonen.
 - Die Spielleitung stellt alles in der App "Empfang" ein: das Rauschen je Bezirk, einen festen Wert für eine einzelne Figur und ob es auch in
-  schlechten Gegenden rauscht, nur wo es im Buch steht oder ob der Empfang nur Anzeige ohne Folgen ist.
+  schlechten Gegenden rauscht, nur wo es im Buch steht oder ob der Empfang nur Anzeige ohne Folgen ist. Bei
+  "Nur Anzeige" trennen auch feste Werte das Netz nicht. Werte für Bezirke lassen es seit Fassung 3.26.0 nur noch flimmern.
 - Auf Szenen wirkt das Rauschen nicht von selbst. Würfel zieht das Modul keine ab, es zeigt den Abzug für Matrixproben nur an.
 
 Gemeinsame Sicht (seit Fassung 3.25.0)
@@ -119,7 +121,7 @@ Astral- und Matrixansicht (seit Fassung 3.19.0)
   eigenen Karten. Sichtweite, Nebel und Wände gelten weiter.
 - Wer sich mit Foundry technisch auskennt, kann auch Verdecktes finden, wie bei allem in Foundry.
 
-Nachrichten und Anrufe im Commlink (seit Fassung 3.18.0)
+Nachrichten und Anrufe im Kommlink (seit Fassung 3.18.0)
 - "Nachrichten" unten in der Leiste öffnet die Verläufe. In schmalen Fenstern steht zuerst nur die Liste da, nach einem Tipp nur der
   Verlauf. Der Pfeil oben links und "Zurück" führen wieder zur Liste (seit Fassung 3.23.0).
 - Als gelesen zählt eine Nachricht erst, wenn sie wirklich zu sehen war. Liegt ein anderes Fenster darüber, ist der Verlauf
@@ -128,7 +130,7 @@ Nachrichten und Anrufe im Commlink (seit Fassung 3.18.0)
   Absender, die Connections der Charaktere und die Akteure der Welt. Das Bild eines Akteurs geht nie von selbst mit, ein Bild
   kommt über "Bild wählen" dazu. Nach dem Senden leert sich "An", damit die nächste Nachricht nicht aus Versehen an dieselben geht.
   Mit dem Logopaket (schatten-berlin-logos.zip, auch im Sammelpaket) stehen zehn Konzernlogos direkt darunter.
-- Bei Spielern erscheint eine Meldung, auch bei geschlossenem Commlink. Ein Klick darauf öffnet den Verlauf, dort können sie antworten.
+- Bei Spielern erscheint eine Meldung, auch bei geschlossenem Kommlink. Ein Klick darauf öffnet den Verlauf, dort können sie antworten.
 - Bei einem Anruf klingelt es 25 Sekunden lang mit "Annehmen" und "Ablehnen". Gesprochen wird am Tisch, die Spielleitung sieht nur, ob
   jemand rangeht. Wer nicht da ist, findet den Anruf später als verpasst.
 - Spieler können ihren Connections aus dem Bogen und einander schreiben und sie anrufen. Bei Connections klingelt es bei der Spielleitung.
@@ -163,6 +165,22 @@ Fenster und Ansicht (seit Fassung 3.24.1)
 - Schnelles Doppelklicken auf "Leitung" oder andere Tasten der Leiste klappt das Fenster nicht mehr ein. Ein Doppelklick auf eine freie
   Stelle der Titelleiste tut das weiterhin, das ist bei Foundry so.
 
+Standorte und Reaktionen (seit Fassung 3.26.0)
+- Die Stecknadel neben dem Textfeld hängt einen Standort an die Nachricht: die eigene Position, einen Punkt auf der Karte oder einen Ort aus
+  der Suche. Darüber stehen Orte in der Nähe der eigenen Figur. Auf der Seite eines Ortes gibt es dafür auch "Standort teilen".
+- Ein Klick auf den Standort im Verlauf öffnet die Karte an dieser Stelle und lässt dort Ringe aufleuchten. Das sieht nur, wer klickt.
+- Die eigene Position ist eine Momentaufnahme. Sie wandert nicht mit, wenn die Figur weiterzieht. Punkte und Positionen lassen sich vor
+  dem Senden umbenennen. Auch wer auf der Karte verborgen ist, kann seine Position verschicken, solange er Netz hat.
+- "Nur den Bezirk" am Anhang schickt statt der genauen Stelle nur die Gegend. Die genaue Stelle steht dann auch nicht in den Daten.
+- In "Leitung" kann die Spielleitung auch Orte anhängen, die noch verborgen sind. Vor dem Senden entscheidet sie: den Ort für alle
+  Spieler aufdecken oder nur den Punkt unter einem anderen Namen schicken. Aufgedeckt wird erst beim Senden.
+- Neben jeder Nachricht erscheint beim Darüberfahren ein Gesicht, auf Tablets steht es immer da. Dort wählt man ein Emoji als Reaktion.
+  Jeder hat je Nachricht eine. Eine andere ersetzt sie, ein zweiter Klick auf dieselbe nimmt sie zurück.
+- Reaktionen machen keinen Ton, zeigen keine Meldung und zählen nicht als neue Nachricht. In der Liste steht nur ein kleiner Punkt am Verlauf, bis
+  man ihn öffnet. Ohne Netz kann man nicht reagieren.
+- In Gruppen reagiert die Spielleitung als der NSC, der unter "Als" gewählt ist, in privaten Verläufen als der Gesprächspartner. Auf
+  Nachrichten aus der Zeit vor seinem Beitritt kann ein NSC nicht reagieren. Hinter einem Kommcode, der tot ist oder an den nie jemand geht, reagiert auch niemand. Wer reagiert hat, steht in der Auswahl unter den Emojis.
+
 Kontaktnamen, Gruppen und Gruppenanrufe (seit Fassung 3.24.0)
 - Der Stift neben einem Namen benennt einen Kontakt um. Den neuen Namen sieht nur, wer ihn vergibt, darunter steht der eingetragene.
   Die Spielleitung sieht in "Leitung" beide. Leer speichern stellt den alten Namen wieder her.
@@ -178,9 +196,9 @@ Kontaktnamen, Gruppen und Gruppenanrufe (seit Fassung 3.24.0)
 - Wer ablehnt oder kein Netz hat, ist für die anderen nur "nicht erreichbar", und zwar erst nach den 25 Sekunden. Den Grund sieht
   nur die Spielleitung.
 - Kommt ein Anruf nicht zustande, steht immer nur "Anruf fehlgeschlagen" da, egal ob niemand ranging, abgelehnt wurde oder kein Netz da war.
-- "Nummer speichern" unter Kontakte: Spieler tragen einen Namen ein, der nicht im Charakterbogen steht, und können sofort schreiben und
+- "Kommcode speichern" unter Kontakte: Spieler tragen einen Namen ein, der nicht im Charakterbogen steht, und können sofort schreiben und
   anrufen. Die Spielleitung entscheidet in "Leitung", unter Kontakte oder im Verlauf: "Stimmt", "Geht nie ran" (es klingelt ins
-  Leere) oder "Nummer ist tot" (beim nächsten Versuch liest der Spieler "Kein Anschluss"). Antwortet sie selbst, stimmt die Nummer. Unter
+  Leere) oder "Kommcode ist tot" (beim nächsten Versuch liest der Spieler "Kein Anschluss"). Antwortet sie selbst, stimmt der Kommcode. Unter
   Kontakte kann sie sich dazu notieren, wer es wirklich ist.
 - Geheim ist das alles nur in der Anzeige: Wer sich mit Foundry technisch auskennt, findet auch eigene Namen, Ablehnungen, fremde Gruppen und die Notizen der Leitung.
 

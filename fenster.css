@@ -12,7 +12,7 @@
    Nur beim Ziehen: dauerhaft würde die Schrift unter Windows etwas unschärfer. */
 #schatten-berlin-karte.sb-zieht{will-change:transform}
 
-/* ---------- Commlink. Alles steht still: keine Daueranimation, kein Filter und keine Unschärfe über der Szene. ---------- */
+/* ---------- Kommlink. Alles steht still: keine Daueranimation, kein Filter und keine Unschärfe über der Szene. ---------- */
 #schatten-berlin-karte.sb-commlink{--kopf:44px;--header-height:calc(var(--kopf) + var(--o));--minimized-width:330px;--l:0px;--r:var(--l);--o:0px;--u:0px;border:0;box-shadow:none;backdrop-filter:none;background:none;min-width:360px;min-height:260px}
 #schatten-berlin-karte.sb-commlink .window-header{position:relative;z-index:1;flex:0 0 var(--header-height);height:var(--header-height);box-sizing:border-box;min-height:0;margin:0;padding:var(--o) calc(var(--r) + 4px) 0 calc(var(--l) + 6px);background:none;gap:0;border:0!important;container-type:inline-size;overflow:hidden}
 #schatten-berlin-karte.sb-commlink .window-header :is(.window-icon,.window-title){display:none}
@@ -91,7 +91,7 @@
 #schatten-berlin-karte[data-rahmen=ar] .sb-start{animation:sb-auf .3s ease-out}@keyframes sb-auf{from{transform:scaleY(.02)}}
 @media(prefers-reduced-motion:reduce){#schatten-berlin-karte .sb-start,#schatten-berlin-karte .sb-start u::before{animation:none!important;transition:none}}
 
-/* ---------- Nachrichten im Commlink und Meldungen darüber. Gleiche Knöpfe an beiden Stellen, ohne Foundrys Rahmen. ---------- */
+/* ---------- Nachrichten im Kommlink und Meldungen darüber. Gleiche Knöpfe an beiden Stellen, ohne Foundrys Rahmen. ---------- */
 :is(#schatten-berlin-karte,#sb-meldung) .sb-b{width:auto;height:auto;min-height:44px;margin:0;padding:0 14px;border:0;border-radius:0;background:#2a272c;box-shadow:none;color:#ebe5da;font:600 17px/1.1 "SB Eng","Arial Narrow",sans-serif;text-shadow:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap}
 :is(#schatten-berlin-karte,#sb-meldung) .sb-b:hover{background:#3d3940;color:#ebe5da;box-shadow:none;text-shadow:none}
 :is(#schatten-berlin-karte,#sb-meldung) :is(.sb-b,.sb-post textarea,.sb-post input,.sb-verlauf):focus-visible{outline:2px solid #7feaff;outline-offset:-2px;box-shadow:none}
@@ -141,7 +141,7 @@
 #sb-ansichten .sb-z{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:5px 0}#sb-ansichten .sb-z>span{flex:1;min-width:110px}#sb-ansichten .sb-z label{display:flex;align-items:center;gap:6px;white-space:nowrap}
 #sb-ansichten .sb-z :is(button,select){width:auto;flex:none;margin:0}#sb-ansichten .sb-z button[aria-pressed=true]{background:#ebe5da;color:#0d0c0e}
 
-/* ---------- Startbildschirm und Apps im Commlink. Rauschen ist ein stehendes Streifenbild. ---------- */
+/* ---------- Startbildschirm und Apps im Kommlink. Rauschen ist ein stehendes Streifenbild. ---------- */
 #schatten-berlin-karte .sb-leiste .sb-netz i.sb-weg{background:#4a474d}#schatten-berlin-karte .sb-kein{flex:none;padding:4px 7px;background:var(--sb-akz);color:#190504;font-weight:600}
 #schatten-berlin-karte .sb-stoer{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:calc(var(--sb-s,0)*.3);background:repeating-linear-gradient(0deg,#ffffff2e 0 1px,transparent 1px 4px),repeating-linear-gradient(0deg,transparent 0 61px,#ffffff38 61px 63px,transparent 63px 97px,#0009 97px 104px)}
 #schatten-berlin-karte[data-app=start] .sb-stoer{opacity:var(--sb-s,0)}#schatten-berlin-karte .sb-stoer[hidden]{display:none}
@@ -212,3 +212,26 @@
 #schatten-berlin-karte#schatten-berlin-karte .sb-b.sb-stift:focus-visible{outline-offset:-7px}
 #schatten-berlin-karte .sb-notizfeld{display:grid;gap:4px;max-width:460px;margin-top:8px;font-size:15px}#schatten-berlin-karte .sb-notizfeld input{width:100%;height:auto;min-height:44px;box-sizing:border-box;padding:8px 14px;font:inherit}
 #schatten-berlin-karte .sb-heim .sb-notizfeld input{background:#0d0c0e;color:#ebe5da;border:1px solid #7a747d}
+
+/* Standorte in Nachrichten */
+#schatten-berlin-karte{
+  .sb-antwort{flex-wrap:wrap}.sb-antwort textarea{flex:1 1 0;min-width:0}.sb-ortfeld{flex:1 0 100%;min-width:0}.sb-ortfeld:empty{display:none}.sb-b.sb-ortknopf.sb-mitwort{display:inline-flex;gap:8px;align-items:center;justify-self:start;align-self:flex-start;width:auto;padding:0 14px;min-height:42px}
+  .sb-b.sb-ortknopf{width:46px;padding:0;display:grid;place-items:center}.sb-ortknopf svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3.4}
+  .sb-ortwahl{display:grid;gap:8px;max-height:min(330px,52cqh);overflow-y:auto}.sb-ortweg{display:flex;gap:8px}.sb-ortweg .sb-b{flex:1 1 0;display:grid;gap:2px;text-align:left;justify-items:start;align-content:center;min-height:52px;padding:6px 14px}
+  .sb-ortwahl small,.sb-otext small{color:inherit!important;font-size:.84em;font-weight:400;opacity:.85}.sb-ortwahl input{width:100%;box-sizing:border-box;min-height:42px}
+  .sb-ortliste{display:grid;gap:2px}.sb-b.sb-ortzeile{display:flex;align-items:center;gap:12px;justify-content:space-between;text-align:left;padding:7px 14px;min-height:38px;border:0}.sb-ortzeile b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sb-ortzeile small{flex:none}.sb-nah{padding:2px 2px 0}
+  .sb-obild{position:relative;display:block;flex:none;max-width:100%;overflow:hidden;background:#0d0c0e url(bilder/stadt.webp) no-repeat}.sb-onadel{position:absolute;left:50%;top:50%;width:30px;height:30px;transform:translate(-50%,-93%)}.sb-onadel svg{display:block;width:100%;height:100%;fill:#ff4fc0;stroke:#0a090b;stroke-width:2.4;overflow:visible}
+  .sb-b.sb-ort{display:block;width:300px;max-width:100%;margin:7px 0 2px;padding:0;border:0;background:#0d0c0e;color:#f3eef0;text-align:left;overflow:hidden;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff38}.sb-n:has(.sb-ort){font-size:inherit}.sb-b.sb-ort:hover{background:#2a272c;color:#fff}
+  .sb-otext{display:grid;gap:1px;padding:8px 12px 9px;white-space:normal;min-width:0}.sb-otext b{overflow-wrap:anywhere;line-height:1.2}
+  .sb-anhang{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px;background:#0d0c0e;color:#f3eef0;box-shadow:inset 0 0 0 1px #ffffff38}.sb-anhang .sb-otext{flex:1}.sb-anhang .sb-weg{width:44px;padding:0;font-size:22px;background:none;color:inherit;border:0}
+  .sb-owarn{flex:1 0 100%;min-width:0;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid #ffffff38}.sb-owarn>span{flex:1 1 220px}
+  .sb-n{position:relative}.sb-reakt{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;grid-column:-2/-1}.sb-emo{display:grid;place-items:center}
+  .sb-b.sb-rk{display:inline-flex;align-items:center;gap:5px;min-height:28px;min-width:0;padding:1px 8px;border:0;border-radius:14px;background:#0d0c0ed9;color:#f3eef0;font-size:15px;line-height:1;box-shadow:none}.sb-b.sb-rk[aria-pressed=true]{background:#0d0c0e;box-shadow:inset 0 0 0 2px #ff4fc0;color:#f3eef0}.sb-b.sb-rk:disabled{opacity:1}
+  .sb-b.sb-rknopf{position:absolute;top:50%;translate:0 -50%;left:calc(100% + 6px);width:34px;height:34px;min-height:0;padding:5px;border:0;background:none;color:var(--ls,#b5aeb0);opacity:0;box-shadow:none}.sb-n.sb-ich .sb-rknopf{left:auto;right:calc(100% + 6px)}.sb-rknopf svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3}
+  .sb-n:hover>.sb-rknopf,.sb-rknopf:is(:hover,:focus-visible,[aria-expanded=true]){opacity:1}.sb-n::before{pointer-events:none}
+  .sb-rwahl{display:flex;flex-wrap:wrap;gap:3px;max-width:min(100%,430px);box-sizing:border-box;padding:5px;background:#0d0c0e;box-shadow:inset 0 0 0 1px #ffffff38;align-self:flex-start}.sb-rwahl.sb-rich{align-self:flex-end}.sb-rwahl .sb-b{flex:none;min-width:0;min-height:36px;padding:3px 8px;border:0;background:none;color:#f3eef0;font-size:16px;box-shadow:none}.sb-omit{font-size:.88em;padding:5px 12px}.sb-eintrag .sb-rpunkt{flex:none;width:12px;height:12px;margin-left:auto;border-radius:50%;background:#ff4fc0;box-shadow:0 0 0 2px #0d0c0e}&[data-ui=hermes_ikon] .sb-eintrag .sb-rpunkt{position:absolute;right:14px;top:12px}.sb-rart{flex:1 0 100%;padding:5px 4px 0;color:#d8cfd3!important;font-size:14px}.sb-rwer{flex:1 0 100%;padding:2px 4px;color:#d8cfd3!important;font-size:14px}.sb-anhang .sb-otext input[type=text]{min-height:34px;padding:3px 8px;width:100%;box-sizing:border-box}@media(any-pointer:coarse){.sb-anhang .sb-otext input[type=text]{min-height:44px}}.sb-rwahl .sb-ewahl{width:36px;padding:0;font-size:22px;line-height:1}.sb-emo svg{display:block;width:1.35em;height:1.35em;pointer-events:none}.sb-rwahl .sb-b:hover{background:#3a363c;color:#fff}
+  &:is([data-ui=renraku_sensei],[data-ui=transys_avalon]) .sb-n.sb-n:not(.sb-sys){padding-right:52px;.sb-rknopf{left:auto;right:8px}}
+  .sb-n>.sb-ort{grid-column:-2/-1;justify-self:start}.sb-reakt{align-items:flex-start}
+}
+@media(any-pointer:coarse){#schatten-berlin-karte{.sb-b.sb-rknopf{width:44px;height:44px;padding:10px;opacity:.75}.sb-b.sb-rk{min-height:44px;border-radius:22px;padding:1px 13px}.sb-rwahl .sb-b.sb-b{min-width:44px;min-height:44px}}}
+@media(hover:none){#schatten-berlin-karte .sb-rknopf{opacity:.75}}

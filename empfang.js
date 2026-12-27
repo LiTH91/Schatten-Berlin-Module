@@ -1,5 +1,6 @@
-// Empfang des Commlinks. Wo die Figur auf der Stadtkarte steht, bestimmt das Rauschen, das Kommlink am Charakter, wie viel davon es verträgt.
-// Grundregelwerk S. 177: Ist das Rauschen höher als die Gerätestufe, gibt es keinen Zugang zur Matrix. Die Werte je Bezirk sind eine Hausregel nach dem Schattenkompendium S. 166 (arme Gegenden mit Sicherheit C bis E: Malus 1).
+// Empfang des Kommlinks. Wo die Figur auf der Stadtkarte steht, bestimmt das Rauschen, das Kommlink am Charakter, wie viel davon es verträgt.
+// Hausregel (Dominik, 27.12.2026): Schlechte Gegenden lassen das Kommlink nur flimmern, Nachrichten und Anrufe gehen trotzdem durch, passend zu Berlin 2080 S. 138.
+// Ganz weg ist das Netz nur, wenn der GM einer Figur selbst mehr Rauschen gibt, als ihr Gerät verträgt (Grundregelwerk S. 177). Die Werte je Bezirk sind eine Hausregel nach dem Schattenkompendium S. 166 (arme Gegenden mit Sicherheit C bis E: Malus 1).
 // Gerechnet wird überall gleich aus Flaggen und Einstellungen, die jeder Browser kennt. Verschickt und gespeichert wird hier nichts, nur der GM stellt etwas ein.
 import {GRENZEN} from './gebiete.js';
 
@@ -25,16 +26,16 @@ export function empfang(ID,{figur,geraet}){
   // Lage eines Benutzers: s Gerätestufe, r Rauschen, ort Name der Gegend, da ob das Netz reicht, balken 0 bis 4
   function lage(u=game.user){
     const a=figur(u), g=geraet(u), s=Math.max(g.s||1,g.res||0);if(!a||u.isGM)return{s,r:0,ort:'',da:true,balken:4,fest:false};
-    const R=regel(), W=werte(), f=a.getFlag(ID,'figur'), o=f&&Number.isFinite(f.x)&&Number.isFinite(f.y)?stelle(f.x,f.y):null, fest=W.fig?.[a.id];
-    const r=Number.isFinite(fest)?fest:o?Math.max(o.r,R==='buch'?0:wertVon(o.bez,W)):0, reicht=r<=s; // nur die stärkste Quelle zählt
-    return{s,r,ort:o?.punkt||BEZIRKE[o?.bez]?.[0]||'',da:reicht||R==='zier',balken:reicht?Math.max(1,Math.min(4,Math.ceil((s-r+1)/(s+1)*4))):0,fest:Number.isFinite(fest)};
+    const R=regel(), W=werte(), f=a.getFlag(ID,'figur'), o=f&&Number.isFinite(f.x)&&Number.isFinite(f.y)?stelle(f.x,f.y):null, eigen=W.fig?.[a.id], fest=Number.isFinite(eigen);
+    const r=fest?eigen:o?Math.max(o.r,R==='buch'?0:wertVon(o.bez,W)):0, reicht=r<=s, da=reicht||!fest||R==='zier'; // nur die stärkste Quelle zählt
+    return{s,r,ort:o?.punkt||BEZIRKE[o?.bez]?.[0]||'',da,balken:reicht?Math.max(1,Math.min(4,Math.ceil((s-r+1)/(s+1)*4))):da?1:0,fest};
   }
   let alt='', wartet=false;
   const stand=()=>JSON.stringify(game.users.filter(u=>!u.isGM).map(u=>{const l=lage(u);return[u.id,l.s,l.r,l.ort,l.da,l.fest]}));
   // Nur wenn sich wirklich etwas am Empfang ändert, erfahren es die anderen Teile
   const pruefe=()=>{if(wartet)return;wartet=true;queueMicrotask(()=>{wartet=false;try{const s=stand();if(s===alt)return;alt=s;for(const f of hoerer)f()}catch(e){console.error(ID,e)}})};
   function anmelden(){
-    game.settings.register(ID,'empfangregel',{name:'Kommlink: Wo rauscht es?',hint:'Ist das Rauschen höher als die Gerätestufe des Kommlinks, hat die Figur kein Netz: Nachrichten warten, Anrufe kommen nicht durch. Die Werte je Gegend sind eine Hausregel und stehen in der App „Empfang“.',scope:'world',config:true,type:String,choices:{gegend:'Auch in schlechten Gegenden',buch:'Nur wo es im Buch steht',zier:'Nur Anzeige, ohne Folgen'},default:'gegend',onChange:pruefe});
+    game.settings.register(ID,'empfangregel',{name:'Kommlink: Wo rauscht es?',hint:'In schlechten Gegenden flimmert das Kommlink, Nachrichten und Anrufe gehen trotzdem durch. Ganz ohne Netz ist eine Figur nur, wenn du ihr in der App „Empfang“ selbst mehr Rauschen gibst, als ihr Kommlink verträgt. Die Werte je Gegend sind eine Hausregel und stehen in der App „Empfang“.',scope:'world',config:true,type:String,choices:{gegend:'Auch in schlechten Gegenden',buch:'Nur wo es im Buch steht',zier:'Nur Anzeige, ohne Folgen'},default:'gegend',onChange:pruefe});
     game.settings.register(ID,'empfang',{scope:'world',config:false,type:Object,default:{},onChange:pruefe}); // {bez:{Bezirk:Rauschen},fig:{Akteur:Rauschen}}, nur was der GM anders haben will
     for(const h of['createItem','updateItem','deleteItem','updateActor','updateUser'])Hooks.on(h,pruefe);
   }

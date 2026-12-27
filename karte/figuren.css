@@ -43,3 +43,6 @@
 .ohnekopf>header{display:none}
 /* In der Gesamtansicht kleiner und ohne Namen, damit die Bezirke lesbar bleiben. Der Name kommt mit der Maus oder beim Antippen. */
 #svg.ueberblick .fig{transform:translate(calc(var(--x)*1px),calc(var(--y)*1px)) scale(calc(var(--z)*.66))}#svg.ueberblick .fig:not(:hover,.an,.zug) .fn{display:none}
+/* Standort aus einer Nachricht */
+.ping{transform:translate(calc(var(--x)*1px),calc(var(--y)*1px)) scale(var(--z));cursor:pointer}.ping .ring{fill:none;stroke:#ff4fc0;stroke-width:5;opacity:0;animation:ping 1.5s ease-out 3;transform-origin:0 0;pointer-events:none}@keyframes ping{0%{opacity:1;transform:scale(.6)}100%{opacity:0;transform:scale(5)}}
+#svg .ping .pn{fill:#ff4fc0;stroke:#0a090b;stroke-width:2.5}#svg .ping .pl{fill:#0a090b}@media(prefers-reduced-motion:reduce){.ping .ring{animation:none;opacity:1}}

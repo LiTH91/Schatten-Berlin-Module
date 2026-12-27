@@ -1,4 +1,4 @@
-// Die privaten Pakete: eines mit Texten, Bildern und Grundrissen, eines mit den spielbaren Karten, dazu Zusatzpakete mit weiteren Karten, eines mit Figuren, eines mit Stimmungsbildern und eines mit Logos für Absender im Commlink. Jedes ist eine ZIP-Datei für sich, oder mehrere stecken in einem Sammelpaket. Entpackt wird im Browser, hochgeladen über Foundrys eigene Dateiverwaltung.
+// Die privaten Pakete: eines mit Texten, Bildern und Grundrissen, eines mit den spielbaren Karten, dazu Zusatzpakete mit weiteren Karten, eines mit Figuren, eines mit Stimmungsbildern und eines mit Logos für Absender im Kommlink. Jedes ist eine ZIP-Datei für sich, oder mehrere stecken in einem Sammelpaket. Entpackt wird im Browser, hochgeladen über Foundrys eigene Dateiverwaltung.
 const ARTEN={
   'schatten-berlin':{passt:/^(?:spiel\.json|leitung\.json|(?:bilder|plaene)\/[\w-]+\.webp)$/,muss:['spiel.json','leitung.json'],ordner:['bilder','plaene'],unter:''},
   'schatten-berlin-karten':{passt:/^(?:karten\.json|(?:karten|tueren)\/[\w-]+\.webp)$/,muss:['karten.json'],ordner:['karten','tueren'],unter:'/karten',format:7},
