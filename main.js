@@ -66,7 +66,7 @@ async function lade(datei,sag){
 /* ---------- Fenster ---------- */
 class Karte extends ApplicationV2{
   static DEFAULT_OPTIONS={id:ID,window:{title:'Schatten-Berlin 2080',icon:'fa-solid fa-city',resizable:true},position:{width:1200,height:800}};
-  bruecke=null;
+  bruecke=null;stand=null;
   get rahmen(){return this.element?.querySelector('iframe')}
   // Spieler laden nur die Datei ohne Geheimnisse
   async _renderHTML(){
@@ -77,15 +77,16 @@ class Karte extends ApplicationV2{
   _replaceHTML({P,daten},inhalt){
     if(this.rahmen)return; // einmal geladen, bleibt sie, wie sie ist
     const i=inhalt.ownerDocument.createElement('iframe'), skript=f=>`<script src="${ORT}karte/${f}"><\/script>`;
-    this.bruecke={spiel:!game.user.isGM,vor:`${game.world.id}.`,use:async n=>n==='db'?speicher:null,paket:P?.stand??null,daten,lade,figuren:FIGUREN.fuerKarte,szenen:game.user.isGM?SZENEN.fuerKarte:null,runde:RUNDE.fuerKarte,kopf:k=>{COMMLINK.kopf(k);HEIM.bald();POST.bald()}};
+    this.bruecke={spiel:!game.user.isGM,vor:`${game.world.id}.`,use:async n=>n==='db'?speicher:null,paket:P?.stand??null,start:this.stand,daten,lade,figuren:FIGUREN.fuerKarte,szenen:game.user.isGM?SZENEN.fuerKarte:null,runde:RUNDE.fuerKarte,kopf:k=>{COMMLINK.kopf(k);HEIM.bald();POST.bald()}};
     const vor=this.element.classList.contains('sb-commlink');
     i.title='Karte von Berlin 2080';i.sbBruecke=this.bruecke;
     i.sbBilder=new Proxy({},{get:(_,f)=>typeof f==='string'&&P?adresse(P.dateien[f.includes('/')?f:'bilder/'+f]??''):undefined});
     i.srcdoc=SEITE.replaceAll('{{ORT}}',`${ORT}karte/`).replace('{{SKRIPTE}}',()=>'<script>window.BRUECKE=frameElement.sbBruecke;window.BILDER=frameElement.sbBilder<\/script>'+SKRIPTE.map(skript).join(''));
     inhalt.replaceChildren(i);HEIM.haenge(inhalt);POST.haenge(inhalt);COMMLINK.haenge(inhalt);if(vor)COMMLINK.schalteEin(inhalt);
   }
-  // Nach einem neuen Paket: dieselbe Karte noch einmal, jetzt mit Texten
-  async neu(){this.sichern();hoerer.clear();FIGUREN.leeren();SZENEN.leeren();RUNDE.leeren();this.rahmen?.remove();await this.render({force:true})}
+  // Nach einem neuen Paket: dieselbe Karte noch einmal, jetzt mit Texten. Ansicht (Spiel oder Leitung) und Seite bleiben.
+  // Bei mehreren Paketen kurz nacheinander ist die Karte dazwischen noch nicht fertig, dann gilt der zuletzt gemerkte Stand.
+  async neu(){this.sichern();try{this.stand=this.bruecke?.stand?.()??this.stand}catch{}hoerer.clear();FIGUREN.leeren();SZENEN.leeren();RUNDE.leeren();this.rahmen?.remove();await this.render({force:true})}
   sichern(){try{this.bruecke?.sichern?.()}catch{}}
   async _onFirstRender(...a){
     await super._onFirstRender?.(...a);const E=this.element, W=E.ownerDocument.defaultView;COMMLINK.baue(this);POST.baue(this);HEIM.baue(this);

@@ -90,7 +90,7 @@ if(BRUECKE?.kopf){document.body.classList.add('ohnekopf');BRUECKE.klick=w=>{cons
 /* ---------- Ansicht ---------- */
 // Mit ?spiel in der Adresse gibt es nur die Spielansicht. Sonst merkt sich jedes Fenster seine eigene.
 const NUR_SPIEL=BRUECKE?.spiel??new URLSearchParams(location.search).has('spiel');
-const V={modus:'spiel',ebene:lies('sb-ebene','status'),aus:new Set(lies('sb-aus',[])),q:'',kat:''};
+const V={modus:!NUR_SPIEL&&BRUECKE?.start?.modus==='leit'?'leit':'spiel',ebene:lies('sb-ebene','status'),aus:new Set(lies('sb-aus',[])),q:'',kat:''};
 if(!['status','macht','si','astral'].includes(V.ebene))V.ebene='status';
 const leit=()=>V.modus==='leit';
 
@@ -647,8 +647,9 @@ function paketKarte(){
 bauKarte();paketKarte();
 for(const g of[...BZ,...Object.keys(ZONEN)]){const r=kasten[g]=eb[g].getBBox();groesse[g]=r.width*r.height}
 filter();$('farben').open=platz.matches;
-stelle=history.state?.stelle??0;pfad[stelle]=ausAdresse()??START;if(history.state?.plan)history.back();else setzVerlauf('replaceState',{stelle});
+stelle=history.state?.stelle??0;pfad[stelle]=ausAdresse()??(BRUECKE?.start&&gueltig(BRUECKE.start.seite)?BRUECKE.start.seite:START);if(history.state?.plan)history.back();else setzVerlauf('replaceState',{stelle});
 falten(true);setzSicht(GEO.w/2,GEO.h/2,99);zeichne(true);if(hier()!==START){zeigAufKarte(hier());schild(hier())}laden();
+if(BRUECKE){if(BRUECKE.start&&!BRUECKE.start.zu)falten(false);BRUECKE.stand=()=>({modus:V.modus,seite:hier(),zu:document.body.classList.contains('zu')})} // fragt das Modul ab, bevor es die Karte nach einem neuen Paket neu lädt
 let breit=0;new ResizeObserver(()=>{const m=mass();if(m.w<10||(m.w===breit&&!sicht))return;const voll=sicht.w>=GEO.w*.98||sicht.h>=GEO.h*.98;breit=m.w;voll?setzSicht(GEO.w/2,GEO.h/2,99):setzSicht(sicht.cx,sicht.cy,sicht.z)}).observe($('karte'));
 document.fonts?.ready.then(beschriften);
 // Erst steht die Karte, dann geht das Licht an. Danach wechseln alle paar Sekunden ein paar Fenster.
