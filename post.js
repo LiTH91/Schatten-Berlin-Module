@@ -3,7 +3,7 @@
 // So gelten Foundrys eigene Rechte: Spieler ändern nur ihre Flaggen, der GM kann allen schreiben. Die Welt speichert mit, ein eigener Sender ist nicht nötig.
 // Schreiben sich zwei Spieler, steht jede Hälfte beim Absender (Kennung u-<Benutzer>), gelesen werden beide zusammen.
 // Wer kein Netz hat, bekommt nichts und schickt nichts: Solche Zeilen tragen w und warten, bis die Figur wieder Empfang hat. da=Zeit der letzten, die schon durch ist.
-import {klage as sageFehler} from './klartext.js';
+import {klage as sageFehler,eigeneTasten,rein} from './klartext.js';
 import {gruppen} from './gruppen.js';
 import {nummern} from './nummern.js';
 import {zeit,stelleUhr,folge} from './uhr.js';
@@ -13,7 +13,7 @@ const RISS={abgerissen:'Die Verbindung ist abgerissen'}, SYS={ein:{...RISS,verpa
 
 export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung}){
   const gm=()=>game.user.isGM, zufall=()=>foundry.utils.randomID(8);
-  const name=u=>u.character?.name??u.name, spieler=()=>game.users.filter(u=>!u.isGM);
+  const name=u=>figur(u)?.name??u.name, bildFigur=u=>u?figur(u)?.img:undefined, spieler=()=>game.users.filter(u=>!u.isGM);
   const bild=p=>{try{const u=p?new URL(p,document.baseURI):null;return u&&/^https?:$/.test(u.protocol)?u.href:''}catch{return''}};
   const tag=d=>{const t=new Date(d+'T12:00');return isNaN(t)?'':t.toLocaleDateString('de-DE',{day:'numeric',month:'long'})};
   const el=(d,art,klasse,text)=>{const e=d.createElement(art);if(klasse)e.className=klasse;if(text!=null)e.textContent=text;return e};
@@ -38,7 +38,7 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung}){
       }))}
     else{
       const F=flagge(ich,'faeden');for(const[k,f]of Object.entries(F))if(f&&!k.startsWith('u-'))dazu(k,ich,k,GR.alias(k,f.n),f.b,'',zeilen(f,'ich',ich).filter(m=>m.art==='ich'||!m.wartet));
-      for(const o of spieler())if(o.id!==ich.id){const k='u-'+o.id;dazu(k,ich,k,GR.alias(k,name(o)),o.character?.img,'',einmal([...zeilen(F[k],'ich',ich),...zeilen(flagge(o,'faeden')['u-'+ich.id],'',ich,o).filter(m=>!m.wartet).map(m=>m.art==='sys'?m:({...m,art:'er',neu:true}))]),o)}
+      for(const o of spieler())if(o.id!==ich.id){const k='u-'+o.id;dazu(k,ich,k,GR.alias(k,name(o)),bildFigur(o),'',einmal([...zeilen(F[k],'ich',ich),...zeilen(flagge(o,'faeden')['u-'+ich.id],'',ich,o).filter(m=>!m.wartet).map(m=>m.art==='sys'?m:({...m,art:'er',neu:true}))]),o)}
     }
     L.push(...GR.faeden());return L.sort((a,b)=>b.z-a.z);
   }
@@ -46,14 +46,14 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung}){
   // Connections aus dem Bogen und Nummern, die der GM freigegeben hat
   const bekannte=u=>{const C=connections(figur(u)), K=new Set(C.map(c=>kennung(c.n)));return[...C,...NR.frei(u).filter(x=>!K.has(x.k)).map(x=>({n:x.n,b:'',was:x.was,einfluss:0,treue:0,nummer:true}))]};
   // Wen ein Spieler anschreiben kann, ohne dass es schon einen Verlauf gibt
-  const kontakte=da=>[...bekannte(game.user).map(c=>({id:kennung(c.n),k:kennung(c.n),u:game.user,...c,n:GR.alias(kennung(c.n),c.n)})),...spieler().filter(o=>o.id!==game.user.id).map(o=>({id:'u-'+o.id,k:'u-'+o.id,u:game.user,n:GR.alias('u-'+o.id,name(o)),b:o.character?.img,was:'Team',o}))].filter((c,i,A)=>!da.has(c.id)&&A.findIndex(x=>x.id===c.id)===i).map(c=>({...c,Z:[],offen:0,z:0,zu:''}));
+  const kontakte=da=>[...bekannte(game.user).map(c=>({id:kennung(c.n),k:kennung(c.n),u:game.user,...c,n:GR.alias(kennung(c.n),c.n)})),...spieler().filter(o=>o.id!==game.user.id).map(o=>({id:'u-'+o.id,k:'u-'+o.id,u:game.user,n:GR.alias('u-'+o.id,name(o)),b:bildFigur(o),was:'Team',o}))].filter((c,i,A)=>!da.has(c.id)&&A.findIndex(x=>x.id===c.id)===i).map(c=>({...c,Z:[],offen:0,z:0,zu:''}));
 
   /* ---------- Schreiben ---------- */
   const pfad=(k,r)=>`flags.${ID}.faeden.${k}.${r}`, kopf=(k,n,b)=>({[pfad(k,'n')]:n,...b==null?{}:{[pfad(k,'b')]:b}});
   const wirklich=(u,k,n)=>flagge(u,'faeden')[k]?.n??(k.startsWith('u-')?name(game.users.get(k.slice(2))):bekannte(u).find(c=>kennung(c.n)===k)?.n??n);
   const tot=(u,k)=>!gm()&&!!NR.von(u,k)?.tot&&(NR.merkeTot(k),ui.notifications.warn('Kein Anschluss unter dieser Nummer.'),true); // erst beim Versuch merkt es der Spieler
-  async function schreibe(f,t){
-    if(f.g)return GR.sende(f,t.trim().slice(0,TEXT));const{u,k,b,o}=f, n=gm()?f.n:wirklich(u,k,f.n);
+  async function schreibe(f,t,als){
+    if(f.g)return GR.sende(f,t.trim().slice(0,TEXT),als);const{u,k,b,o}=f, n=gm()?f.n:wirklich(u,k,f.n);
     t=t.trim().slice(0,TEXT);if(!t||tot(u,k))return false;const z=Math.max(zeit(),1+Math.max(0,...(f.Z??zeilen(flagge(u,'faeden')[k])).map(m=>m.z))); // Neues steht immer unten, auch wenn die Uhren zweier Rechner etwas auseinandergehen
     await u.update({...kopf(k,n,b),...NR.stimmt(u,k),[pfad(k,'m.'+zufall())]:{v:gm()?'er':'ich',t,d:game.settings.get(ID,'datum'),z,...netz(u).da&&(!o||netz(o).da)?{}:{w:1}}});
     const M=folge(flagge(u,'faeden')[k]?.m).sort((a,b)=>a[1].z-b[1].z); // sehr lange Verläufe verlieren vorn, was am ältesten ist
@@ -66,11 +66,11 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung}){
   const lebt=r=>!!r?.id&&(r.s==='klingelt'?zeit()-r.z<ALT:r.s==='an'&&zeit()-r.z<LANGE);
   async function rufe(f){
     if(f.g||f.o)return GR.rufe(f);const{u,k,b}=f, n=gm()?f.n:wirklich(u,k,f.n);if(!gm()&&GR.imAnruf()){ui.notifications.warn('Du bist schon in einem Anruf.');return false}
-    const r=flagge(u,'ruf');if(lebt(r)){ui.notifications.warn(gm()?`${name(u)} ist schon in einem Anruf.`:'Du bist schon in einem Anruf.');return false}
+    const r=flagge(u,'ruf');if(lebt(r)){ui.notifications.warn(gm()?`${rein(name(u))} ist schon in einem Anruf.`:'Du bist schon in einem Anruf.');return false}
     if(!gm()&&!netz(u).da){ui.notifications.warn('Du hast hier kein Netz.');return false}
     if(tot(u,k))return false;const neu={id:zufall(),k,r:gm()?'ein':'aus',s:'klingelt',z:zeit(),nein:0};
-    if(gm()&&!netz(u).da){await u.update({...kopf(k,n,b),...NR.stimmt(u,k),...vermerk(neu,'verpasst',true)});ui.notifications.info(`${name(u)} hat kein Netz und sieht den Anruf als verpasst, sobald wieder Empfang da ist.`);return true}
-    if(gm()&&u.active===false){await u.update({...kopf(k,n,b),...NR.stimmt(u,k),...vermerk(neu,'verpasst')});ui.notifications.info(`${name(u)} ist nicht da und sieht den Anruf später als verpasst.`);return true}
+    if(gm()&&!netz(u).da){await u.update({...kopf(k,n,b),...NR.stimmt(u,k),...vermerk(neu,'verpasst',true)});ui.notifications.info(`${rein(name(u))} hat kein Netz und sieht den Anruf als verpasst, sobald wieder Empfang da ist.`);return true}
+    if(gm()&&u.active===false){await u.update({...kopf(k,n,b),...NR.stimmt(u,k),...vermerk(neu,'verpasst')});ui.notifications.info(`${rein(name(u))} ist nicht da und sieht den Anruf später als verpasst.`);return true}
     await u.update({...kopf(k,n,b),...NR.stimmt(u,k),[`flags.${ID}.ruf`]:neu});return true;
   }
   // Die Zeile im Verlauf trägt die Kennung des Anrufs: Reagieren zwei zugleich, entsteht trotzdem nur eine
@@ -79,11 +79,12 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung}){
     const r=flagge(u,'ruf');if(r.id!==id||!['klingelt','an'].includes(r.s)||r.s===s)return;if(s==='an'&&!gm()&&GR.imAnruf()){ui.notifications.warn('Du bist schon in einem Anruf. Leg erst auf.');return}
     // Geht der GM nicht ran, klingelt es beim Spieler bis zum Ende weiter. Sonst verriete die Dauer, dass jemand nicht wollte.
     if(gm()&&r.r==='aus'&&s==='abgelehnt')return u.update({[`flags.${ID}.ruf.nein`]:1});if(s==='verpasst'&&r.nein)return u.update({[`flags.${ID}.ruf.s`]:s,...vermerk(r,'abgelehnt')});
-    await u.update({[`flags.${ID}.ruf.s`]:s,...s==='an'?NR.stimmt(u,r.k):vermerk(r,s)});
+    await u.update({[`flags.${ID}.ruf.s`]:s,...s==='an'?NR.stimmt(u,r.k):flagge(u,'faeden')[r.k]?vermerk(r,s):{}}); // hat der GM den Verlauf inzwischen gelöscht, entsteht er dafür nicht neu
   }
 
   /* ---------- Meldungen über Foundry, auch bei geschlossener Karte ---------- */
-  let ac=null, takt=null;const uhren=new Map(), karten=new Map();let zettel=null, zettelUhr=0;
+  let ac=null, takt=null;const uhren=new Map(), karten=new Map();let geklickt=['',0]; // Ein Doppelklick auf „Annehmen“ soll nicht gleich wieder auflegen
+  let zettel=null, zettelUhr=0;
   function ton(lang){
     try{if(!game.settings.get(ID,'ton'))return;ac??=new AudioContext();if(ac.state==='suspended')ac.resume().catch(()=>{});
       let laut=.5;try{laut=game.settings.get('core','globalInterfaceVolume')??.5}catch{}
@@ -91,7 +92,7 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung}){
     }catch(e){console.warn(ID,e)}
   }
   function ecke(){
-    let E=document.getElementById('sb-meldung');if(!E){E=el(document,'div');E.id='sb-meldung';E.setAttribute('role','status');document.body.append(E)}
+    let E=document.getElementById('sb-meldung');if(!E){E=el(document,'div');E.id='sb-meldung';eigeneTasten(E);E.setAttribute('role','status');document.body.append(E)}
     const s=document.getElementById('sidebar')?.getBoundingClientRect(), r=s&&s.width&&s.left>innerWidth/2?innerWidth-s.left+12:12;E.style.right=(innerWidth-r<340?12:r)+'px';E.style.setProperty('--sb-akz',farbe());platz(E);return E;
   }
   function platz(E=document.getElementById('sb-meldung')){
@@ -103,7 +104,7 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung}){
   // Beim GM steht vorn, wer schreibt, also die Figur, und dahinter, an welchen seiner Absender
   function melde(f,text){
     const zu=gm()&&!leitung(), von=f?.zu||f?.n||'Nachrichten', klein=f?.zu&&!zu&&!f.seite?`an ${f.n}`:'';if((zu||f?.g&&gm()&&!leitung())&&f)text=f.seite?'Neue Nummer':'Neue Nachricht'; // in „Spiel“ schauen beim GM vielleicht alle zu
-    zettelWeg();const d=document, b=zettel=knopf(d,'sb-zettel','',()=>{zettelWeg();zeige(f?.seite?null:f?.id,f?.seite)}), t=el(d,'span');t.append(el(d,'b','',von),...klein?[el(d,'small','',klein)]:[],el(d,'span','sb-text',text));b.append(f?.g?GR.zeichen(d):kachel(d,von,f?.zu?f.u.character?.img:f?.b),t);
+    zettelWeg();const d=document, b=zettel=knopf(d,'sb-zettel','',()=>{zettelWeg();zeige(f?.seite?null:f?.id,f?.seite)}), t=el(d,'span');t.append(el(d,'b','',von),...klein?[el(d,'small','',klein)]:[],el(d,'span','sb-text',text));b.append(f?.g?GR.zeichen(d):kachel(d,von,f?.zu?bildFigur(f.u):f?.b),t);
     if(!gm()&&!game.settings.get(ID,'spieler'))b.classList.add('sb-ganz');ecke().append(b);const warte=()=>{clearTimeout(zettelUhr);zettelUhr=setTimeout(zettelWeg,9000)};b.addEventListener('pointerenter',()=>clearTimeout(zettelUhr));b.addEventListener('pointerleave',warte);warte();
   }
   function anrufe(L){
@@ -111,15 +112,17 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung}){
     for(const u of gm()?spieler():[game.user]){
       const r=flagge(u,'ruf');if(!lebt(r)||gm()&&r.s==='klingelt'&&r.r==='aus'&&(r.nein||NR.von(u,r.k)?.ok===false))continue;da.add(u.id);
       const fuerMich=r.s==='klingelt'&&(r.r==='ein')!==gm();laeutet||=fuerMich;
-      const rauscht=r.s==='an'&&netz(u).r>0?', es rauscht':'', alt=karten.get(u.id), stand=r.id+r.s+rauscht;if(alt?.stand===stand)continue;
+      const rauscht=r.s==='an'&&netz(u).r>0?', es rauscht':'', weg=gm()&&r.s==='an'&&u.active===false, alt=karten.get(u.id), stand=r.id+r.s+rauscht+weg;if(alt?.stand===stand)continue;
       alt?.e.remove();clearTimeout(uhren.get(u.id));
-      const f=flagge(u,'faeden')[r.k]??{}, n=u===game.user?GR.alias(r.k,String(f.n??'Unbekannt').slice(0,NAME)):String(f.n??'Unbekannt').slice(0,NAME), wer=name(u), d=document, e=el(d,'div','sb-ruf'+(fuerMich?' sb-laeutet':'')), o=el(d,'div','sb-wer'), t=el(d,'div'), tu=s=>()=>stelle(u,r.id,s).catch(klage);
+      const f=flagge(u,'faeden')[r.k]??{}, n=u===game.user?GR.alias(r.k,String(f.n??'Unbekannt').slice(0,NAME)):String(f.n??'Unbekannt').slice(0,NAME), wer=name(u), d=document, e=el(d,'div','sb-ruf'+(fuerMich?' sb-laeutet':'')), o=el(d,'div','sb-wer'), t=el(d,'div'), tu=s=>()=>{const eben=geklickt[0]===r.id&&Date.now()-geklickt[1]<500;geklickt=[r.id,Date.now()];if(!eben)stelle(u,r.id,s).catch(klage)};
       const[a,b]=r.s==='an'?[n,(gm()?`im Gespräch mit ${wer}`:'im Gespräch')+rauscht]:gm()?(r.r==='aus'?[wer,`ruft ${n} an`]:[n,`klingelt bei ${wer}`]):[n,r.r==='ein'?'ruft an':'es klingelt'];
-      t.append(el(d,'b','',a),el(d,'span','',b));o.append(gm()&&r.r==='aus'&&r.s!=='an'?kachel(d,wer,u.character?.img):kachel(d,n,f.b),t);e.append(o);
+      t.append(el(d,'b','',a),el(d,'span','',b));o.append(gm()&&r.r==='aus'&&r.s!=='an'?kachel(d,wer,bildFigur(u)):kachel(d,n,f.b),t);e.append(o);
       const w=el(d,'div','sb-wahl2');w.append(...fuerMich?[knopf(d,'sb-ja','Annehmen',tu('an')),knopf(d,'sb-nein',gm()?'Nicht rangehen':'Ablehnen',tu('abgelehnt'))]:[knopf(d,'sb-nein','Auflegen',tu(r.s==='an'?'beendet':'verpasst'))]);e.append(w);
       ecke().prepend(e);karten.set(u.id,{e,stand});
       // Geht niemand ran, legt der Browser des Spielers auf. Ist der weg, übernimmt etwas später der GM.
       if(r.s==='klingelt')uhren.set(u.id,setTimeout(()=>{stelle(u,r.id,'verpasst').catch(x=>console.error(ID,x))},KLINGELN+(gm()?5000:0)));
+      // Hat der Spieler das Spiel verlassen, endet auch das Gespräch. Neu laden darf er zwischendurch.
+      else if(weg&&game.users.activeGM===game.user)uhren.set(u.id,setTimeout(()=>{if(u.active===false)stelle(u,r.id,'beendet').catch(x=>console.error(ID,x))},15000));
     }
     for(const[id,k]of karten)if(!da.has(id)){k.e.remove();clearTimeout(uhren.get(id));karten.delete(id);uhren.delete(id)}
     if(GR.zeige(L))laeutet=true;
@@ -145,7 +148,7 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung}){
   }
   const bald=()=>{if(!wartet){wartet=true;queueMicrotask(sieh)}};
 
-  const GR=gruppen(ID,{zeit,gm,name,spieler,netz,figur,connections:()=>bekannte(game.user),kennung,flagge,stumm,el,knopf,kachel,ecke,ton,klage,leitung,rueck:d=>rueck(d),bald:()=>bald(),platz:()=>platz(),stimmt:(u,k)=>NR.stimmt(u,k),besetzt:()=>(r=>lebt(r)&&(r.s==='an'||r.r==='aus'))(flagge(game.user,'ruf')),vorschlaege:()=>vorschlaege(),bekannte:u=>bekannte(u),NAME,TEXT});
+  const GR=gruppen(ID,{zeit,gm,name,bildFigur,spieler,netz,figur,connections:()=>bekannte(game.user),kennung,flagge,stumm,el,knopf,kachel,ecke,ton,klage,leitung,rueck:d=>rueck(d),bald:()=>bald(),platz:()=>platz(),stimmt:(u,k)=>NR.stimmt(u,k),besetzt:()=>(r=>lebt(r)&&(r.s==='an'||r.r==='aus'))(flagge(game.user,'ruf')),vorschlaege:()=>vorschlaege(),bekannte:u=>bekannte(u),NAME,TEXT});
   const zweimal=(b,fn,frage)=>{if(b.dataset.sicher)return Date.now()-b.dataset.sicher>400?fn():undefined;const t=b.textContent;b.dataset.sicher=Date.now();b.textContent=frage;setTimeout(()=>{delete b.dataset.sicher;b.textContent=t},3500)};
   const NR=nummern(ID,{zeit,gm,name,spieler,kennung,flagge,el,knopf,zweimal,klage,NAME,imBogen:(u,k)=>connections(figur(u)).some(c=>kennung(c.n)===k),vorhanden:k=>connections(figur(game.user)).some(c=>kennung(c.n)===k)||!!flagge(game.user,'faeden')[k]?.n,gelesen:x=>game.user.update({[`flags.${ID}.gelesen.${x.u.id}_${x.k}`]:zeit()})});
   // Neue Nummern beim GM melden
@@ -156,7 +159,8 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung}){
   }
 
   /* ---------- Ansicht im Commlink ---------- */
-  let B=null, wahl=null, liste='', sicht='liste', direkt=false, mitgl=false;const entwurf=new Map();
+  const WARTE=20000; // so lange wartet das Senden auf die Bestätigung des Servers
+  let B=null, wahl=null, liste='', sicht='liste', direkt=false, mitgl=false;const entwurf=new Map();let ausgang=Promise.resolve(), neuEntwurf=null; // ausgang: Nachrichten gehen in der Reihenfolge raus, in der sie abgeschickt wurden
   const istEng=()=>B.E.clientWidth<ENG&&B.app.element?.dataset.ui!=='hermes_ikon'; // die Bögen des Hermes stehen über dem Verlauf und passen immer daneben
   const imVerlauf=()=>!B.eng||sicht==='verlauf';
   // Gesehen ist eine Nachricht erst, wenn der Verlauf unten steht, der Browser-Tab vorn ist und kein anderes Fenster darüber liegt
@@ -179,7 +183,7 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung}){
   function malen(L){
     if(!B)return;const n=L.reduce((s,f)=>s+f.offen,0);B.zahl.textContent=n>99?'99+':n;B.zahl.hidden=!n;B.knopf.setAttribute('aria-label',n?`Nachrichten, ${n} neu`:'Nachrichten');
     if(B.E.hidden)return;const eng=istEng();if(eng!==B.eng){B.eng=eng;B.E.toggleAttribute('data-eng',eng)}B.E.dataset.sicht=sicht;const d=B.E.ownerDocument, da=new Set(L.map(f=>f.id)), A=gm()?L:[...L,...kontakte(da)];
-    if(wahl!=='neu'&&wahl!=='gneu'&&!A.some(f=>f.id===wahl)){wahl=L[0]?.id??(gm()?'neu':A[0]?.id??null);if(eng)B.E.dataset.sicht=sicht='liste'}
+    if(wahl!=='neu'&&wahl!=='gneu'&&!A.some(f=>f.id===wahl)){const alt=wahl, tippt=d.activeElement===B.feld;if(alt)entwurf.set(alt,B.feld.value);wahl=L[0]?.id??(gm()?'neu':A[0]?.id??null);B.feld.value=entwurf.get(wahl)??'';B.stand=B.fuer='';if(tippt)B.verlauf.focus({preventScroll:true});if(eng)B.E.dataset.sicht=sicht='liste'} // der Verlauf ist weg: Was dafür getippt war, darf nicht an den nächsten gehen
     const f=A.find(f=>f.id===wahl);B.neu.hidden=wahl!=='neu';B.faden.hidden=!f;if(f?.offen&&gesehen(f)){lese(f);f.offen=0}
     const s=JSON.stringify([wahl,eng,A.map(f=>[f.id,f.n,f.b,f.zu,f.offen,f.Z.at(-1)?.t,f.Z.at(-1)?.wer,f.was,leitung(),f.g&&GR.kurz(f)])]);
     if(s!==liste){liste=s;const oben=B.liste.scrollTop, fokus=B.liste.contains(d.activeElement)?d.activeElement.dataset.id:null;
@@ -216,9 +220,10 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung}){
   async function ab(ruf){
     const E=B.neu.elements, n=E.als.value.trim().replace(/\s+/g,' ').slice(0,NAME), U=[...B.an.querySelectorAll(':checked')].map(i=>game.users.get(i.value)).filter(Boolean), t=E.text.value;
     const fehlt=!n?'Von wem kommt es? Trag bei „Als“ einen Namen ein.':!U.length?'Wähle aus, bei wem es ankommt.':!ruf&&!t.trim()?'Die Nachricht ist noch leer.':'';if(fehlt){ui.notifications.warn(fehlt);return}
-    const k=kennung(n);let raus=0;for(const u of U)if(await(ruf?rufe({u,k,n,b:bildJetzt}):schreibe({u,k,n,b:bildJetzt},t)))raus++;
-    if(!raus)return;if(spieler().length>1)for(const i of B.an.querySelectorAll('input'))i.checked=false; // die nächste Nachricht soll nicht aus Versehen an dieselben gehen
-    if(!ruf){E.text.value='';const liste=U=>new Intl.ListFormat('de').format(U.map(name)), da=U.filter(u=>netz(u).da), ohne=U.filter(u=>!netz(u).da);ui.notifications.info([da.length?`Die Nachricht ist raus an ${liste(da)}.`:'',ohne.length?`Sie wartet bei ${liste(ohne)}, bis dort wieder Netz ist.`:''].filter(Boolean).join(' '))}
+    const k=kennung(n), F=B, H=[...B.an.querySelectorAll('input')], allein=spieler().length<2;let raus=0;for(const u of U)if(await(ruf?rufe({u,k,n,b:bildJetzt}):schreibe({u,k,n,b:bildJetzt},t)))raus++;
+    if(!raus)return;if(!ruf&&F!==B&&(B?B.neu.elements.text.value===t:neuEntwurf?.text===t)){if(B){B.neu.elements.text.value='';if(!allein)for(const i of B.an.querySelectorAll('input'))i.checked=false}else neuEntwurf=null} // das Fenster ging beim Senden zu: Das Gesendete soll nicht als Entwurf wiederkommen
+    if(!allein)for(const i of H)i.checked=false; // die nächste Nachricht soll nicht aus Versehen an dieselben gehen
+    if(!ruf){E.text.value='';const liste=U=>new Intl.ListFormat('de').format(U.map(u=>rein(name(u)))), da=U.filter(u=>netz(u).da), ohne=U.filter(u=>!netz(u).da);ui.notifications.info([da.length?`Die Nachricht ist raus an ${liste(da)}.`:'',ohne.length?`Sie wartet bei ${liste(ohne)}, bis dort wieder Netz ist.`:''].filter(Boolean).join(' '))}
   }
   const ganzUnten=()=>{if(B?.unten&&!B.E.hidden)B.verlauf.scrollTop=B.verlauf.scrollHeight};
   const uebersicht=()=>{sicht='liste';if(B)male()};
@@ -226,7 +231,7 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung}){
   async function zeige(id,seite){try{await oeffnen();if(!B)return;if(id)waehle(id);gehe(seite??'post')}catch(e){console.error(ID,e)}}
   // Für die App „Kontakte“: beim Spieler alle, die er erreichen kann, beim GM die Connections je Spieler
   function adressen(){
-    if(gm())return spieler().map(u=>({u,n:name(u),b:u.character?.img,L:bekannte(u).filter(c=>!c.nummer).map(c=>({...c,genannt:GR.vonGM(u,kennung(c.n))}))}));
+    if(gm())return spieler().map(u=>({u,n:name(u),b:bildFigur(u),L:bekannte(u).filter(c=>!c.nummer).map(c=>({...c,genannt:GR.vonGM(u,kennung(c.n))}))}));
     const L=faeden().filter(f=>!f.g), C=new Map(bekannte(game.user).map(c=>[kennung(c.n),c])), alle=[...L,...kontakte(new Set(L.map(f=>f.id)))].map(f=>({id:f.id,n:f.n,b:f.b,o:f.o,offen:f.offen,...C.get(f.k)??{},n:f.n,k:f.k,echt:f.o?name(f.o):wirklich(f.u,f.k,f.n),art:f.o?'runde':C.get(f.k)?.nummer?'nummer':C.has(f.k)?'connection':'andere'}));
     return alle.sort((a,b)=>a.n.localeCompare(b.n,'de'));
   }
@@ -242,14 +247,21 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung}){
     const L=app.element?.querySelector('.sb-leiste');if(!L)return;const d=L.ownerDocument, E=el(d,'div','sb-post');E.hidden=true;E.innerHTML=FORM;liste='';
     const b=knopf(d,'sb-tab sb-postknopf','',()=>{uebersicht();gehe('post')}), zahl=el(d,'span','sb-zahl');zahl.hidden=true; // heim.js hängt ihn in die Leiste unten und gibt ihm Bild und Namen
     const $=q=>E.querySelector(q);B={app,E,knopf:b,zahl,liste:$('.sb-liste'),faden:$('.sb-faden'),fk:$('.sb-fk'),verlauf:$('.sb-verlauf'),antwort:$('.sb-antwort'),feld:$('.sb-antwort textarea'),neu:$('.sb-neu'),gneu:$('.sb-gneu'),mitgl:$('.sb-mitgl'),alszeile:$('.sb-alszeile'),an:$('.sb-an'),probe:$('.sb-probe'),leer:$('.sb-leer'),stand:'',fuer:'',eng:false};$('.sb-neukopf').prepend(rueck(d));
-    const sende=async()=>{const f=suche(), t=B.feld.value;if(!f||gm()&&f.o||!t.trim()||B.faden.dataset.geht)return;const F=B.faden;F.dataset.geht='1';try{if(await schreibe(f,t)){entwurf.delete(f.id);if(B&&wahl===f.id&&B.feld.value===t){B.feld.value='';hoch()}}}catch(e){klage(e)}finally{delete F.dataset.geht}};
-    $('.sb-antwort').addEventListener('submit',e=>{e.preventDefault();sende()});B.feld.addEventListener('input',hoch);B.feld.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sende()}});
+    // Das Feld ist sofort leer, damit niemand beim Weitertippen das Gesendete noch einmal schickt. Klappt es nicht, kommt der Text zurück.
+    const zurueck=(id,t)=>{const mit=x=>x?.trim()?t+'\n'+x:t;if(B&&wahl===id){B.feld.value=mit(B.feld.value);hoch()}else entwurf.set(id,mit(entwurf.get(id)))};
+    const sende=()=>{const f=suche(), t=B.feld.value;if(!f||gm()&&f.o||!t.trim())return;B.feld.value='';entwurf.delete(f.id);hoch();
+      const wer=f.g&&gm()?GR.als(f):null; // gilt beim Absenden, auch wenn der GM danach umstellt
+      ausgang=ausgang.then(()=>{let uhr;const weg=(async()=>{let ok=false;try{ok=await schreibe(faeden().find(x=>x.id===f.id)??f,t,wer)}catch(e){klage(e)}clearTimeout(uhr);if(!ok)zurueck(f.id,t)})();
+        // Reißt die Verbindung ab, meldet sich Foundry unter Umständen nie. Dann soll das Nächste nicht ewig warten, und der Text darf nicht still verschwinden.
+        return Promise.race([weg,new Promise(ja=>{uhr=setTimeout(()=>{ui.notifications.warn(`Noch nicht bestätigt: „${rein(t)}“. Sieh im Verlauf nach, ob es ankam, bevor du es noch einmal schickst.`,{permanent:true});ja()},WARTE)})])})};
+    $('.sb-antwort').addEventListener('submit',e=>{e.preventDefault();sende()});B.feld.addEventListener('input',hoch);B.feld.addEventListener('paste',e=>{const n=e.clipboardData?.getData('text').length??0, a=B.feld;if(a.value.length-(a.selectionEnd-a.selectionStart)+n>TEXT)ui.notifications.warn(`Eine Nachricht fasst ${TEXT} Zeichen. Der Rest ist abgeschnitten.`)});B.feld.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sende()}});
     // Schrift und Oberfläche ändern die Höhe des Verlaufs nachträglich: Wer unten war, bleibt unten
     const V=B.verlauf;V.addEventListener('scroll',()=>{if(!B)return;const vorher=B.unten;B.unten=V.scrollHeight-V.scrollTop-V.clientHeight<60;if(B.unten&&!vorher)nachsehen()},{passive:true});
     E.addEventListener('pointerenter',nachsehen);new ResizeObserver(ganzUnten).observe(V);new ResizeObserver(()=>{if(B&&!B.E.hidden&&istEng()!==B.eng)male()}).observe(E);
     const F=B.neu;let geht=false;const los=async r=>{if(geht)return;geht=true;try{await ab(r)}catch(e){klage(e)}finally{geht=false}};F.addEventListener('submit',e=>{e.preventDefault();los(false)});F.elements.als.addEventListener('input',()=>{vonHand=false;probe()});F.querySelector('[data-tu=ruf]').addEventListener('click',()=>los(true));
     B.an.addEventListener('change',schonDa);F.querySelector('[data-tu=ohne]').addEventListener('click',()=>{vonHand=true;bildJetzt='';probe()});
     F.querySelector('[data-tu=bild]').addEventListener('click',()=>{const FP=foundry.applications.apps.FilePicker.implementation;new FP({type:'image',current:bildJetzt||`worlds/${game.world.id}`,callback:p=>{vonHand=true;bildJetzt=p;if(B)probe()}}).render({force:true})});
+    {const N=neuEntwurf;if(N&&gm()){absender();F.elements.als.value=N.als;F.elements.text.value=N.text;vonHand=N.vonHand;bildJetzt=N.bild;for(const i of B.an.querySelectorAll('input'))i.checked=N.an.includes(i.value);probe()}neuEntwurf=null}
     B.feld.value=entwurf.get(wahl)??'';haenge(app.element.querySelector('.window-content'));male();
   }
   const haenge=I=>{if(B&&I)I.append(B.E)};
@@ -267,5 +279,5 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung}){
     const O=L.filter(f=>f.offen&&!f.still), n=O.reduce((s,f)=>s+f.offen,0);if(n)melde(n===1||O.length===1?O[0]:null,n===1?(m=>O[0].g&&m.wer?`${m.wer}: ${m.t}`:m.t)(O[0].Z.filter(m=>m.neu).at(-1)):`${n} neue Nachrichten`);anrufe(L);GR.start();GR.zustellen(L);anfragen(true);
   }
   const sicher=f=>(...a)=>{try{return f(...a)}catch(e){console.error(ID,e)}}; // eine Störung hier darf weder die Karte noch Foundry aufhalten
-  return{nummern:NR,notiz:GR.notiz,notizfeld:GR.notizfeld,mitFokus:GR.mitFokus,stift:(d,k,alt,neu)=>GR.stift(d,'heim',k,alt,neu),namensfeld:(d,k,alt,neu)=>GR.namensfeld(d,'heim',k,alt,neu),teile:{el,knopf,kachel,tag,name,spieler},reiter:()=>B&&{b:B.knopf,zahl:B.zahl},adressen,ruf,alsConnection,letzte,offen,waehle,uebersicht,raus,schalte,bald,anmelden,start:sicher(start),baue:sicher(baue),haenge,neueLogos:sicher(()=>{if(B&&gm())probe()}),fort(){if(B&&wahl)entwurf.set(wahl,B.feld.value);B=null;sicht='liste'}};
+  return{nummern:NR,notiz:GR.notiz,notizfeld:GR.notizfeld,mitFokus:GR.mitFokus,stift:(d,k,alt,neu)=>GR.stift(d,'heim',k,alt,neu),namensfeld:(d,k,alt,neu)=>GR.namensfeld(d,'heim',k,alt,neu),teile:{el,knopf,kachel,tag,name,spieler},reiter:()=>B&&{b:B.knopf,zahl:B.zahl},adressen,ruf,alsConnection,letzte,offen,waehle,uebersicht,raus,schalte,bald,anmelden,start:sicher(start),baue:sicher(baue),haenge,neueLogos:sicher(()=>{if(B&&gm())probe()}),fort(){if(B&&wahl)entwurf.set(wahl,B.feld.value);if(B&&gm()){const E=B.neu.elements;neuEntwurf={als:E.als.value,text:E.text.value,vonHand,bild:bildJetzt,an:[...B.an.querySelectorAll(':checked')].map(i=>i.value)}}B=null;sicht='liste'}};
 }

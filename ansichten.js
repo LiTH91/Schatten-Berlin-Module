@@ -7,8 +7,9 @@ const NAME={normal:'Normal',astral:'Astral',matrix:'Matrix'}, ZEICHENSATZ={norma
 const MATRIX={an:'Persona',leise:'Schleichfahrt, unentdeckt',entdeckt:'Schleichfahrt, entdeckt',aus:'Kein Signal',drohne:'Drohne oder Gerät'};
 const gilt=(levels,e)=>!e||!levels||[...levels].length===0||[...levels].includes(e);
 
-export function ansichten(ID,{karten}){
+export function ansichten(ID,{karten,gewechselt}){
   let jetzt='normal', lauf=0, boeden=new Map(), figuren=new Map(), marken=new Map(), blatt=null, stand='', szene=null, leiste=null, halt=null;
+  const nimm=art=>{const war=jetzt;jetzt=art;if(war!==art)sicher(()=>gewechselt?.())()}; // astral und in der Matrix sieht niemand durch die Augen der anderen
   const gm=()=>!!game.user?.isGM, flagge=(s=canvas?.scene)=>s?.getFlag(ID,'ansicht')??{}, ebene=()=>canvas?.level?.id??canvas?.level?._id??null, meldung=(t,art='info')=>ui.notifications[art](t);
   const wer=u=>u.character?.id??u.id, kann=(u,art)=>u.isGM||!!game.settings.get(ID,'sicht')?.[wer(u)]?.[art], offen=art=>gm()||!!flagge()[art];
   const sicher=f=>(...a)=>{try{const p=f(...a);p?.catch?.(e=>console.error(ID,e));return p}catch(e){console.error(ID,e)}}; // ein Fehler hier darf Foundry nie aufhalten
@@ -80,13 +81,14 @@ export function ansichten(ID,{karten}){
       if(!canvas?.ready)return;if(!kann(game.user,art))return still||meldung(`Deine Figur hat keine ${NAME[art]}ansicht.`,'warn');
       if(!offen(art))return still||meldung(`Die ${NAME[art]}ansicht dieser Karte ist noch nicht aufgedeckt.`,'warn');
     }
-    const nr=++lauf;jetzt=art;zeigeLeiste();
+    const nr=++lauf;nimm(art);zeigeLeiste();
+    if(art!=='normal'&&!still&&!gm()&&canvas.scene.tokenVision&&![...canvas.scene.tokens].some(t=>!t.hidden&&t.testUserPermission?.(game.user,'OBSERVER')))meldung(`Die ${NAME[art]}ansicht siehst du nur mit deiner eigenen Figur. Hier steht gerade keine.`);
     if(art==='normal')return raeume();
     try{
       const t=await grund(art);if(nr!==lauf||!canvas.ready)return; // inzwischen anders geschaltet oder die Szene gewechselt
       weg(blatt);const d=canvas.dimensions;blatt=aufPrimary(t,0);blatt.position.set(d.sceneX??0,d.sceneY??0);blatt.width=d.sceneWidth??canvas.scene.width;blatt.height=d.sceneHeight??canvas.scene.height;
       lichter(false);alleFiguren();stelle();
-    }catch(e){console.error(ID,e);if(nr!==lauf)return;jetzt='normal';raeume();zeigeLeiste();meldung('Diese Ansicht ließ sich nicht zeichnen. Die Karte bleibt normal.','warn')}
+    }catch(e){console.error(ID,e);if(nr!==lauf)return;nimm('normal');raeume();zeigeLeiste();meldung('Diese Ansicht ließ sich nicht zeichnen. Die Karte bleibt normal.','warn')}
   }
   // Nach jeder Änderung an Rechten oder Szene: wer nicht mehr darf, sieht wieder normal
   function pruefe(){
@@ -116,7 +118,7 @@ export function ansichten(ID,{karten}){
         const an=(tu,was,text,ist,icon)=>`<button type="button" data-tu="${tu}" data-was="${was}" aria-pressed="${ist}"><i class="fa-solid ${icon}"></i> ${text}</button>`, T=(canvas?.tokens?.controlled??[]).map(t=>t.document), t0=T[0], q=t0?.getFlag?.(ID,'sicht')??{};
         const typ=t0?.actor?.type, spieler=game.users.filter(u=>!u.isGM);
         return`${!S?'<p>Öffne zuerst eine Szene.</p>':`<fieldset><legend>Diese Karte</legend>
-<div class="sb-z"><span>Für die Spieler</span>${ARTEN.map(a=>an('auf',a,`${NAME[a]} ${f[a]?'offen':'verdeckt'}`,!!f[a],f[a]?'fa-lock-open':'fa-lock')).join('')}</div>
+<div class="sb-z"><span>Für die Spieler</span>${ARTEN.map(a=>an('auf',a,`${NAME[a]} ${f[a]?'offen':'verdeckt'}`,!!f[a],f[a]?'fa-lock-open':'fa-lock').replace('<button',`<button title="${f[a]?'Klick deckt wieder zu':'Klick deckt für die Spieler auf'}"`)).join('')}</div>
 <div class="sb-z"><span>Nur bei dir</span>${['normal',...ARTEN].map(a=>an('sicht',a,NAME[a],a===jetzt,ZEICHENSATZ[a])).join('')}</div></fieldset>
 <fieldset><legend>Geheimes auf dieser Karte</legend>${(f.zeichen??[]).map(z=>`<div class="sb-z"><span>${ZEICHEN[z.art]?.[0]??'?'} <small>${NAME[ZEICHEN[z.art]?.[1]]??''}</small></span>${an('zeig',z.id,z.offen?'Offen':'Verdeckt',!!z.offen,z.offen?'fa-eye':'fa-eye-slash')}<button type="button" data-tu="rueck" data-was="${z.id}" title="Versetzen" aria-label="Versetzen"><i class="fa-solid fa-up-down-left-right"></i></button><button type="button" data-tu="weg" data-was="${z.id}" title="Löschen" aria-label="Löschen"><i class="fa-solid fa-trash"></i></button></div>`).join('')||'<p>Noch nichts. Geister, Hüter oder IC setzt du hier dazu. Spieler sehen sie erst, wenn du sie einzeln aufdeckst.</p>'}
 <div class="sb-z"><select name="neu">${ARTEN.map(a=>`<optgroup label="${NAME[a]}">${Object.entries(ZEICHEN).filter(([,z])=>z[1]===a).map(([k,z])=>`<option value="${k}">${z[0]}</option>`).join('')}</optgroup>`).join('')}</select><button type="button" data-tu="neu"><i class="fa-solid fa-plus"></i> Auf die Karte setzen</button></div></fieldset>
@@ -164,7 +166,7 @@ export function ansichten(ID,{karten}){
   /* ---------- Anmeldung ---------- */
   Hooks.on('canvasReady',sicher(()=>{
     const s=canvas.scene?.id??null;blatt=null;marken=new Map;vergiss();stand=JSON.stringify(flagge());
-    if(s===szene&&jetzt!=='normal')schalte(jetzt,true);else{lauf++;jetzt='normal'}szene=s;zeigeLeiste();tafel()?.render(); // eine andere Etage derselben Szene behält die Ansicht
+    if(s===szene&&jetzt!=='normal')schalte(jetzt,true);else{lauf++;nimm('normal')}szene=s;zeigeLeiste();tafel()?.render(); // eine andere Etage derselben Szene behält die Ansicht
   }));
   Hooks.on('canvasTearDown',sicher(()=>{lauf++;halt?.();weg(blatt);blatt=null;for(const p of marken.values())weg(p);marken=new Map}));
   Hooks.on('drawToken',sicher(kleide));
@@ -183,6 +185,6 @@ export function ansichten(ID,{karten}){
   Hooks.on('updateUser',sicher((u,d)=>{if('character' in (d??{}))pruefe()}));
   return{
     anmelden:()=>game.settings.register(ID,'sicht',{scope:'world',config:false,type:Object,default:{},onChange:sicher(pruefe)}), // Figur oder Benutzer → {astral, matrix}
-    schalte, async oeffnen(){if(!gm())return meldung('Das Fenster gehört der Spielleitung.','warn');const da=tafel();if(da)return da.close();return new(klasse())().render({force:true})}
+    jetzt:()=>jetzt, schalte, async oeffnen(){if(!gm())return meldung('Das Fenster gehört der Spielleitung.','warn');const da=tafel();if(da)return da.close();return new(klasse())().render({force:true})}
   };
 }

@@ -41,8 +41,8 @@ export function akteure(ID){
       const A=await alle(), D=stand().dateien??{};let n=0;
       for(const a of game.actors){
         const x=A[a.getFlag(ID,'akteur')], neu=x&&D[`akteure/${x.bild}`], alt=src=>neu&&src!==neu&&src?.includes(`/${ID}/akteure/`)&&src.endsWith(`/${x.bild}`), wert={};
-        if(alt(a.img))wert.img=neu;if(alt(a.prototypeToken?.texture?.src))wert['prototypeToken.texture.src']=neu;
-        if(Object.keys(wert).length){await a.update(wert);n++}
+        if(alt(a.img))wert.img=neu;if(alt(a.prototypeToken?.texture?.src))wert['prototypeToken.texture.src']=neu;if(x&&a.prototypeToken?.prependAdjective)wert['prototypeToken.prependAdjective']=false; // sonst hieße der Token „Sad Koch“
+        const bild=wert.img||wert['prototypeToken.texture.src'];if(Object.keys(wert).length){await a.update(wert);if(bild)n++}
       }
       return n;
     },
@@ -53,7 +53,7 @@ export function akteure(ID){
       const daten=neu.map(([id,a])=>{const src=D[`akteure/${a.bild}`];return{
         name:a.gruppe?a.name:`${a.name} (${a.metatyp})`,type:a.typ??'NPC',img:src,folder:O[a.gruppe??''],ownership:{default:0},system:a.system,items:a.items??[],flags:{[ID]:{akteur:id,...(a.items?.length?{ausruestung:true}:{})}},
         // Nicht verknüpft: Jeder Token auf einer Karte hat seinen eigenen Zustand, so geht dieselbe Figur auch mehrmals
-        prototypeToken:{name:a.name,actorLink:false,appendNumber:false,lockRotation:true,disposition:CONST.TOKEN_DISPOSITIONS[a.haltung==='feindlich'?'HOSTILE':'NEUTRAL'],texture:{src,scaleX:a.gross??1,scaleY:a.gross??1}}};
+        prototypeToken:{name:a.name,actorLink:false,appendNumber:false,prependAdjective:false,lockRotation:true,disposition:CONST.TOKEN_DISPOSITIONS[a.haltung==='feindlich'?'HOSTILE':'NEUTRAL'],texture:{src,scaleX:a.gross??1,scaleY:a.gross??1}}};
       });
       return(await getDocumentClass('Actor').createDocuments(daten)).length;
     }

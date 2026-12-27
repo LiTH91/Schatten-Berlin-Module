@@ -98,7 +98,8 @@ addEventListener('pointerup',lass,true);addEventListener('pointercancel',lass,tr
 svg.addEventListener('click',e=>{
   if(klickWeg){klickWeg=false;e.stopPropagation();return}
   if(!mess)return;e.stopPropagation();if(unten&&Math.hypot(e.clientX-unten[0],e.clientY-unten[1])>6)return;
-  if(e.detail>1){mess.fertig=mess.P.length>1;messBild();return}if(mess.fertig)mess=leer();const p=messPunkt(e);if(mess.P.length)mess.W.push(wegVon(mess.P.at(-1),p,e.shiftKey));mess.P.push(p);messBild();
+  if(e.detail>1){mess.fertig=mess.P.length>1;messBild();return}if(mess.fertig)mess=leer();const p=messPunkt(e),l=mess.P.at(-1);if(l&&Math.hypot(p.x-l.x,p.y-l.y)<6*K.sicht.z){mess.fertig=mess.P.length>1;messBild();return} // noch einmal auf den letzten Punkt: fertig, kein Stück von 0 m
+  if(mess.P.length)mess.W.push(wegVon(mess.P.at(-1),p,e.shiftKey));mess.P.push(p);messBild();
 },true);
 svg.addEventListener('dblclick',e=>{if(mess||e.target.closest?.('.fig'))e.stopPropagation()},true);
 

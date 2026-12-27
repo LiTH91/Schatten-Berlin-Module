@@ -10,8 +10,10 @@ import {beleben} from './beleben.js';
 import {commlink} from './commlink.js';
 import {post} from './post.js';
 import {ansichten} from './ansichten.js';
+import {mitsicht} from './mitsicht.js';
 import {empfang} from './empfang.js';
 import {heim} from './heim.js';
+import {eigeneTasten} from './klartext.js';
 
 const ID='schatten-berlin-karte', ORT=new URL('.',import.meta.url).href; // so stimmt der Pfad auch hinter einem Vorsatz oder bei einem Anbieter
 const {ApplicationV2}=foundry.applications.api;
@@ -36,7 +38,7 @@ const speicher={
   doc(pfad){const id=pfad.split('/')[1];return{set:d=>id==='stand'?schreibe(()=>game.settings.set(ID,'datum',d.datum)):notiz(id,d),delete:()=>notiz(id,null)}}
 };
 
-const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), AKTEURE=akteure(ID), BELEBEN=beleben(ID,{karten:KARTEN,akteure:AKTEURE}), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),bildpaket:()=>game.settings.get(ID,'stimmung'),fenster:()=>offen(),stadt:ort=>zeigeOrt(ort)}), RUNDE=runde(ID,schreibe,{folge:(...a)=>SZENEN.folge(...a)}), COMMLINK=commlink(ID,{netz:()=>EMPFANG.lage()}), EMPFANG=empfang(ID,{figur:u=>COMMLINK.figur(u),geraet:u=>COMMLINK.geraet(u)}), POST=post(ID,{leitung:()=>COMMLINK.modus()==='leit',figur:COMMLINK.figur,farbe:COMMLINK.farbe,oeffnen:()=>oeffnen(),netz:u=>EMPFANG.lage(u),gehe:k=>HEIM.zeige(k)}), HEIM=heim(ID,{COMMLINK,EMPFANG,POST,runde:RUNDE.fuerKarte,figuren:FIGUREN.fuerKarte,karte:()=>offen()?.rahmen?.contentWindow?.KARTE,geladen:()=>!!paket()}), ANSICHTEN=ansichten(ID,{karten:KARTEN});
+const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), AKTEURE=akteure(ID), BELEBEN=beleben(ID,{karten:KARTEN,akteure:AKTEURE}), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),bildpaket:()=>game.settings.get(ID,'stimmung'),fenster:()=>offen(),stadt:ort=>zeigeOrt(ort)}), RUNDE=runde(ID,schreibe,{folge:(...a)=>SZENEN.folge(...a)}), COMMLINK=commlink(ID,{netz:()=>EMPFANG.lage()}), EMPFANG=empfang(ID,{figur:u=>COMMLINK.figur(u),geraet:u=>COMMLINK.geraet(u)}), POST=post(ID,{leitung:()=>COMMLINK.modus()==='leit',figur:COMMLINK.figur,farbe:COMMLINK.farbe,oeffnen:()=>oeffnen(),netz:u=>EMPFANG.lage(u),gehe:k=>HEIM.zeige(k)}), HEIM=heim(ID,{COMMLINK,EMPFANG,POST,runde:RUNDE.fuerKarte,figuren:FIGUREN.fuerKarte,karte:()=>offen()?.rahmen?.contentWindow?.KARTE,geladen:()=>!!paket()}), ANSICHTEN=ansichten(ID,{karten:KARTEN,gewechselt:()=>MITSICHT.wechsel()}), MITSICHT=mitsicht(ID,{normal:()=>ANSICHTEN.jetzt()==='normal'});
 
 /* ---------- Paket mit Texten und Bildern. Es liegt bei der Welt, nicht im Modul, und übersteht so jede Aktualisierung. ---------- */
 const paket=()=>{const P=game.settings.get(ID,'paket');return P?.dateien?.['spiel.json']?P:null};
@@ -89,7 +91,7 @@ class Karte extends ApplicationV2{
   async neu(){this.sichern();try{this.stand=this.bruecke?.stand?.()??this.stand}catch{}hoerer.clear();FIGUREN.leeren();SZENEN.leeren();RUNDE.leeren();this.rahmen?.remove();await this.render({force:true})}
   sichern(){try{this.bruecke?.sichern?.()}catch{}}
   async _onFirstRender(...a){
-    await super._onFirstRender?.(...a);const E=this.element, W=E.ownerDocument.defaultView;COMMLINK.baue(this);POST.baue(this);HEIM.baue(this);
+    await super._onFirstRender?.(...a);const E=this.element, W=E.ownerDocument.defaultView;COMMLINK.baue(this);POST.baue(this);HEIM.baue(this);eigeneTasten(E);
     E.addEventListener('pointerdown',e=>{
       if(!e.target.closest('.window-header,.window-resize-handle'))return;
       // „blur“ kommt hier auch von jedem Feld und Knopf im Fenster, der beim Anfassen den Fokus verliert. Nur wenn das ganze Browserfenster ihn verliert, ist das Ziehen vorbei.
@@ -100,11 +102,13 @@ class Karte extends ApplicationV2{
   async close(o){this.sichern();hoerer.clear();FIGUREN.leeren();SZENEN.leeren();RUNDE.leeren();COMMLINK.fort();POST.fort();HEIM.fort();return super.close(o)}
 }
 const offen=()=>foundry.applications.instances.get(ID);
+let oeffnet=null; // solange es aufgeht, kennt Foundry das Fenster noch nicht: Ein zweiter Klick wartet auf dasselbe, statt ein zweites zu bauen
 async function oeffnen(){
+  if(oeffnet)return oeffnet;
   const da=offen();if(da){if(da.minimized)await da.maximize();da.bringToFront?.();return da}
   if(!game.user.isGM&&!game.settings.get(ID,'spieler')){ui.notifications.info('Die Spielleitung hat die Karte von Berlin noch nicht freigegeben.');return null}
   const w=Math.round(Math.min(1500,innerWidth*.78)),h=Math.round(Math.min(1000,innerHeight*.86));
-  return new Karte({position:{width:w,height:h}}).render({force:true});
+  return oeffnet=new Karte({position:{width:w,height:h}}).render({force:true}).finally(()=>{oeffnet=null});
 }
 // Holt die Karte nach vorn und zeigt darauf einen Ort
 async function zeigeOrt(ort){
@@ -113,6 +117,7 @@ async function zeigeOrt(ort){
 }
 // Der Knopf öffnet und schließt. Ein eingeklapptes Fenster holt er zurück.
 const knopf=async()=>{
+  if(oeffnet)return;
   try{const da=offen();await(da&&!da.minimized?da.close():oeffnen())}
   catch(e){console.error(ID,e);ui.notifications.error(`Die Karte von Berlin ließ sich nicht öffnen: ${e.message}`)}
 };
@@ -126,8 +131,9 @@ const alleKarten=()=>makro(()=>SZENEN.alleKarten());
 // Nach dem Laden des Kartenpakets: ein Klick legt alle an, die es in dieser Welt noch nicht gibt, ein zweiter erneuert die Texte in vorhandenen Journalen
 async function frage(id,text,ja,nein,tu,danach){
   const D=foundry.applications.api.DialogV2;await foundry.applications.instances.get(id)?.close({animate:false});
-  new D({id,window:{title:'Schatten-Berlin',icon:'fa-solid fa-city'},position:{width:440},content:text,buttons:[
-    {action:'ja',label:ja,icon:'fa-solid fa-map',default:true,callback:()=>{tu().then(danach)}},{action:'nein',label:nein,callback:()=>{danach?.()}}]}).render({force:true});
+  let gewaehlt=false;const d=new D({id,window:{title:'Schatten-Berlin',icon:'fa-solid fa-city'},position:{width:440},content:text,buttons:[
+    {action:'ja',label:ja,icon:'fa-solid fa-map',default:true,callback:()=>{gewaehlt=true;tu().then(danach)}},{action:'nein',label:nein,callback:()=>{gewaehlt=true;danach?.()}}]});
+  d.addEventListener?.('close',()=>{if(!gewaehlt)danach?.()});d.render({force:true}); // auch das Kreuz oben ist ein Nein
 }
 const neueKarten=async()=>(await KARTEN.liste()).filter(k=>!k.vorlage&&!KARTEN.szene(k.id)).length;
 // Allzweck-Karten werden nicht auf Vorrat angelegt. Bis der GM die erste benutzt, sagt ihm das Modul nach dem Laden, wo es sie gibt.
@@ -211,6 +217,7 @@ Hooks.on('getSceneControlButtons',c=>{
   const T=c.tokens?.tools;if(T)T.schattenBerlin={name:'schattenBerlin',title:'Schatten-Berlin öffnen',icon:'fa-solid fa-city',order:Object.keys(T).length,button:true,visible:true,onChange:()=>{knopf()}};
   if(T&&game.user?.isGM)T.schattenBerlinBeleben={name:'schattenBerlinBeleben',title:'Karte beleben: Gäste und Passanten verteilen oder wegräumen',icon:'fa-solid fa-people-group',order:Object.keys(T).length,button:true,visible:true,onChange:()=>{BELEBEN()}};
   if(T&&game.user?.isGM)T.schattenBerlinAnsichten={name:'schattenBerlinAnsichten',title:'Astral und Matrix: Ansichten aufdecken und einstellen',icon:'fa-solid fa-hat-wizard',order:Object.keys(T).length,button:true,visible:true,onChange:()=>{ANSICHTEN.oeffnen()}};
+  if(T&&game.user?.isGM)MITSICHT.knopf(T);
 });
 // Ohne geladene Szene verwirft Foundry jeden Klick in dieser Leiste. Die Karte braucht keine Szene, also hört der Knopf dann selbst zu.
 Hooks.on('renderSceneControls',(app,el)=>{
@@ -231,4 +238,4 @@ Hooks.on('renderActorDirectory',(app,el)=>{
     li.draggable=true;li.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',JSON.stringify({type:'Actor',uuid:a.uuid})));
   }
 });
-Hooks.once('ready',()=>{try{EMPFANG.start()}catch(e){console.error(ID,e)}POST.start();const m=game.modules.get(ID);if(m)m.api={oeffnen,grundrisse,karten:alleKarten,akteure:alleAkteure,licht:()=>KARTEN.einstellen(),beleben:BELEBEN,ansicht:ANSICHTEN.schalte}});
+Hooks.once('ready',()=>{try{EMPFANG.start()}catch(e){console.error(ID,e)}POST.start();const m=game.modules.get(ID);if(m)m.api={oeffnen,grundrisse,karten:alleKarten,akteure:alleAkteure,licht:()=>KARTEN.einstellen(),beleben:BELEBEN,ansicht:ANSICHTEN.schalte,gemeinsam:MITSICHT.schalte}});

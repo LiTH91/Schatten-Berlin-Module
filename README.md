@@ -29,6 +29,7 @@ Der Knopf mit den Hochhäusern steht links bei den Token-Werkzeugen und ein zwei
 - Stimmungsbilder: Für Orte ohne eigene Karte lässt die Spielleitung ein Bild als Szene aufgehen, ein eigenes oder eines aus einem eigenen Paket. Kommt es dort zum Kampf, wechselt sie mit einem Klick auf die Allzweck-Karte des Orts.
 - Commlink: Das Fenster sieht aus wie das Kommlink der eigenen Figur. Darin gibt es Nachrichten und Anrufe zwischen Spielleitung, Spielern und ihren Connections, auch in Gruppen. Sechs Modelle haben eine eigene Oberfläche. Kontakte lassen sich umbenennen, und Spieler speichern auch Nummern von Leuten, die nicht im Charakterbogen stehen. Die Spielleitung kann mitlesen.
 - Astral- und Matrixansicht: Magier und Decker schalten auf spielbaren Karten selbst um, sobald die Spielleitung die Ansicht für die Karte aufgedeckt hat. Geister, Hüter, IC und Ähnliches deckt sie einzeln auf.
+- Gemeinsame Sicht: Auf spielbaren Karten sehen alle Spieler, was die Figuren ihrer Mitspieler sehen. Die Spielleitung schaltet das je Karte aus.
 - Ein- und Ausgänge: Verlässt das Token eines Spielers eine spielbare Karte, geht bei ihm die Stadtkarte auf, und seine Figur steht dort am Ort. Geht die Szene eines Ortes auf, stehen die Angekommenen am Eingang.
 - Figuren (System Shadowrun 6th Edition): NPC-Akteure für Passanten, Arbeiter, Gäste und Gegner, je Token einer. Auch sie kommen aus einem eigenen Paket, das nicht hier liegt.
 - Karte beleben: Ein Knopf für die Spielleitung verteilt passende Figuren auf der offenen spielbaren Karte und räumt sie wieder weg.

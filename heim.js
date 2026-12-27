@@ -19,7 +19,7 @@ export function heim(ID,{COMMLINK,EMPFANG,POST,runde,figuren,karte,geladen}){
   const ortVon=f=>{const o=stelle(f.x,f.y);return o.punkt||BEZIRKE[o.bez]?.[0]||'außerhalb der Stadt'};
   // In „Spiel“ schauen beim GM vielleicht alle zu: Dort steht nichts, was die Spieler nicht auch sehen
   const offenbar=()=>!gm()||COMMLINK.modus()==='leit', ortBei=(a,l)=>!offenbar()&&figuren.liste().find(f=>f.id==='a-'+a?.id)?.verborgen?'':l.ort;
-  const gruppe=()=>{const L=figuren.liste().filter(f=>offenbar()||!f.verborgen), ich=game.user.character?.id;return spieler().map(u=>COMMLINK.figur(u)).filter((a,i,A)=>a&&a.id!==ich&&A.indexOf(a)===i).map(a=>{const f=L.find(f=>f.id==='a-'+a.id&&f.da);return{n:a.name,ort:f?ortVon(f):'nicht auf der Karte'}})};
+  const gruppe=()=>{const L=figuren.liste().filter(f=>offenbar()||!f.verborgen), ich=COMMLINK.figur(game.user)?.id;return spieler().map(u=>COMMLINK.figur(u)).filter((a,i,A)=>a&&a.id!==ich&&A.indexOf(a)===i).map(a=>{const f=L.find(f=>f.id==='a-'+a.id&&f.da);return{n:a.name,ort:f?ortVon(f):'nicht auf der Karte'}})};
   const eigene=a=>a&&figuren.liste().find(f=>f.id==='a-'+a.id&&f.da);
   // Das LCD des Meta Link kennt nur vier Stufen seiner eigenen Farbe. Das Bild wird dafür einmal klein nachgezeichnet, das Ergebnis gemerkt.
   const LCD=new Map();

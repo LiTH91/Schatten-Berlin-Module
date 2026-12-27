@@ -22,6 +22,7 @@ const GRUPPEN={
 const MENGE={ruhig:.35,normal:.65,voll:1}, ENG=.9; // so viele der losen Plätze, und so nah dürfen zwei Figuren stehen, in Feldern
 
 /** Wer steht wo? plaetze wie oben, da: Kennungen der Figuren, die es gibt, belegt: [[Ebene, x, y], …]. Liefert [[Ebene, x, y, Figur], …] */
+import {tokenVon} from './klartext.js';
 export function verteile({plaetze,menge,raster,da,belegt=[],zufall=Math.random}){
   const lose=plaetze.filter(p=>!p[4]), P=[...plaetze.filter(p=>p[4]),...misch(lose,zufall).slice(0,Math.ceil(lose.length*menge))];
   const steht=belegt.map(b=>[...b]), oft=new Map(), aus=[], fern=(a,b)=>Math.hypot(a[1]-b[1],a[2]-b[2])/raster;
@@ -55,7 +56,7 @@ export function beleben(ID,{karten,akteure}){
     const belegt=[...s.tokens].map(t=>{const q=t._source??t;return[q.level,q.x+(q.width??1)*r/2,q.y+(q.height??1)*r/2]});
     const L=verteile({plaetze:k.plaetze.map(([e,...p])=>[ebene(e),...p]).filter(p=>hier.has(p[0])),menge:MENGE[menge],raster:r,da:new Set(A.keys()),belegt});
     const daten=await Promise.all(L.map(async([level,x,y,f])=>{
-      const {_id,...t}=(await A.get(f).getTokenDocument({x:Math.round(x-r/2),y:Math.round(y-r/2),elevation:E.get(level),level,hidden:false},{parent:s})).toObject();
+      const {_id,...t}=await tokenVon(A.get(f),{x:Math.round(x-r/2),y:Math.round(y-r/2),elevation:E.get(level),level,hidden:false},{parent:s});
       return{...t,flags:{...t.flags,[ID]:{...t.flags?.[ID],belebt:true}}};
     }));
     for(let i=0;i<daten.length;i+=60)await s.createEmbeddedDocuments('Token',daten.slice(i,i+60)); // in Teilen, damit eine große Karte nicht stockt

@@ -15,7 +15,8 @@ const GLAS={klar:['Klar',''],geraet:['Passend zum Gerät',null],gruen:['Grün','
 const klar=t=>String(t??'').toLowerCase().replace(/[^a-z]+/g,'_').replace(/^_+|_+$/g,'');
 const modellVon=g=>{const k=[klar(g.system?.genesisID),klar(g.name)], id=Object.keys(MODELLE).find(m=>k.some(t=>t===m||t.includes(m)));return id&&{id,...MODELLE[id]}};
 const istKommlink=g=>g?.type==='gear'&&(g.system?.subtype==='COMMLINK'||!g.system?.subtype&&!!modellVon(g));
-const stufe=g=>Number(g.system?.devRating)||modellVon(g)?.s||0;
+// Im Spielsystem steht die Gerätestufe unter matrix.deviceRating, ohne Eintrag mit 2. Bei einem bekannten Modell heißt 2 darum: nichts eingetragen, es gilt der Wert des Modells.
+const stufe=g=>{const e=Number(g.system?.matrix?.deviceRating??g.system?.devRating)||0, m=modellVon(g)?.s;return m&&(!e||e===2&&g.system?.matrix)?m:e};
 
 export function commlink(ID,{netz}){
   const figur=u=>{if(u.character||u.isGM)return u.character??null;const E=game.actors.filter(a=>a.type==='Player'&&(a.ownership?.[u.id]??a.ownership?.default)===3);return E.length===1?E[0]:null};

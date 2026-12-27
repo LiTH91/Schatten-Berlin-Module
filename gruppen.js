@@ -41,7 +41,7 @@ export function anruf(T,z){
 }
 
 export function gruppen(ID,H){
-  const{zeit,gm,name,spieler,netz,figur,connections,kennung,flagge,stumm,el,knopf,kachel,ecke,leerEcke,ton,klage,besetzt,vorschlaege,leitung,rueck,bald,NAME,TEXT}=H;
+  const{zeit,gm,name,bildFigur,spieler,netz,figur,connections,kennung,flagge,stumm,el,knopf,kachel,ecke,leerEcke,ton,klage,besetzt,vorschlaege,leitung,rueck,bald,NAME,TEXT}=H;
   const alle=()=>game.users.filter(()=>true), ich=()=>game.user, mich=()=>'u-'+ich().id, zufall=()=>foundry.utils.randomID(8), P=(...t)=>[`flags.${ID}`,...t].join('.'), nutzer=id=>id.startsWith('u-')?game.users.get(id.slice(2)):null;
   const warn=t=>{ui.notifications.warn(t);return false}, ohneNetz=()=>!gm()&&!netz(ich()).da&&(warn('Du hast hier kein Netz.'),true);
 
@@ -52,7 +52,7 @@ export function gruppen(ID,H){
   const echt=(G,id)=>{const u=nutzer(id);if(id.startsWith('u-'))return u?name(u):'Unbekannt';const m=G.M.get(id), o=game.users.get(id.split('-')[1]);if(!m)return'Unbekannt';return o&&[...G.M.values()].some(x=>x!==m&&x.s!=='weg'&&!x.id.startsWith('u-')&&kennung(x.n)===kennung(m.n))?`${m.n} (${name(o)})`:m.n};
   // Beim GM steht bei jeder Connection dabei, von wem sie ist
   const genau=(G,id)=>{const o=game.users.get(id.split('-')[1]), n=echt(G,id);return id.startsWith('u-')||!o||n.endsWith(')')?n:`${n} (${name(o)})`};
-  const heisst=(G,id)=>alias(schluessel(G,id),echt(G,id)), bildVon=(G,id)=>nutzer(id)?.character?.img??G.M.get(id)?.b??'';
+  const heisst=(G,id)=>alias(schluessel(G,id),echt(G,id)), bildVon=(G,id)=>bildFigur(nutzer(id))??G.M.get(id)?.b??'';
   const reihe=L=>new Intl.ListFormat('de').format(L);
   async function benenne(k,n,alt){n=n.trim().replace(/\s+/g,' ').slice(0,NAME);if(!n||n===alt)await(flagge(ich(),'namen')[k]?ich().unsetFlag(ID,'namen.'+k):null);else await ich().update({[P('namen',k)]:n})}
 
@@ -96,8 +96,8 @@ export function gruppen(ID,H){
     const g='g'+zufall(), O=L.map(x=>nutzer(x.id)).filter(u=>u&&!netz(u).da).map(u=>u.id);
     await ich().update({[P('gruppen',g)]:{e:{[zufall()]:{e:'neu',n,L,z:zeit(),d:game.settings.get(ID,'datum'),...O.length?{o:O}:{}}},m:{}}});return g;
   }
-  async function sende(f,t){
-    const G=f.g, a=gm()?als(f):null, z=Math.max(zeit(),1+Math.max(0,...f.Z.map(m=>m.z)));if(gm()&&!a)return warn('Wähle erst aus, als wer du schreibst.');
+  async function sende(f,t,wer){
+    const G=f.g, a=gm()?nsc(G).some(m=>m.id===wer)?wer:als(f):null, z=Math.max(zeit(),1+Math.max(0,...f.Z.map(m=>m.z)));if(gm()&&!a)return warn('Wähle erst aus, als wer du schreibst.');
     if(a)await stimmt(a);await ich().update({[P('gruppen',f.id,'m',zufall())]:{t,z,d:game.settings.get(ID,'datum'),...a?{a}:{},...gm()||netz(ich()).da?ohne(G):{w:1}}});
     const M=folge(flagge(ich(),'gruppen')[f.id]?.m).sort((a,b)=>a[1].z-b[1].z);for(const[id]of M.slice(0,Math.max(0,M.length-MAX)))await ich().unsetFlag(ID,`gruppen.${f.id}.m.${id}`);
     return true;
@@ -205,7 +205,7 @@ export function gruppen(ID,H){
     const mehr=()=>{const b=knopf(d,'sb-klapp',auf?'Kleiner':'Anzeigen',()=>{auf?gross.delete(R.id):gross.add(R.id);karten.get(k).st='';karte(k,f,R,{ichAn,fuerMich,klingeln,NN,leise})});b.setAttribute('aria-expanded',String(auf));return b};
     if(G){t.append(el(d,'b','',titel),el(d,'span','',leise&&!auf?`${R.dran.length} dran${klingeln.length?', es klingelt':''}`:ichAn?`Gruppenanruf, ${R.dran.length} dran`:`${R.wer?heisst(G,R.wer):'Jemand'} ruft die Gruppe an`));o.append(zeichen(d),t);
       const T=el(d,'div','sb-dran');for(const x of R.S){const r=el(d,'div');r.append(kachel(d,heisst(G,x.id),bildVon(G,x.id)),el(d,'span','',!gm()&&x.id===mich()?'Du':heisst(G,x.id)),el(d,'i','',wie(x,R,leise)));if(gm()&&x.npc)r.append(ja(['sb-klein2 '+(x.s==='an'?'sb-nein':'sb-ja'),x.s==='an'?'Auflegen':'Rangehen',x.id],()=>npcs(k,R,[x.id],x.s==='an'?'aus':'an',G)));T.append(r)}e.append(o);if(auf)e.append(T);else e.classList.add('sb-schmal')}
-    else{const n=titel, r=netz(ich()).r>0?', es rauscht':'';t.append(el(d,'b','',n),el(d,'span','',ichAn?(R.dran.length>1?'im Gespräch'+r:'es klingelt'):'ruft an'));o.append(kachel(d,n,f.o.character?.img),t);e.append(o);if(ichAn&&R.dran.length>1)e.classList.add('sb-schmal')}
+    else{const n=titel, r=netz(ich()).r>0?', es rauscht':'';t.append(el(d,'b','',n),el(d,'span','',ichAn?(R.dran.length>1?'im Gespräch'+r:'es klingelt'):'ruft an'));o.append(kachel(d,n,bildFigur(f.o)),t);e.append(o);if(ichAn&&R.dran.length>1)e.classList.add('sb-schmal')}
     if(gm()){const an=NN.filter(t=>t.s==='an');if(auf&&klingeln.length>1)w.append(ja(['sb-ja','Alle rangehen'],()=>npcs(k,R,klingeln.map(t=>t.id),'an',G)));
       if(auf&&(an.length||klingeln.length))w.append(ja(['sb-nein',an.length?'Alle NSC auflegen':'Kein NSC geht ran'],()=>npcs(k,R,[...an,...klingeln].map(t=>t.id),'aus',G)));if(leise||!klingeln.length)w.append(mehr())}
     else{w.append(...fuerMich?[ja(['sb-ja','Annehmen'],()=>geh(k,R,'an',false,G)),ja(['sb-nein','Ablehnen'],()=>geh(k,R,'aus',false,G))]:[ja(['sb-nein','Auflegen'],()=>geh(k,R,'aus',false,G))]);if(G&&!fuerMich)w.append(mehr())}
