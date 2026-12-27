@@ -8,6 +8,9 @@
 #schatten-berlin-karte iframe{display:block;flex:1;width:100%;height:100%;min-height:0;border:0;background:#07080b}
 /* Beim Verschieben und Ziehen des Fensters darf die Karte die Maus nicht schlucken */
 #schatten-berlin-karte.sb-zieht iframe{pointer-events:none}
+/* Dabei liegt das Fenster als fertiges Bild auf der Grafikkarte. Sonst malt der Browser Rahmen, App und Karte bei jedem Schritt neu, und das ruckelt auf schwächeren Rechnern.
+   Nur beim Ziehen: dauerhaft würde die Schrift unter Windows etwas unschärfer. */
+#schatten-berlin-karte.sb-zieht{will-change:transform}
 
 /* ---------- Commlink. Alles steht still: keine Daueranimation, kein Filter und keine Unschärfe über der Szene. ---------- */
 #schatten-berlin-karte.sb-commlink{--kopf:44px;--header-height:calc(var(--kopf) + var(--o));--minimized-width:330px;--l:0px;--r:var(--l);--o:0px;--u:0px;border:0;box-shadow:none;backdrop-filter:none;background:none;min-width:360px;min-height:260px}
@@ -31,7 +34,7 @@
 @container (max-width:760px){#schatten-berlin-karte .sb-pan{display:none}}
 @container (max-width:560px){#schatten-berlin-karte :is(.sb-netz,.sb-leiste .sb-voll,.sb-leiste .sb-glas){display:none}#schatten-berlin-karte .sb-leiste{gap:6px}#schatten-berlin-karte .sb-logo{font-size:18px}}
 
-@container (max-width:470px){#schatten-berlin-karte .sb-leiste:has(.sb-wahl) .sb-start-knopf{display:none}}
+@container (max-width:470px){#schatten-berlin-karte:not(.minimized,.minimizing) .sb-leiste:has(.sb-wahl) .sb-start-knopf{display:none}}
 
 #schatten-berlin-karte .sb-zier{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}#schatten-berlin-karte .sb-zier>*{position:absolute;display:none}
 #schatten-berlin-karte .sb-marke{display:flex;align-items:center;gap:6px;color:#8d8b93;font:600 13px/1 "SB Eng",sans-serif;text-transform:uppercase;letter-spacing:.06em}#schatten-berlin-karte .sb-marke svg{height:1.15em;width:1.15em;fill:currentColor}
@@ -41,7 +44,14 @@
 #schatten-berlin-karte[data-rahmen=glas] .sb-marke{display:flex;left:50%;bottom:3px;transform:translateX(-50%)}
 
 #schatten-berlin-karte[data-rahmen=strasse].sb-commlink{--l:32px;--o:20px;--u:32px;--griff:14px}
-#schatten-berlin-karte[data-rahmen=strasse].sb-commlink::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#0a090b 0 0) 50% calc(100% - 29px)/calc(100% - 58px) calc(100% - 46px) no-repeat,url(karte/textur/beton.webp),linear-gradient(160deg,#77757c,#47454c 40%,#5a575f);clip-path:polygon(34px 0,36% 0,calc(36% + 14px) 11px,calc(64% - 14px) 11px,64% 0,calc(100% - 34px) 0,100% 34px,100% 32%,calc(100% - 9px) calc(32% + 11px),calc(100% - 9px) calc(68% - 11px),100% 68%,100% calc(100% - 34px),calc(100% - 34px) 100%,34px 100%,0 calc(100% - 34px),0 68%,9px calc(68% - 11px),9px calc(32% + 11px),0 32%,0 34px)}
+/* Der Beton liegt in vier schmalen Streifen am Rand. Eine einzige zugeschnittene Fläche über das ganze Fenster muss Firefox bei jedem Bild neu ausstanzen, das kostet beim Verschieben die Hälfte der Zeit. */
+#schatten-berlin-karte .sb-rand{display:none;position:absolute;inset:0;pointer-events:none;container-type:size}#schatten-berlin-karte[data-rahmen=strasse] .sb-rand{display:block}
+#schatten-berlin-karte .sb-rand::after{content:"";position:absolute;inset:17px 29px 29px;background:#0a090b}
+#schatten-berlin-karte .sb-rand i{position:absolute;overflow:hidden}#schatten-berlin-karte .sb-rand i::before{content:"";position:absolute;width:100cqw;height:100cqh;background:url(karte/textur/beton.webp),linear-gradient(160deg,#77757c,#47454c 40%,#5a575f)}
+#schatten-berlin-karte .sb-rand .sb-r1{inset:0 0 auto;height:34px;clip-path:polygon(34px 0,36% 0,calc(36% + 14px) 11px,calc(64% - 14px) 11px,64% 0,calc(100% - 34px) 0,100% 34px,0 34px)}#schatten-berlin-karte .sb-rand .sb-r1::before{left:0;top:0}
+#schatten-berlin-karte .sb-rand .sb-r2{inset:auto 0 0;height:34px;clip-path:polygon(0 0,100% 0,calc(100% - 34px) 100%,34px 100%)}#schatten-berlin-karte .sb-rand .sb-r2::before{left:0;bottom:0}
+#schatten-berlin-karte .sb-rand :is(.sb-r3,.sb-r4){top:33px;bottom:33px;width:34px}#schatten-berlin-karte .sb-rand .sb-r3{left:0;clip-path:polygon(1px 0,100% 0,100% 100%,1px 100%,0 calc(100% - 1px),0 calc(68cqh - 33px),9px calc(68cqh - 44px),9px calc(32cqh - 22px),0 calc(32cqh - 33px),0 1px)}
+#schatten-berlin-karte .sb-rand .sb-r4{right:0;clip-path:polygon(0 0,calc(100% - 1px) 0,100% 1px,100% calc(32cqh - 33px),calc(100% - 9px) calc(32cqh - 22px),calc(100% - 9px) calc(68cqh - 44px),100% calc(68cqh - 33px),100% calc(100% - 1px),calc(100% - 1px) 100%,0 100%)}#schatten-berlin-karte .sb-rand .sb-r3::before{left:0;top:-33px}#schatten-berlin-karte .sb-rand .sb-r4::before{right:0;top:-33px}
 #schatten-berlin-karte[data-rahmen=strasse] .sb-schraube{display:block;width:13px;height:13px;border-radius:50%;background:linear-gradient(135deg,transparent 43%,#111 43% 57%,transparent 57%),#8b8a90;border:1px solid #17161a}
 #schatten-berlin-karte .sb-schraube:is(.sb-o1,.sb-u1){left:10px}#schatten-berlin-karte .sb-schraube:is(.sb-o2,.sb-u2){right:10px}#schatten-berlin-karte .sb-schraube:is(.sb-o1,.sb-o2){top:46px}#schatten-berlin-karte .sb-schraube:is(.sb-u1,.sb-u2){bottom:46px}
 #schatten-berlin-karte[data-rahmen=strasse] .sb-band{display:block;left:58px;bottom:4px;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 20px;background:#d8d0bd;color:#17151a;font:italic 600 17px/1 "SB Eng",sans-serif;letter-spacing:.03em;text-transform:uppercase;transform:rotate(-1.1deg)}
@@ -70,7 +80,7 @@
 #schatten-berlin-karte[data-glas][data-rahmen=ar] .window-header{background:color-mix(in srgb,var(--sb-glas) 14%,#07090c)!important}
 /* Eingeklappt bleibt nur die Leiste */
 #schatten-berlin-karte.sb-commlink:is(.minimized,.minimizing){--kopf:38px;--l:0px;--r:0px;--o:0px;--u:0px;min-width:0!important;min-height:0!important;background:#0a090b!important;border-radius:0!important;border:0!important}
-#schatten-berlin-karte.sb-commlink:is(.minimized,.minimizing)::before,#schatten-berlin-karte.sb-commlink:is(.minimized,.minimizing)::after,#schatten-berlin-karte.sb-commlink:is(.minimized,.minimizing) .sb-zier,#schatten-berlin-karte.minimized .sb-leiste :is(.sb-datum,.sb-wahl,.sb-voll,.sb-glas,.sb-pan,.sb-netz){display:none!important}
+#schatten-berlin-karte.sb-commlink:is(.minimized,.minimizing)::before,#schatten-berlin-karte.sb-commlink:is(.minimized,.minimizing)::after,#schatten-berlin-karte.sb-commlink:is(.minimized,.minimizing) .sb-zier,#schatten-berlin-karte.sb-commlink:is(.minimized,.minimizing) .sb-rand,#schatten-berlin-karte.minimized .sb-leiste :is(.sb-datum,.sb-wahl,.sb-voll,.sb-glas,.sb-pan,.sb-netz){display:none!important}
 
 /* Startbild, liegt nur beim Laden über der Karte */
 #schatten-berlin-karte .sb-start{position:absolute;inset:0;z-index:2;background:#07080b;display:grid;place-content:center;justify-items:center;gap:16px;color:#b5aeb0;font:500 19px/1.3 "SB Eng",sans-serif;cursor:pointer;transition:opacity .22s}

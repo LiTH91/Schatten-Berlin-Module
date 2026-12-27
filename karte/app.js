@@ -589,7 +589,7 @@ const A={
   schildzu(){$('schild').hidden=true}, schildlesen(){$('schild').hidden=true;falten(false)},
   start(){geh(START);ganz()}, zurueck(){if(V.q){leeren();zeichne(true)}else zurueck()},
   modus(v,t){
-    if(v==='leit'&&V.modus==='spiel'&&t&&!t.dataset.sicher){t.dataset.sicher='1';t.textContent='Nochmal tippen';setTimeout(()=>{delete t.dataset.sicher;t.textContent='Leitung'},2500);return}
+    if(v==='leit'&&V.modus==='spiel'&&t&&!t.dataset.sicher){t.dataset.sicher='1';t.textContent='Nochmal tippen';clearTimeout(t.sbUhr);t.sbUhr=setTimeout(()=>{delete t.dataset.sicher;t.textContent='Leitung'},2500);return}
     if(t?.dataset.sicher){delete t.dataset.sicher;t.textContent='Leitung'}
     if(v==='spiel')falten(true);else{$('schild').hidden=true;falten(false)}
     notizSichern();V.modus=v;zeichne()},

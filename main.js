@@ -92,7 +92,8 @@ class Karte extends ApplicationV2{
     await super._onFirstRender?.(...a);const E=this.element, W=E.ownerDocument.defaultView;COMMLINK.baue(this);POST.baue(this);HEIM.baue(this);
     E.addEventListener('pointerdown',e=>{
       if(!e.target.closest('.window-header,.window-resize-handle'))return;
-      E.classList.add('sb-zieht');const los=()=>{E.classList.remove('sb-zieht');for(const t of['pointerup','pointercancel','blur'])W.removeEventListener(t,los,true)};
+      // „blur“ kommt hier auch von jedem Feld und Knopf im Fenster, der beim Anfassen den Fokus verliert. Nur wenn das ganze Browserfenster ihn verliert, ist das Ziehen vorbei.
+      E.classList.add('sb-zieht');const los=a=>{if(a.type==='blur'&&a.target!==W)return;E.classList.remove('sb-zieht');for(const t of['pointerup','pointercancel','blur'])W.removeEventListener(t,los,true)};
       for(const t of['pointerup','pointercancel','blur'])W.addEventListener(t,los,true);
     },true);
   }

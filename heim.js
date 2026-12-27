@@ -148,7 +148,7 @@ export function heim(ID,{COMMLINK,EMPFANG,POST,runde,figuren,karte,geladen}){
   }
   function baue(app){
     const L=app.element?.querySelector('.sb-leiste');if(!L)return;const d=L.ownerDocument, H=el(d,'div','sb-heim');H.hidden=true;B={app,E:H,wurzel:app.element};
-    L.querySelector('.sb-start-knopf').addEventListener('click',()=>zeige('start'));B.nav=leiste(d);haenge(app.element.querySelector('.window-content'));
+    L.querySelector('.sb-start-knopf').addEventListener('click',()=>{if(!app.minimized)zeige('start')});B.nav=leiste(d);haenge(app.element.querySelector('.window-content'));
     const zuletzt=B.gemerkt=game.settings.get(ID,'app');zeige(gm()&&!geladen()?'karte':gm()&&zuletzt==='post'?'start':zuletzt); // ohne Paket zeigt die Karte dem GM, wie er es lädt
   }
   const haenge=I=>{if(B&&I){I.prepend(B.E);I.append(B.nav)}};

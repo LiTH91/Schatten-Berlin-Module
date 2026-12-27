@@ -18,7 +18,7 @@
 
 /* ---------- Farben und Maße. bg Grund, fg Schrift, ls leise, fl Fläche, ln Linie, an/af Hervorgehobenes, kn/kf Knöpfe, fe/fr Eingabefelder, neu/neuf Ungelesenes ---------- */
 #schatten-berlin-karte[data-ui=meta_link]{--bg:color-mix(in srgb,var(--sb-akz) 8%,#050302);--fg:var(--sb-akz);--ls:color-mix(in srgb,var(--sb-akz) 80%,#160c03);--fl:color-mix(in srgb,var(--sb-akz) 13%,#050302);--ln:color-mix(in srgb,var(--sb-akz) 36%,#050302);--an:var(--sb-akz);--af:#160c03;--kn:transparent;--kf:var(--sb-akz);--fe:#050302;--fr:var(--sb-akz);--neu:var(--sb-akz);--neuf:#160c03;--fo:#fff;--sc:"SB Jersey","SB Eng",monospace;--ti:var(--sc);--gr:22px;--tb:400;--rd:0px;--nh:62px}
-#schatten-berlin-karte[data-ui=sony_emperor]{--bg:repeating-linear-gradient(90deg,#ffffff1f 0 1px,transparent 1px 3px,#0000000a 3px 4px),linear-gradient(#dde1e6,#b9bfc6);--fg:#131518;--ls:#373c42;--fl:#f1f3f5;--ln:#868c93;--an:#131518;--af:#fff;--kn:linear-gradient(#f7f8fa,#c6cbd1);--kf:#131518;--fe:#fff;--fr:#5d646b;--neu:#c21d17;--neuf:#fff;--fo:#b81a14;--sc:"SB Barlow","SB Eng",sans-serif;--ti:"SB Michroma","SB Barlow",sans-serif;--gr:17px;--tb:600;--rd:4px;--nh:88px}
+#schatten-berlin-karte[data-ui=sony_emperor]{--ri:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAABCAYAAAD5PA/NAAAAEUlEQVR42mP4//+/PAMCcAEALoEDJ13rz50AAAAASUVORK5CYII=);--bg:var(--ri),linear-gradient(#dde1e6,#b9bfc6);--fg:#131518;--ls:#373c42;--fl:#f1f3f5;--ln:#868c93;--an:#131518;--af:#fff;--kn:linear-gradient(#f7f8fa,#c6cbd1);--kf:#131518;--fe:#fff;--fr:#5d646b;--neu:#c21d17;--neuf:#fff;--fo:#b81a14;--sc:"SB Barlow","SB Eng",sans-serif;--ti:"SB Michroma","SB Barlow",sans-serif;--gr:17px;--tb:600;--rd:4px;--nh:88px}
 #schatten-berlin-karte[data-ui=renraku_sensei]{--bg:#0c0a0b;--fg:#f5f1ec;--ls:#b9b0ac;--fl:#1c1213;--ln:#4a2523;--an:#ff5247;--af:#140303;--kn:#2a100f;--kf:#f5f1ec;--fe:#000;--fr:#9a6a66;--neu:#ff5247;--neuf:#140303;--fo:#fff;--sc:"SB Zen","SB Barlow",sans-serif;--ti:var(--sc);--gr:16px;--tb:700;--rd:0px;--nh:0px;--nw:104px}
 #schatten-berlin-karte[data-ui=erika_elite]{--bg:#0f1c2e;--fg:#eaf3ff;--ls:#a9bdd6;--fl:#22344d;--ln:#2d4564;--an:#7cbcff;--af:#0b1626;--kn:#2d4564;--kf:#eaf3ff;--fe:#09121f;--fr:#6c88ad;--neu:#ffd15c;--neuf:#1b1400;--fo:#ffd15c;--sc:"SB Familjen","SB Barlow",sans-serif;--ti:var(--sc);--gr:17px;--tb:700;--rd:20px;--nh:76px}
 #schatten-berlin-karte[data-ui=hermes_ikon]{--bg:#1b0a14;--fg:#fff0e8;--ls:#d9b3a8;--fl:#2c1220;--ln:#6b3a44;--an:#ff8468;--af:#1b0a14;--kn:#3a1826;--kf:#fff0e8;--fe:#0f050b;--fr:#b8766c;--neu:#f0bd6a;--neuf:#1b0a14;--fo:#f0bd6a;--sc:"SB Alegreya","SB Barlow",sans-serif;--ti:"SB Marcellus","SB Alegreya",serif;--gr:18px;--tb:700;--rd:22px;--nh:68px}
@@ -107,7 +107,8 @@
 /* ---------- Meta Link: Bernstein-Display im Beton, Gummitasten darunter. Die Glasfarbe färbt das ganze Display. ---------- */
 #schatten-berlin-karte[data-ui=meta_link]{
   font-synthesis:none;
-  &[data-rahmen=strasse].sb-commlink::before{background:linear-gradient(#0b0a0c 0 0) 50% 17px/calc(100% - 58px) calc(100% - 46px - var(--nh)) no-repeat,url(karte/textur/beton.webp),linear-gradient(160deg,#77757c,#47454c 40%,#5a575f)}
+  .sb-rand::after{bottom:calc(29px + var(--nh));background:#0b0a0c}
+  .sb-rand::before{content:"";position:absolute;inset:auto 29px 29px;height:var(--nh);background:url(karte/textur/beton.webp) -29px calc(29px + var(--nh) - 100cqh),linear-gradient(160deg,#77757c,#47454c 40%,#5a575f) -29px calc(29px + var(--nh) - 100cqh)/100cqw 100cqh}
   &[data-rahmen=strasse] .window-content{background:none}
   &[data-rahmen=strasse]:not(.minimized,.minimizing) .window-header{background:linear-gradient(var(--fg) 0 0) var(--l) 100%/calc(100% - var(--l) - var(--r)) 2px no-repeat,linear-gradient(var(--bg) 0 0) var(--l) var(--o)/calc(100% - var(--l) - var(--r)) 100% no-repeat}
   .sb-schraube:is(.sb-u1,.sb-u2){bottom:98px}
@@ -143,7 +144,8 @@
 /* ---------- Sony Emperor: gebürstetes Silber, schwarze Anzeige, Laufwerkstasten ---------- */
 #schatten-berlin-karte[data-ui=sony_emperor]{
   --dunkel:#0a0e11;--hell:#e9f4fb;
-  &:not(.minimized,.minimizing) .window-header{background:repeating-linear-gradient(90deg,#ffffff1f 0 1px,transparent 1px 3px,#0000000a 3px 4px) var(--l) var(--o)/calc(100% - var(--l) - var(--r)) 100% no-repeat,linear-gradient(#dde1e6 0 0) var(--l) var(--o)/calc(100% - var(--l) - var(--r)) 100% no-repeat}
+  /* Die gebürsteten Rillen sind ein Bildchen von 4 Pixeln, das sich wiederholt. Ein Verlauf mit so vielen Stufen kostet Firefox bei jedem Bild Zeit. */
+  &:not(.minimized,.minimizing) .window-header::before{content:"";position:absolute;z-index:-1;inset:var(--o) var(--r) 0 var(--l);background:var(--ri),#dde1e6}
   &:is(.minimized,.minimizing) .window-header{background:#dde1e6}
   .sb-logo{font-size:17px}.sb-leiste .sb-k:hover:not(:disabled){background:#0000001f}.sb-leiste .sb-wahl{background:#a4abb3}.sb-leiste .sb-wahl [aria-pressed=true]{background:#131518;color:#fff}
   iframe{margin:4px 14px 10px;width:calc(100% - 28px);box-sizing:border-box;border:3px solid var(--dunkel);border-radius:6px}

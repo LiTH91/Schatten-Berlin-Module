@@ -5,6 +5,7 @@
 //   gruf.<Schlüssel>={id,s:'an'|'aus'|'',z,von,wer,war,N}   ob jemand im Anruf ist (Schlüssel: Gruppe oder p_<Benutzer>_<Benutzer>), N=[[NSC,Stand,Zeit],…] beim GM, nur was dieser GM entschieden hat; je NSC zählt das Neueste. Foundry mischt Objekte beim Ändern, darum stehen immer alle Felder da und N ist eine Liste
 // Wer dabei ist, ergibt sich aus der Reihenfolge der Ereignisse. Was jemand nicht durfte, zählt nicht.
 // Mitglieder: u-<Benutzer> oder n-<Benutzer oder g>-<Kennung> für NSC
+import {folge} from './uhr.js';
 export const KLINGELN=25000, LANGE=12*3600e3, MAX=150;
 
 // Rechnet aus allen Ereignissen, wer wann dabei war. U: Benutzer mit id, isGM
@@ -57,7 +58,7 @@ export function gruppen(ID,H){
 
   /* ---------- Lesen ---------- */
   const G_=/^g[A-Za-z0-9]{8}$/;
-  function sammle(){const A=new Map();for(const u of alle())for(const[g,x]of Object.entries(flagge(u,'gruppen')))if(G_.test(g)&&x){if(!A.has(g))A.set(g,{E:[],M:[]});const a=A.get(g);for(const[id,e]of Object.entries(x.e??{}))if(e&&+e.z)a.E.push({...e,id,u:e.als&&u.isGM?{id:e.als,isGM:!!e.alsGM}:u});for(const[id,m]of Object.entries(x.m??{}))if(m&&+m.z&&typeof m.t==='string'&&!a.M.some(y=>y.id===id))a.M.push({...m,id,u:m.als&&u.isGM?{id:m.als,isGM:!!m.alsGM}:u})}return A}
+  function sammle(){const A=new Map();for(const u of alle())for(const[g,x]of Object.entries(flagge(u,'gruppen')))if(G_.test(g)&&x){if(!A.has(g))A.set(g,{E:[],M:[]});const a=A.get(g);for(const[id,e]of folge(x.e))if(e&&+e.z)a.E.push({...e,id,u:e.als&&u.isGM?{id:e.als,isGM:!!e.alsGM}:u});for(const[id,m]of folge(x.m))if(m&&+m.z&&typeof m.t==='string'&&!a.M.some(y=>y.id===id))a.M.push({...m,id,u:m.als&&u.isGM?{id:m.als,isGM:!!m.alsGM}:u})}return A}
   const gibts=id=>!id.startsWith('u-')||!!nutzer(id), da=G=>[...G.M.values()].filter(m=>m.s==='da'&&gibts(m.id)), nsc=G=>da(G).filter(m=>!m.id.startsWith('u-')), ein=G=>[...G.M.values()].filter(m=>m.s==='ein');
   const ohne=G=>{const o=da(G).map(m=>nutzer(m.id)).filter(u=>u&&!netz(u).da).map(u=>u.id);return o.length?{o}:{}};
   function sagt(G,e,verpasst){
@@ -96,9 +97,9 @@ export function gruppen(ID,H){
     await ich().update({[P('gruppen',g)]:{e:{[zufall()]:{e:'neu',n,L,z:zeit(),d:game.settings.get(ID,'datum'),...O.length?{o:O}:{}}},m:{}}});return g;
   }
   async function sende(f,t){
-    const G=f.g, a=gm()?als(f):null;if(gm()&&!a)return warn('Wähle erst aus, als wer du schreibst.');
-    if(a)await stimmt(a);await ich().update({[P('gruppen',f.id,'m',zufall())]:{t,z:zeit(),d:game.settings.get(ID,'datum'),...a?{a}:{},...gm()||netz(ich()).da?ohne(G):{w:1}}});
-    const M=Object.entries(flagge(ich(),'gruppen')[f.id]?.m??{}).sort((a,b)=>a[1].z-b[1].z);for(const[id]of M.slice(0,Math.max(0,M.length-MAX)))await ich().unsetFlag(ID,`gruppen.${f.id}.m.${id}`);
+    const G=f.g, a=gm()?als(f):null, z=Math.max(zeit(),1+Math.max(0,...f.Z.map(m=>m.z)));if(gm()&&!a)return warn('Wähle erst aus, als wer du schreibst.');
+    if(a)await stimmt(a);await ich().update({[P('gruppen',f.id,'m',zufall())]:{t,z,d:game.settings.get(ID,'datum'),...a?{a}:{},...gm()||netz(ich()).da?ohne(G):{w:1}}});
+    const M=folge(flagge(ich(),'gruppen')[f.id]?.m).sort((a,b)=>a[1].z-b[1].z);for(const[id]of M.slice(0,Math.max(0,M.length-MAX)))await ich().unsetFlag(ID,`gruppen.${f.id}.m.${id}`);
     return true;
   }
   const dazu=async(f,L)=>{if(ohneNetz())return false;if(!L.length)return warn('Wähle aus, wer dazukommen soll.');const O=L.map(x=>nutzer(x.id)).filter(u=>u&&!netz(u).da).map(u=>u.id), o=[...new Set([...ohne(f.g).o??[],...O])];await ich().update({[P('gruppen',f.id,'e',zufall())]:{e:'dazu',L,z:zeit(),d:game.settings.get(ID,'datum'),...o.length?{o}:{}}});return true};
@@ -116,7 +117,7 @@ export function gruppen(ID,H){
     if(Object.keys(neu).length)await ich().update(neu);
   }
   // Von Anrufen bleiben nur die letzten stehen, alles andere entscheidet, wer dabei ist
-  async function kuerze(g){const L=Object.entries(flagge(ich(),'gruppen')[g]?.e??{}).filter(([,e])=>['ruf','aus'].includes(e?.e)).sort((a,b)=>a[1].z-b[1].z);for(const[id]of L.slice(0,Math.max(0,L.length-40)))await ich().unsetFlag(ID,`gruppen.${g}.e.${id}`)}
+  async function kuerze(g){const L=folge(flagge(ich(),'gruppen')[g]?.e).filter(([,e])=>['ruf','aus'].includes(e?.e)).sort((a,b)=>a[1].z-b[1].z);for(const[id]of L.slice(0,Math.max(0,L.length-40)))await ich().unsetFlag(ID,`gruppen.${g}.e.${id}`)}
   async function loesche(g){for(const u of alle()){if(flagge(u,'gruppen')[g])await u.unsetFlag(ID,'gruppen.'+g);if(flagge(u,'gruf')[g])await u.unsetFlag(ID,'gruf.'+g)}}
   // Was ohne Netz geschrieben wurde, geht raus, sobald wieder Empfang da ist. Ist der Spieler nicht da, übernimmt das der GM.
   const raus=new Set();
@@ -124,7 +125,7 @@ export function gruppen(ID,H){
     const hier=game.users.activeGM===ich();
     for(const u of alle()){if(u!==ich()&&!(hier&&u.active===false)||u.isGM||!netz(u).da)continue;
       for(const[g,x]of Object.entries(flagge(u,'gruppen'))){const G=G_.test(g)&&L.find(f=>f.id===g)?.g;if(!G)continue;const neu={};let z=zeit();
-        for(const[id,m]of Object.entries(x?.m??{}).sort((a,b)=>a[1].z-b[1].z))if(m?.w&&!m.an&&!raus.has(id)){raus.add(id);neu[P('gruppen',g,'m',id,'an')]=z++;const{o}=ohne(G);if(o)neu[P('gruppen',g,'m',id,'o')]=o}
+        for(const[id,m]of folge(x?.m).sort((a,b)=>a[1].z-b[1].z))if(m?.w&&!m.an&&!raus.has(id)){raus.add(id);neu[P('gruppen',g,'m',id,'an')]=z++;const{o}=ohne(G);if(o)neu[P('gruppen',g,'m',id,'o')]=o}
         if(Object.keys(neu).length)u.update(neu).catch(e=>{for(const k of Object.keys(neu))raus.delete(k.split('.').at(-2));console.error(ID,e)})}}
   }
 

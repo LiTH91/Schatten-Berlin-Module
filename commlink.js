@@ -87,9 +87,9 @@ export function commlink(ID,{netz}){
     B.voll.addEventListener('click',()=>{game.settings.set(ID,'rahmen',!an())});
     B.glas.addEventListener('click',()=>{const K=Object.keys(GLAS);game.settings.set(ID,'glas',K[(K.indexOf(glas())+1)%K.length])});
     L.append(start,B.datum,...(B.wahl?[B.wahl]:[]),el(d,'span','sb-luecke'),B.pan,B.kein,B.netz,B.glas,B.klein,B.voll);
-    L.addEventListener('dblclick',e=>{if(e.target.closest('button,.sb-wahl'))e.stopPropagation()}); // sonst klappt Foundry das Fenster ein, sobald jemand zügig zweimal auf eine Taste der Leiste drückt, etwa auf „Leitung“
+    L.addEventListener('dblclick',e=>{if(!e.target.closest('button,.sb-wahl'))return;e.stopPropagation();if(app?.minimized&&e.target.closest('.sb-start-knopf'))app.maximize()});start.addEventListener('pointerenter',()=>{start.title=app?.minimized?'Doppelklick öffnet das Fenster':'Zum Startbildschirm'}); // sonst klappt Foundry das Fenster ein, sobald jemand zügig zweimal auf eine Taste der Leiste drückt, etwa auf „Leitung“
     H.querySelector('.window-title')?.after(L);if(!L.parentNode)H.prepend(L);
-    E.append(B.zier);E.classList.add('sb-commlink');I.append(B.stoer,B.riss);kleideSpaeter(I);kleide();schalteEin(I);
+    const R=el(d,'div','sb-rand');R.setAttribute('aria-hidden','true');R.append(...[1,2,3,4].map(n=>el(d,'i','sb-r'+n)));E.append(R,B.zier);E.classList.add('sb-commlink');I.append(B.stoer,B.riss);kleideSpaeter(I);kleide();schalteEin(I);
   }
   // Startbild liegt nur so lange über der Karte, wie sie lädt, beim ersten Öffnen mindestens gut eine Sekunde. Ein Klick überspringt es.
   function schalteEin(I){
