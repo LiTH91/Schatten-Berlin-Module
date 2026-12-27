@@ -8,6 +8,7 @@ import {gruppen} from './gruppen.js';
 import {nummern} from './nummern.js';
 import {standort} from './standort.js';
 import {reaktionen} from './reaktionen.js';
+import {aufraeumen} from './aufraeumen.js';
 import {zeit,stelleUhr,folge} from './uhr.js';
 const TEXT=1000, NAME=60, MAX=150, KLINGELN=25000, ALT=60000, LANGE=12*3600e3, ENG=820; // ENG: Unter dieser Breite steht die Liste oder der Verlauf da, nicht beides
 const kennung=n=>'k'+[...n.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()].map(c=>/[a-z0-9]/.test(c)?c:'_'+c.codePointAt(0).toString(36)+'_').join('');
@@ -55,6 +56,7 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung,karte,position,de
   // Unter welcher Kennung man in diesem Verlauf reagiert, und wie die anderen heißen
   // Hinter einem toten Kommcode oder einem, an den nie jemand geht, reagiert auch niemand
   const alsRk=(f,m)=>{const x=f.g||f.o?null:NR.von(f.u,f.k);if(!gm())return x?.tot&&x.weiss?null:'u-'+game.user.id;if(f.o||x?.ok===false)return null;if(!f.g)return'g';const a=GR.als(f);return a?GR.warDa(f,a,m.z)?a:null:GR.hatNsc(f)?'':null}, stimmtRk=async f=>{if(!gm())return;if(f.g)return GR.stimmtNsc(GR.als(f));const x=NR.stimmt(f.u,f.k);if(Object.keys(x).length)await f.u.update(x)}, werRk=f=>(w,u,m)=>f.g?GR.warDa(f,w,m.z)&&GR.nameVon(f,w):w==='g'?f.n:GR.alias(w,name(u));
+  const AR=aufraeumen(ID,{flagge});
   /* ---------- Schreiben ---------- */
   const pfad=(k,r)=>`flags.${ID}.faeden.${k}.${r}`, kopf=(k,n,b)=>({[pfad(k,'n')]:n,...b==null?{}:{[pfad(k,'b')]:b}});
   const wirklich=(u,k,n)=>flagge(u,'faeden')[k]?.n??(k.startsWith('u-')?name(game.users.get(k.slice(2))):bekannte(u).find(c=>kennung(c.n)===k)?.n??n);
@@ -279,13 +281,13 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung,karte,position,de
     stelleUhr().catch(e=>console.warn(ID,e));
     document.fonts?.addEventListener('loadingdone',ganzUnten);document.addEventListener('pointerup',()=>platz());document.addEventListener('visibilitychange',()=>{if(!document.hidden)nachsehen()});for(const h of['closeApplication','closeApplicationV2'])Hooks.on(h,()=>setTimeout(nachsehen,400)); // das Fenster darüber ist erst nach dem Ausblenden weg
     game.settings.register(ID,'ton',{name:'Kommlink klingelt hörbar',hint:'Spielt bei Anrufen und neuen Nachrichten im Kommlink einen kurzen Ton, so laut wie Foundrys Oberfläche. Gilt nur für dich.',scope:'client',config:true,type:Boolean,default:true});
-    Hooks.on('updateUser',(u,c)=>{if(!bereit||c?.flags&&!c.flags[ID]&&!('character' in c))return;bald()});
+    Hooks.on('updateUser',(u,c)=>{if(!bereit||c?.flags&&!c.flags[ID]&&!('character' in c))return;bald();AR.bald()});Hooks.on('deleteUser',()=>AR.bald()); // erst danach, damit der GM vorher übernehmen kann, was ein gelöschter Benutzer in Gruppen hinterlässt
   }
   function start(){
     bereit=true;const L=faeden();for(const f of L)for(const m of f.Z)bekannt.add(merke(f,m));netzfolgen(L);
     // Ein Anruf, der beim Schließen des Browsers offen blieb
     for(const u of gm()?spieler():[game.user]){const r=flagge(u,'ruf');if(['klingelt','an'].includes(r.s)&&!lebt(r))stelle(u,r.id,r.s==='an'?'beendet':'verpasst').catch(e=>console.error(ID,e))}
-    const O=L.filter(f=>f.offen&&!f.still), n=O.reduce((s,f)=>s+f.offen,0);if(n)melde(n===1||O.length===1?O[0]:null,n===1?(m=>O[0].g&&m.wer?`${m.wer}: ${m.t}`:m.t)(O[0].Z.filter(m=>m.neu).at(-1)):`${n} neue Nachrichten`);anrufe(L);GR.start();GR.zustellen(L);anfragen(true);
+    const O=L.filter(f=>f.offen&&!f.still), n=O.reduce((s,f)=>s+f.offen,0);if(n)melde(n===1||O.length===1?O[0]:null,n===1?(m=>O[0].g&&m.wer?`${m.wer}: ${m.t}`:m.t)(O[0].Z.filter(m=>m.neu).at(-1)):`${n} neue Nachrichten`);anrufe(L);GR.start();GR.zustellen(L);anfragen(true);AR.bald();
   }
   const sicher=f=>(...a)=>{try{return f(...a)}catch(e){console.error(ID,e)}}; // eine Störung hier darf weder die Karte noch Foundry aufhalten
   return{teileOrt(o){ORT.bring(o);sicht='liste';gehe('post');male()},nummern:NR,notiz:GR.notiz,notizfeld:GR.notizfeld,mitFokus:GR.mitFokus,stift:(d,k,alt,neu)=>GR.stift(d,'heim',k,alt,neu),namensfeld:(d,k,alt,neu)=>GR.namensfeld(d,'heim',k,alt,neu),teile:{el,knopf,kachel,tag,name,spieler},reiter:()=>B&&{b:B.knopf,zahl:B.zahl},adressen,ruf,alsConnection,letzte,offen,waehle,uebersicht,raus,schalte,bald,anmelden,start:sicher(start),baue:sicher(baue),haenge,neueLogos:sicher(()=>{if(B&&gm())probe()}),fort(){if(B&&wahl)entwurf.set(wahl,B.feld.value);if(B&&gm()){const E=B.neu.elements;neuEntwurf={als:E.als.value,text:E.text.value,vonHand,bild:bildJetzt,an:[...B.an.querySelectorAll(':checked')].map(i=>i.value)}}B=null;sicht='liste'}};

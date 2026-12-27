@@ -18,8 +18,8 @@ export function reaktionen(ID,{el,knopf,zeit,gm,flagge,netz,stumm,warn,klage,gea
   }
   async function setze(m,wer,e,davor){
     offen='';mehr=false;ziel=schluessel(m);if(!wer){geaendert();return warn('Wähle erst aus, als wer du reagierst.')}if(!gm()&&!netz(game.user).da){geaendert();return warn('Du hast hier kein Netz.')}
-    await davor?.();const k=schluessel(m), hat=flagge(game.user,'reakt')[k]?.[wer]?.e===e;
-    await(hat?game.user.unsetFlag(ID,`reakt.${k}.${wer}`):game.user.update({[`flags.${ID}.reakt.${k}.${wer}`]:{e,z:zeit()}}));
+    await davor?.();const k=schluessel(m), W=flagge(game.user,'reakt')[k]??{}, hat=W[wer]?.e===e, letzte=Object.keys(W).every(w=>w===wer);
+    await(hat?game.user.unsetFlag(ID,`reakt.${k}${letzte?'':'.'+wer}`):game.user.update({[`flags.${ID}.reakt.${k}.${wer}`]:{e,z:zeit()}}));
     const alt=Object.entries(flagge(game.user,'reakt')).map(([i,W])=>[i,Math.max(0,...Object.values(W??{}).map(r=>+r?.z||0))]).sort((a,b)=>b[1]-a[1]).slice(VIELE);for(const[i]of alt)await game.user.unsetFlag(ID,'reakt.'+i);
     geaendert();
   }
