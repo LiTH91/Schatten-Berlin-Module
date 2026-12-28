@@ -1,11 +1,12 @@
 // Gruppen im Kommlink: Chats mit mehreren und alle Anrufe, bei denen Spieler einander erreichen.
 // Jeder schreibt nur in seinen eigenen Benutzer, so gelten Foundrys Rechte ohne eigenen Sender:
 //   gruppen.<Gruppe>.e.<id>={e:'neu'|'dazu'|'weg'|'ja'|'nein'|'ruf'|'aus',z,d,n?,L?,m?,o?}   was in der Gruppe geschah
-//   gruppen.<Gruppe>.m.<id>={a?,t,d,z,w?,an?,o?}   Nachrichten. a=als wer der GM schreibt, w=ohne Netz geschrieben, an=Zeit der Zustellung, o=wer gerade kein Netz hatte
+//   gruppen.<Gruppe>.m.<id>={a?,t,d,z,w?,an?,o?,e?,erst?,alt?}   Nachrichten, e und alt siehe aendern.js. a=als wer der GM schreibt, w=ohne Netz geschrieben, an=Zeit der Zustellung, o=wer gerade kein Netz hatte
 //   gruf.<Schlüssel>={id,s:'an'|'aus'|'',z,von,wer,war,N}   ob jemand im Anruf ist (Schlüssel: Gruppe oder p_<Benutzer>_<Benutzer>), N=[[NSC,Stand,Zeit],…] beim GM, nur was dieser GM entschieden hat; je NSC zählt das Neueste. Foundry mischt Objekte beim Ändern, darum stehen immer alle Felder da und N ist eine Liste
 // Wer dabei ist, ergibt sich aus der Reihenfolge der Ereignisse. Was jemand nicht durfte, zählt nicht.
 // Mitglieder: u-<Benutzer> oder n-<Benutzer oder g>-<Kennung> für NSC
 import {folge} from './uhr.js';
+import {fassung,felder} from './aendern.js';
 export const KLINGELN=25000, LANGE=12*3600e3, MAX=150;
 
 // Rechnet aus allen Ereignissen, wer wann dabei war. U: Benutzer mit id, isGM
@@ -58,7 +59,7 @@ export function gruppen(ID,H){
 
   /* ---------- Lesen ---------- */
   const G_=/^g[A-Za-z0-9]{8}$/;
-  function sammle(){const A=new Map();for(const u of alle())for(const[g,x]of Object.entries(flagge(u,'gruppen')))if(G_.test(g)&&x){if(!A.has(g))A.set(g,{E:[],M:[]});const a=A.get(g);for(const[id,e]of folge(x.e))if(e&&+e.z)a.E.push({...e,id,u:e.als&&u.isGM?{id:e.als,isGM:!!e.alsGM}:u});for(const[id,m]of folge(x.m))if(m&&+m.z&&typeof m.t==='string'&&!a.M.some(y=>y.id===id))a.M.push({...m,id,u:m.als&&u.isGM?{id:m.als,isGM:!!m.alsGM}:u})}return A}
+  function sammle(){const A=new Map();for(const u of alle())for(const[g,x]of Object.entries(flagge(u,'gruppen')))if(G_.test(g)&&x){if(!A.has(g))A.set(g,{E:[],M:[]});const a=A.get(g);for(const[id,e]of folge(x.e))if(e&&+e.z)a.E.push({...e,id,u:e.als&&u.isGM?{id:e.als,isGM:!!e.alsGM}:u});for(const[id,m]of folge(x.m))if(m&&+m.z&&typeof m.t==='string'&&!a.M.some(y=>y.id===id))a.M.push({...m,id,hier:u,u:m.als&&u.isGM?{id:m.als,isGM:!!m.alsGM}:u})}return A}
   const gibts=id=>!id.startsWith('u-')||!!nutzer(id), da=G=>[...G.M.values()].filter(m=>m.s==='da'&&gibts(m.id)), nsc=G=>da(G).filter(m=>!m.id.startsWith('u-')), ein=G=>[...G.M.values()].filter(m=>m.s==='ein');
   const ohne=G=>{const o=da(G).map(m=>nutzer(m.id)).filter(u=>u&&!netz(u).da).map(u=>u.id);return o.length?{o}:{}};
   function sagt(G,e,verpasst){
@@ -80,7 +81,8 @@ export function gruppen(ID,H){
       G.id=id;const R=stand(id,G), meins=eintrag(ich(),id), Z=[], weg=(o,z)=>!gm()&&Array.isArray(o)&&o.includes(ich().id)&&stumm(ich(),z), npc=z=>[...G.M.values()].some(x=>!x.id.startsWith('u-')&&dabei(G,x.id,z));
       for(const x of A.M){const a=x.u.isGM?x.a:'u-'+x.u.id;if(typeof a!=='string'||x.u.isGM===a.startsWith('u-')||!dabei(G,a,+x.z))continue;const z=+x.an||+x.z, wartet=!!x.w&&!x.an, mein=gm()?x.u.isGM:a===I;
         if(!gm()&&!mein&&(wartet||!dabei(G,I,z)||weg(x.o,z)))continue;
-        Z.push({id:x.id,z,d:x.d??'',t:x.t.slice(0,TEXT)||(ORT.lies(x.l)?ORT.kurz(ORT.lies(x.l)):''),l:ORT.lies(x.l),nurOrt:!x.t,art:mein?'ich':'er',wer:mein&&!gm()?'':heisst(G,a),wartet,w:!!x.o?.includes?.(ich().id),spaet:!!x.an,neu:!mein&&!wartet&&(!gm()||npc(z))})}
+        const F=fassung(x,e=>gm()||mein||(m.s==='da'||dabei(G,I,e))&&!stumm(ich(),e));
+        Z.push({id:x.id,q:x,a,e:F.e,ez:x.alt?.length?F.e:0,z,d:x.d??'',t:F.t.slice(0,TEXT)||(ORT.lies(x.l)?ORT.kurz(ORT.lies(x.l)):''),l:ORT.lies(x.l),nurOrt:!F.t,art:mein?'ich':'er',wer:mein&&!gm()?'':heisst(G,a),wartet,w:!!x.o?.includes?.(ich().id),spaet:!!x.an,neu:!mein&&!wartet&&(!gm()||npc(z))})}
       for(const e of G.L){const z=+e.z, ruf=e.e==='ruf', laeuft=ruf&&R?.lebt&&R.id===e.c, war=ruf&&(e.u.id===ich().id||meins?.id===e.c||gehoert(e.c));
         if(!gm()&&(!dabei(G,I,z)&&!e.W.includes(I)||weg(e.o,z)))continue;
         const neu=e.u.id!==ich().id&&(ruf?!laeuft&&!war&&(!gm()||npc(z)):gm()?!e.u.isGM&&['neu','dazu'].includes(e.e)&&e.W.some(i=>!i.startsWith('u-')):['neu','dazu'].includes(e.e)&&e.W.includes(I));
@@ -101,6 +103,11 @@ export function gruppen(ID,H){
     if(a)await stimmt(a);await ich().update({[P('gruppen',f.id,'m',zufall())]:{t,...l?{l}:{},z,d:game.settings.get(ID,'datum'),...a?{a}:{},...gm()||netz(ich()).da?ohne(G):{w:1}}});
     const M=folge(flagge(ich(),'gruppen')[f.id]?.m).sort((a,b)=>a[1].z-b[1].z);for(const[id]of M.slice(0,Math.max(0,M.length-MAX)))await ich().unsetFlag(ID,`gruppen.${f.id}.m.${id}`);
     return true;
+  }
+  // Wer die Gruppe verlassen hat oder ohne Netz ist, soll die Änderung nicht sehen: Dann bleibt die frühere Fassung dabei
+  function aendere(f,m,t){
+    const x=m.q, fort=[...f.g.M.values()].some(y=>y.id.startsWith('u-')&&y.id!==m.a&&y.s!=='da'&&y.Z.length&&gibts(y.id)), N=felder(x,t,Math.max(zeit(),1+(+x.e||0)),m.wartet,fort||!!ohne(f.g).o);
+    return x.hier.update(Object.fromEntries(Object.entries(N).map(([k,w])=>[P('gruppen',f.id,'m',x.id,k),w])));
   }
   const dazu=async(f,L)=>{if(ohneNetz())return false;if(!L.length)return warn('Wähle aus, wer dazukommen soll.');const O=L.map(x=>nutzer(x.id)).filter(u=>u&&!netz(u).da).map(u=>u.id), o=[...new Set([...ohne(f.g).o??[],...O])];await ich().update({[P('gruppen',f.id,'e',zufall())]:{e:'dazu',L,z:zeit(),d:game.settings.get(ID,'datum'),...o.length?{o}:{}}});return true};
   const stimmt=id=>{const[a,o,...r]=id.split('-'), u=a==='n'&&gm()?game.users.get(o):null, x=u?H.stimmt(u,r.join('-')):{};return Object.keys(x).length?u.update(x):null};
@@ -280,5 +287,5 @@ export function gruppen(ID,H){
   function start(){for(const[k,x]of Object.entries(flagge(ich(),'gruf'))){if(zeit()-x?.von<KLINGELN)continue; // es klingelt noch, nach dem Neuladen geht es weiter
     if(!drin(x)||zeit()-x.von<LANGE&&alle().some(u=>u!==ich()&&u.active!==false&&eintrag(u,k)?.id===x.id&&drin(eintrag(u,k))))continue;ich().unsetFlag(ID,'gruf.'+k).catch(e=>console.error(ID,e))}}
   Hooks.on('userConnected',()=>bald());Hooks.on('deleteUser',u=>{erbe(u).catch(e=>console.error(ID,e));bald()});
-  return{nameVon:(f,id)=>heisst(f.g,id),stimmtNsc:a=>stimmt(a),warDa:(f,id,z)=>dabei(f.g,id,z),hatNsc:f=>nsc(f.g).length>0,notiz,notizfeld,kurz,mitFokus,genau,alias,faeden,sende,zustellen,rufe,zeige,imAnruf,leer:()=>!karten.size,start,loesche,stift,namensfeld,als,verlasse,form,mitglieder,kopf,unter,gmZeile,zeichen,paarzeile,tu,vonGM:(u,k)=>flagge(u,'namen')[k]??''};
+  return{aendere,ohneStand:(f,m)=>da(f.g).filter(x=>x.id!==m.a&&nutzer(x.id)&&Array.isArray(m.q.alt)&&m.q.alt.length&&stumm(nutzer(x.id),m.e)).map(x=>heisst(f.g,x.id)),istDa:(f,id)=>f.g.M.get(id)?.s==='da',nameVon:(f,id)=>heisst(f.g,id),stimmtNsc:a=>stimmt(a),warDa:(f,id,z)=>dabei(f.g,id,z),hatNsc:f=>nsc(f.g).length>0,notiz,notizfeld,kurz,mitFokus,genau,alias,faeden,sende,zustellen,rufe,zeige,imAnruf,leer:()=>!karten.size,start,loesche,stift,namensfeld,als,verlasse,form,mitglieder,kopf,unter,gmZeile,zeichen,paarzeile,tu,vonGM:(u,k)=>flagge(u,'namen')[k]??''};
 }

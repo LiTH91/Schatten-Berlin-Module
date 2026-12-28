@@ -1,4 +1,4 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.27.0, Stufe 4)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.28.0, Stufe 4)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
 Von selbst legt das Modul keine Szenen und keine Journale an.
@@ -164,6 +164,19 @@ Fenster und Ansicht (seit Fassung 3.24.1)
   schließt und neu öffnet, fängt wie bisher in "Spiel" an.
 - Schnelles Doppelklicken auf "Leitung" oder andere Tasten der Leiste klappt das Fenster nicht mehr ein. Ein Doppelklick auf eine freie
   Stelle der Titelleiste tut das weiterhin, das ist bei Foundry so.
+
+Nachrichten bearbeiten und markieren (seit Fassung 3.28.0)
+- Text im Verlauf lässt sich mit der Maus markieren und kopieren. Die Markierung bleibt, auch wenn dabei etwas Neues ankommt.
+- Neben eigenen Nachrichten erscheint beim Darüberfahren ein Stift, auf Tablets steht er immer da. Enter speichert, Umschalt und Enter macht
+  eine neue Zeile, Escape bricht ab. Darunter steht danach "bearbeitet". Es gibt keinen Ton und keine Meldung. Was alle mitbekommen sollen,
+  schreibt man darum besser neu.
+- Spieler ändern nur ihre eigenen Nachrichten, die Spielleitung die ihrer NSC. Reihenfolge, Standort und Reaktionen bleiben. Reaktionen aus
+  der Zeit vor der Änderung sind blasser. Einen Standort kann man nachträglich nicht tauschen.
+- Ohne Netz lässt sich nichts ändern, was schon angekommen ist. Was noch auf Netz wartet, geht jederzeit. Wer gerade kein Netz hat oder die
+  Gruppe verlassen hat, liest weiter die Fassung, die ihn erreicht hat, bis er wieder da ist.
+- In "Leitung" sieht die Spielleitung bei geänderten Nachrichten der Spieler auch den ersten Wortlaut und bei ihren eigenen, wer die Änderung
+  noch nicht hat.
+- Das Bearbeiten ist eine Hausregel für den Nachrichtendienst. Fremde Nachrichten zu fälschen bleibt eine Matrixhandlung (Datei editieren).
 
 Standorte und Reaktionen (seit Fassung 3.26.0)
 - Die Stecknadel neben dem Textfeld hängt einen Standort an die Nachricht: die eigene Position, einen Punkt auf der Karte oder einen Ort aus

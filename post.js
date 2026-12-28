@@ -1,14 +1,15 @@
 // Nachrichten und Anrufe im Kommlink. Alles, was eine Figur betrifft, steht als Flagge an ihrem Benutzer:
-//   faeden.<Kennung>={n:Name,b:Bild,m:{<id>:{v:'er'|'ich'|'sys',t,d,z,c,r,f,w}}}, ruf={id,k,r:'ein'|'aus',s,z}, gelesen={<Kennung>:Zeit}
+//   faeden.<Kennung>={n:Name,b:Bild,m:{<id>:{v:'er'|'ich'|'sys',t,d,z,c,r,f,w,l,e,erst,alt}}}, ruf={id,k,r:'ein'|'aus',s,z}, gelesen={<Kennung>:Zeit}
 // So gelten Foundrys eigene Rechte: Spieler ändern nur ihre Flaggen, der GM kann allen schreiben. Die Welt speichert mit, ein eigener Sender ist nicht nötig.
 // Schreiben sich zwei Spieler, steht jede Hälfte beim Absender (Kennung u-<Benutzer>), gelesen werden beide zusammen.
 // Wer kein Netz hat, bekommt nichts und schickt nichts: Solche Zeilen tragen w und warten, bis die Figur wieder Empfang hat. da=Zeit der letzten, die schon durch ist.
-import {klage as sageFehler,eigeneTasten,rein} from './klartext.js';
+import {klage as sageFehler,klartext,eigeneTasten,rein} from './klartext.js';
 import {gruppen} from './gruppen.js';
 import {nummern} from './nummern.js';
 import {standort} from './standort.js';
 import {reaktionen} from './reaktionen.js';
 import {aufraeumen} from './aufraeumen.js';
+import {aendern,fassung,felder,markiert,markiere} from './aendern.js';
 import {zeit,stelleUhr,folge} from './uhr.js';
 const TEXT=1000, NAME=60, MAX=150, KLINGELN=25000, ALT=60000, LANGE=12*3600e3, ENG=820; // ENG: Unter dieser Breite steht die Liste oder der Verlauf da, nicht beides
 const kennung=n=>'k'+[...n.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()].map(c=>/[a-z0-9]/.test(c)?c:'_'+c.codePointAt(0).toString(36)+'_').join('');
@@ -28,7 +29,7 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung,karte,position,de
   /* ---------- Lesen ---------- */
   const flagge=(u,k)=>u.getFlag(ID,k)??{};
   const stumm=(u,z)=>!u.isGM&&!netz(u).da&&z>(+u.getFlag(ID,'da')||0);
-  const zeilen=(f,ich,...U)=>folge(f?.m).filter(([,m])=>m&&(typeof m.t==='string'||m.v==='sys')).map(([id,m])=>({m,id,wartet:!!m.w&&U.some(u=>stumm(u,+m.z||0))})).map(({m,id,wartet})=>({id,rid:id,w:!!m.w,wartet,z:+m.z||0,d:m.d??'',t:m.v==='sys'?m.r==='paar'?GR.paarzeile(m).t:(gm()&&m.r==='aus'?SYS.ein:SYS[m.r])?.[m.c]??'Anruf':m.t||(ORT.lies(m.l)?ORT.kurz(ORT.lies(m.l)):''),l:ORT.lies(m.l),nurOrt:!m.t,art:m.v==='sys'?'sys':m.v===ich?'ich':'er',neu:!wartet&&(m.v==='sys'?m.r==='paar'?GR.paarzeile(m).neu:m.f===(gm()?'g':'s'):m.v!==ich)}));
+  const zeilen=(f,ich,...U)=>folge(f?.m).filter(([,m])=>m?.v&&(typeof m.t==='string'||m.v==='sys')).map(([id,m])=>({m,id,wartet:!!m.w&&U.some(u=>stumm(u,+m.z||0))})).map(({m,id,wartet})=>({m,id,wartet,F:fassung(m,e=>m.v===ich||!stumm(game.user,e))})).map(({m,id,wartet,F})=>({id,rid:id,q:m,e:F.e,ez:m.alt?.length?F.e:0,w:!!m.w,wartet,z:+m.z||0,d:m.d??'',t:m.v==='sys'?m.r==='paar'?GR.paarzeile(m).t:(gm()&&m.r==='aus'?SYS.ein:SYS[m.r])?.[m.c]??'Anruf':F.t||(ORT.lies(m.l)?ORT.kurz(ORT.lies(m.l)):''),l:ORT.lies(m.l),nurOrt:!F.t,art:m.v==='sys'?'sys':m.v===ich?'ich':'er',neu:!wartet&&(m.v==='sys'?m.r==='paar'?GR.paarzeile(m).neu:m.f===(gm()?'g':'s'):m.v!==ich)}));
   const einmal=Z=>Z.sort((a,b)=>a.z-b.z).filter((m,i)=>m.art!=='sys'||Z.findIndex(x=>x.id===m.id)===i);
   // Alle Verläufe aus der Sicht dieses Browsers, der jüngste zuerst
   function faeden(){
@@ -69,6 +70,25 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung,karte,position,de
     for(const[id]of M.slice(0,Math.max(0,M.length-MAX)))await u.unsetFlag(ID,`faeden.${k}.m.${id}`);
     return true;
   }
+  // Ändert eine eigene Nachricht. Es zählt, was jetzt gilt: Inzwischen kann sie gelöscht oder zugestellt sein.
+  async function aendere(fid,id,t,A){
+    const f=faeden().find(f=>f.id===fid), m=f?.Z.find(m=>m.id===id&&m.art==='ich');if(!m||!darfAendern(f,m))throw klartext('Diese Nachricht lässt sich nicht mehr bearbeiten.');
+    t=t.trim().slice(0,TEXT);if(!t&&!m.l){ui.notifications.warn('Die Nachricht ist leer.');return false}if(t===m.q.t)return true;
+    // Bei zwei GMs kann der andere schneller gewesen sein. Beim zweiten Speichern gilt dann, was hier steht
+    if(m.q.t!==A.von){A.von=m.q.t;ui.notifications.warn(`Inzwischen geändert zu: „${rein(m.q.t)}“. Speichere noch einmal, wenn dein Text gelten soll.`);return false}
+    if(!gm()&&!m.wartet&&!netz(game.user).da){ui.notifications.warn('Du hast hier kein Netz.');return false}if(!f.g&&!f.o&&tot(f.u,f.k))return false;
+    if(f.g)await GR.aendere(f,m,t);else{const an=f.o??(gm()?f.u:null), N=felder(m.q,t,Math.max(zeit(),1+(+m.q.e||0)),m.wartet,!!an&&!netz(an).da);await f.u.update(Object.fromEntries(Object.entries(N).map(([k,x])=>[pfad(f.k,`m.${id}.${k}`),x])))}
+    return true;
+  }
+  const darfAendern=(f,m)=>{if(m.art!=='ich'||gm()&&f.o)return false;if(f.g)return f.drin&&(!gm()||GR.istDa(f,m.a));const x=f.o?null:NR.von(f.u,f.k);return gm()||!(x?.tot&&x.weiss)};
+  // Was unter einer geänderten Nachricht steht. Wer den Text noch nicht hat und wie er zuerst lautete, erfährt nur die Leitung
+  function bearbeitet(f,m){
+    if(!m.e||m.art==='sys')return'';if(!gm()||!leitung())return'bearbeitet';const vomSpieler=f.o||(f.g?m.a?.startsWith('u-'):m.art==='er');
+    const ohne=f.g?GR.ohneStand(f,m):f.o?[]:m.art==='ich'&&stumm(f.u,m.e)?[name(f.u)]:[];
+    return'bearbeitet'+(ohne.length?`, noch nicht bei ${new Intl.ListFormat('de').format(ohne)} angekommen`:'')+(vomSpieler&&typeof m.q.erst==='string'?`, zuerst: „${m.q.erst.slice(0,TEXT)}“`:'');
+  }
+  const zuLang=a=>a.addEventListener('paste',e=>{const n=e.clipboardData?.getData('text').length??0;if(a.value.length-(a.selectionEnd-a.selectionStart)+n>TEXT)ui.notifications.warn(`Eine Nachricht fasst ${TEXT} Zeichen. Der Rest ist abgeschnitten.`)});
+  const AE=aendern({el,knopf,klage,TEXT,zuLang,warn:t=>{ui.notifications.warn(t)},speichere:aendere,geaendert:()=>{if(B){B.stand='';male()}}});
   const lese=f=>{const z=Math.max(0,...f.Z.filter(m=>m.neu).map(m=>m.zn??m.z));if(f.offen)game.user.update({[`flags.${ID}.gelesen.${f.id}`]:z}).catch(e=>console.error(ID,e))};
 
   /* ---------- Anrufe ---------- */
@@ -145,7 +165,7 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung,karte,position,de
   function netzfolgen(L){
     if(gm())return;const u=game.user;
     if(!netz(u).da){const r=flagge(u,'ruf');if(lebt(r))stelle(u,r.id,r.s==='an'?'abgerissen':'verpasst').catch(e=>console.error(ID,e));return}
-    const z=Math.max(0,...L.flatMap(f=>[...f.Z.filter(m=>m.w&&!m.wartet).map(m=>m.z),RK.neueste(f.Z,werRk(f))]));if(z>Math.max(durch,+u.getFlag(ID,'da')||0)){durch=z;u.update({[`flags.${ID}.da`]:z}).catch(e=>console.error(ID,e))}
+    const z=Math.max(0,...L.flatMap(f=>[...f.Z.filter(m=>m.w&&!m.wartet).map(m=>m.z),...f.Z.map(m=>m.ez??0),RK.neueste(f.Z,werRk(f))]));if(z>Math.max(durch,+u.getFlag(ID,'da')||0)){durch=z;u.update({[`flags.${ID}.da`]:z}).catch(e=>console.error(ID,e))}
   }
   const sichtbar=()=>!!B&&!B.E.hidden&&B.app.element?.isConnected&&!B.app.minimized;
   function sieh(){
@@ -203,12 +223,12 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung,karte,position,de
       B.liste.scrollTop=oben;if(fokus)[...B.liste.children].find(b=>b.dataset.id===fokus)?.focus()}
     B.leer.hidden=!!f||wahl==='neu'||wahl==='gneu';B.gneu.hidden=wahl!=='gneu';B.leer.textContent='Noch keine Nachrichten. Trag im Bogen Connections ein, dann kannst du ihnen hier schreiben.';
     if(wahl==='neu'){ORT.male(d,B.neuort);return absender()}if(wahl==='gneu'){if(gm())absender();return GR.form(d,B.gneu,waehle)}if(!f)return;ORT.male(d,B.ort);
-    const k=JSON.stringify([f.id,f.n,f.b,f.zu,f.Z.map(m=>merke(f,m)),netz(f.u).da,leitung(),mitgl,(x=>x&&[x.ok,x.tot,x.weiss,GR.notiz('wer',f.u.id+'_'+f.k)])(f.g||f.o?null:NR.von(f.u,f.k)),f.ruf,f.still,f.g&&[GR.als(f),GR.unter(f),[...f.g.M.values()].map(m=>[m.id,m.s]),f.g.chef,spieler().map(u=>[u.id,name(u)]),bekannte(game.user).map(c=>c.n)],flagge(gm()?f.u:game.user,'namen'),RK.stand(f.Z,werRk(f))]);if(k===B.stand)return;const anders=B.fuer!==f.id;B.stand=k;B.fuer=f.id;
+    const k=JSON.stringify([f.id,f.n,f.b,f.zu,f.Z.map(m=>[merke(f,m),m.t,m.e,bearbeitet(f,m)]),AE.stand(),netz(f.u).da,leitung(),mitgl,(x=>x&&[x.ok,x.tot,x.weiss,GR.notiz('wer',f.u.id+'_'+f.k)])(f.g||f.o?null:NR.von(f.u,f.k)),f.ruf,f.still,f.g&&[GR.als(f),GR.unter(f),[...f.g.M.values()].map(m=>[m.id,m.s]),f.g.chef,spieler().map(u=>[u.id,name(u)]),bekannte(game.user).map(c=>c.n)],flagge(gm()?f.u:game.user,'namen'),RK.stand(f.Z,werRk(f))]);if(k===B.stand)return;const anders=B.fuer!==f.id;B.stand=k;B.fuer=f.id;
     const neu=()=>{if(B){B.stand='';male()}}, dabei=!f.g||f.drin;mitgl&&=!!f.g&&dabei;const num=f.g||f.o?null:NR.von(f.u,f.k), rufen=f.g?GR.kopf(d,f,mitgl,()=>{mitgl=!mitgl;neu()}):gm()&&f.o||!gm()&&num?.tot&&num.weiss?[]:[anrufen(d)];
     if(gm()){const w=knopf(d,'','Löschen',()=>{if(w.dataset.sicher){if(Date.now()-w.dataset.sicher<500)return;if(f.g)return GR.loesche(f.id).catch(klage);f.u.unsetFlag(ID,'faeden.'+f.k).then(()=>f.o?.unsetFlag(ID,'faeden.u-'+f.u.id)).catch(klage);return}w.dataset.sicher=Date.now();w.textContent='Wirklich löschen?';setTimeout(()=>{delete w.dataset.sicher;w.textContent='Löschen'},3000)});rufen.push(w)}
     const t=el(d,'div');const echt=f.g||gm()?'':f.o?name(f.o):wirklich(f.u,f.k,f.n), genannt=gm()&&leitung()&&!f.g&&!f.o?GR.vonGM(f.u,f.k):'';t.append(el(d,'b','',f.n),...echt?[GR.stift(d,'post',f.k,echt,neu)]:[],...f.g?[el(d,'small','',GR.unter(f))]:echt&&echt!==f.n?[el(d,'small','','eingetragen als '+echt)]:[],...f.g?[]:f.zu||gm()?[el(d,'small','',f.zu?'an '+f.zu+(netz(f.u).da?'':', gerade ohne Netz')+(genannt?`, dort „${genannt}“`:''):'Nur zum Mitlesen')]:[]);const wer=gm()&&leitung()&&num?GR.notiz('wer',f.u.id+'_'+f.k):'';if(wer)t.append(el(d,'small','','Wirklich: '+wer));if(num?.tot&&(gm()?leitung():num.weiss))t.append(el(d,'small','',gm()?'Kommcode ist tot':'Kein Anschluss unter diesem Kommcode'));else if(gm()&&leitung()&&num?.ok===false)t.append(el(d,'small','','Geht nie ran, Neues wird dir nicht gemeldet'));const nf=echt&&GR.namensfeld(d,'post',f.k,echt,neu);if(nf)t.append(nf);const alsWer=f.g&&gm()?GR.als(f):null;B.antwort.hidden=gm()&&!!f.o||!gm()&&!!num?.tot&&num.weiss||mitgl||!dabei||!!f.g&&gm()&&!alsWer;const frage=gm()&&leitung()&&num?.ok===null;B.alszeile.hidden=!(f.g&&gm())&&!frage||mitgl;GR.mitFokus(d,B.alszeile,()=>B.alszeile.replaceChildren(...f.g&&gm()?GR.gmZeile(d,f,neu,()=>{mitgl=true;neu()}):frage?[(z=>{z.append(el(d,'span','','Neuer Kommcode'+(num.was?`, ${num.was}`:'')),...NR.knoepfe(d,num));return z})(el(d,'div','sb-als'))]:[]));ORT.male(d,B.ort);B.verlauf.hidden=mitgl;B.mitgl.hidden=!mitgl;if(mitgl){const o=anders?0:B.mitgl.scrollTop;GR.mitglieder(d,B.mitgl,f,neu);B.mitgl.scrollTop=o}GR.mitFokus(d,B.fk,()=>B.fk.replaceChildren(rueck(d),f.g?GR.zeichen(d):kachel(d,f.n,f.b),t,...rufen));B.feld.placeholder=!gm()&&!netz(f.u).da?'Kein Netz. Geht raus, sobald du wieder Empfang hast.':f.g?gm()?`Als ${alsWer&&f.g.M.get(alsWer).n} an die Gruppe`:'Nachricht an alle':gm()?`Als ${f.n} an ${f.zu}`:'Nachricht schreiben';B.fk.querySelector('b').title=f.n;
     const V=B.verlauf, unten=anders||V.scrollHeight-V.scrollTop-V.clientHeight<60||f.Z.at(-1)?.art==='ich'&&f.Z.at(-1).id!==B.letzte, oben=V.scrollTop;let tagAlt='';B.letzte=f.Z.at(-1)?.id;
-    RK.merke(V);V.replaceChildren(...f.Z.flatMap(m=>{const T=[];if(m.d&&m.d!==tagAlt){tagAlt=m.d;T.push(el(d,'p','sb-tag',tag(m.d)))}const p=el(d,'p','sb-n sb-'+m.art,m.l&&m.nurOrt?'':m.t);if(m.l)p.append(ORT.imVerlauf(d,m.l,m.wer||(m.art==='ich'?'Dir':f.n)));if(!m.wer&&m.art!=='sys')p.dataset.wer=m.art==='ich'?gm()?f.n:'Du':f.zu||f.n;if(m.wer)p.prepend(el(d,'small','sb-werda',m.wer));if(m.wartet&&!m.laeuft)p.append(el(d,'small','sb-werda','wartet auf Netz'));if(m.spaet)p.append(el(d,'small','sb-werda',m.art==='ich'?'vorhin ohne Netz geschrieben':'verspätet zugestellt'));T.push(p);if(m.art!=='sys'&&!m.wartet)T.push(...RK.male(d,p,m,f.g&&!f.drin?null:alsRk(f,m),werRk(f),()=>stimmtRk(f)));return T}));V.scrollTop=unten?V.scrollHeight:oben;B.unten=unten;RK.fokus(V);
+    RK.merke(V);const M=markiert(V), schrieb=AE.merke(V);V.replaceChildren(...f.Z.flatMap(m=>{const T=[];if(m.d&&m.d!==tagAlt){tagAlt=m.d;const p=el(d,'p','sb-tag',tag(m.d));p.dataset.zeile='tag '+m.id;T.push(p)}const darf=darfAendern(f,m), auf=darf&&AE.offen(f,m), p=el(d,'p','sb-n sb-'+m.art+(auf?' sb-offen':''),auf||m.l&&m.nurOrt?'':m.t);p.dataset.zeile=m.id;if(auf)p.append(AE.feld());if(m.l)p.append(ORT.imVerlauf(d,m.l,m.wer||(m.art==='ich'?'Dir':f.n)));if(!m.wer&&m.art!=='sys')p.dataset.wer=m.art==='ich'?gm()?f.n:'Du':f.zu||f.n;if(m.wer)p.prepend(el(d,'small','sb-werda',m.wer));if(m.wartet&&!m.laeuft)p.append(el(d,'small','sb-werda','wartet auf Netz'));if(m.spaet)p.append(el(d,'small','sb-werda',m.art==='ich'?'vorhin ohne Netz geschrieben':'verspätet zugestellt'));if(m.e&&!auf)p.append(el(d,'small','sb-werda',bearbeitet(f,m)));T.push(p);if(darf&&!auf)AE.stift(d,p,f,m);if(m.art!=='sys'&&!m.wartet)T.push(...RK.male(d,p,m,auf||f.g&&!f.drin?null:alsRk(f,m),werRk(f),()=>stimmtRk(f)));return T}));V.scrollTop=unten?V.scrollHeight:oben;B.unten=unten;markiere(V,M);RK.fokus(V);AE.fokus(V,schrieb);
   }
   // Neue Nachricht des GM: Vorschläge aus Verläufen, Connections der Figuren und Akteuren
   let bildJetzt='', vonHand=false;
@@ -265,7 +285,7 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung,karte,position,de
       ausgang=ausgang.then(()=>{let uhr;const weg=(async()=>{let ok=false;try{ok=await ORT.raus(l,l=>schreibe(faeden().find(x=>x.id===f.id)??f,t,wer,l))}catch(e){klage(e)}clearTimeout(uhr);if(!ok)zurueck(f.id,t,l)})();
         // Reißt die Verbindung ab, meldet sich Foundry unter Umständen nie. Dann soll das Nächste nicht ewig warten, und der Text darf nicht still verschwinden.
         return Promise.race([weg,new Promise(ja=>{uhr=setTimeout(()=>{ui.notifications.warn(`Noch nicht bestätigt: „${rein(t.trim()||ORT.kurz(l))}“. Sieh im Verlauf nach, ob es ankam, bevor du es noch einmal schickst.`,{permanent:true});ja()},WARTE)})])})};
-    $('.sb-antwort').addEventListener('submit',e=>{e.preventDefault();sende()});B.feld.addEventListener('input',hoch);B.feld.addEventListener('paste',e=>{const n=e.clipboardData?.getData('text').length??0, a=B.feld;if(a.value.length-(a.selectionEnd-a.selectionStart)+n>TEXT)ui.notifications.warn(`Eine Nachricht fasst ${TEXT} Zeichen. Der Rest ist abgeschnitten.`)});B.feld.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sende()}});
+    $('.sb-antwort').addEventListener('submit',e=>{e.preventDefault();sende()});B.feld.addEventListener('input',hoch);zuLang(B.feld);B.feld.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sende()}});
     // Schrift und Oberfläche ändern die Höhe des Verlaufs nachträglich: Wer unten war, bleibt unten
     const V=B.verlauf;V.addEventListener('scroll',()=>{if(!B)return;const vorher=B.unten;B.unten=V.scrollHeight-V.scrollTop-V.clientHeight<60;if(B.unten&&!vorher)nachsehen()},{passive:true});
     E.addEventListener('pointerenter',nachsehen);new ResizeObserver(ganzUnten).observe(V);new ResizeObserver(()=>{if(B&&!B.E.hidden&&istEng()!==B.eng)male()}).observe(E);
