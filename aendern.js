@@ -57,3 +57,17 @@ export function markiere(V,M){
   const stelle=([z,n])=>{const p=[...V.children].find(p=>p.dataset.zeile===z);if(!p)return null;const W=d.createTreeWalker(p,4);let k, letzter=null;while(k=W.nextNode()){if(n<=k.length)return[k,n];n-=k.length;letzter=k}return letzter?[letzter,letzter.length]:[p,0]};
   const a=stelle(M.a), b=stelle(M.b);if(!a||!b)return;s.setBaseAndExtent(...a,...b);if(String(s.getRangeAt(0))!==M.t)s.removeAllRanges(); // der Text darunter hat sich geändert
 }
+// Kopieren mit Strg+C und Rechtsklick. Zwei Dinge stehen dem im Weg:
+//   Foundry sperrt das Rechtsklickmenü und nimmt Strg+C für Token, sobald getSelection().toString() leer ist.
+//   Firefox liefert dort nach dem Tippen in einem Feld leer, obwohl Text markiert ist, bis man denselben Bereich noch einmal setzt.
+// Darum fangen wir beides vor Foundry ab, aber nur, wenn im Verlauf Text markiert ist. Alles andere bleibt bei Foundry.
+const bereit=new WeakSet();
+export function kopierbar(W){
+  if(!W||bereit.has(W))return;bereit.add(W);const d=W.document;
+  const nimm=()=>{ // steht der Zeiger noch in einem Feld, kopiert Firefox aus dem Feld: darum verlässt er es
+    const s=d.getSelection(), n=s?.anchorNode, a=d.activeElement, feld=/^(INPUT|TEXTAREA)$/.test(a?.tagName);if(!s?.rangeCount||s.isCollapsed||!(n.nodeType===1?n:n.parentElement)?.closest('#schatten-berlin-karte .sb-verlauf'))return false;
+    if(feld&&a.selectionStart!==a.selectionEnd)return false; // im Feld ist selbst etwas markiert
+    const r=s.getRangeAt(0);if(r.toString()&&(feld||!s.toString())){const k=r.cloneRange();if(feld)a.blur();s.removeAllRanges();s.addRange(k)}return true};
+  W.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='c'&&nimm())e.stopPropagation()},true);
+  W.addEventListener('contextmenu',e=>{if(e.target.closest?.('#schatten-berlin-karte .sb-verlauf')&&!e.target.closest('button,textarea')&&nimm())e.stopPropagation()},true);
+}
