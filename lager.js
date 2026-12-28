@@ -115,5 +115,5 @@ export function lager(ID,{texte}){
   async function start(){
     if(!game.user.isGM)return;await verzeichnis();setInterval(()=>{if(an())raeume().catch(e=>console.error(ID,e))},TAKT);await frage();
   }
-  return{start,frage,verstaue,hole,verwirf,raeume,liste,allein,kampf,eindeutig,bereit:verzeichnis,brauche:id=>zuletzt.set(id,Date.now()),hat:id=>liste().some(e=>e.id===id),finde:(karte,kopie=null)=>liste().find(e=>e.karte===karte&&e.kopie===kopie)??null};
+  return{start,frage,verstaue,hole,verwirf,raeume,liste,allein,kampf,eindeutig,bereit:verzeichnis,gesperrt:()=>!!pack()?.locked,brauche:id=>zuletzt.set(id,Date.now()),hat:id=>liste().some(e=>e.id===id),finde:(karte,kopie=null)=>liste().find(e=>e.karte===karte&&e.kopie===kopie)??null};
 }

@@ -207,6 +207,7 @@ Hooks.once('init',()=>{
   game.settings.register(ID,'vorgemerkt',{scope:'world',config:false,type:Array,default:[]}); // Karten, die schon einmal an ihrem Ort vorgemerkt waren
   game.settings.register(ID,'verstauen',{name:'Verlassene Karten verstauen',hint:'Spielbare Karten, auf denen niemand mehr ist, wandern nach fünf Minuten in ein Kompendium. So bleibt das Anmelden schnell. Beim Öffnen am Ort kommen sie zurück, mit allem, was dort steht.',scope:'world',config:true,type:Boolean,default:true,onChange:an=>{if(an)KARTEN.LAGER.frage().catch(e=>console.error(ID,e))}});
   game.settings.register(ID,'sperre',{scope:'world',config:false,type:Object,default:{}}); // welcher Browser gerade Karten verstaut oder holt, und bis wann das gilt
+  game.settings.register(ID,'davor',{scope:'world',config:false,type:Array,default:[]}); // die letzten aktiven Szenen, die keine spielbare Karte sind, neueste zuerst
   game.settings.register(ID,'verstautGefragt',{scope:'world',config:false,type:Boolean,default:false}); // hat die Spielleitung zugestimmt, vorhandene Szenen zu verstauen?
   game.settings.register(ID,'ruf',{scope:'world',config:false,type:Object,default:{},onChange:r=>SZENEN.gerufen(r)}); // wer jetzt in welche Szene kommt
   game.settings.register(ID,'paket',{scope:'world',config:false,type:Object,default:{},onChange:()=>{offen()?.neu()}});
@@ -226,7 +227,7 @@ Hooks.on('getSceneControlButtons',c=>{
 // Ohne geladene Szene verwirft Foundry jeden Klick in dieser Leiste. Die Karte braucht keine Szene, also hört der Knopf dann selbst zu.
 Hooks.on('renderSceneControls',(app,el)=>{
   const b=(el?.querySelector?el:el?.[0])?.querySelector('[data-tool="schattenBerlin"]');if(!b||b.sbHoert)return;
-  b.sbHoert=true;b.addEventListener('click',()=>{if(!canvas?.ready)knopf()});
+  b.sbHoert=true;b.addEventListener('click',()=>{if(!globalThis.canvas?.ready)knopf()});
 });
 // Ein zweites Mal steht der Knopf oben in der Seitenleiste bei den Journalen
 Hooks.on('renderJournalDirectory',(app,el)=>{

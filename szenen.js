@@ -35,13 +35,14 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,bildpaket,fenster,s
   const dort=v=>game.actors.filter(a=>{const f=figuren.lage(a);return f.da&&f.spieler&&!f.verborgen&&Math.hypot(f.x-v.x,f.y-v.y)<=NAH});
 
   // Ein Ruf geht über eine Einstellung der Welt an alle. Die kann nur ein GM ändern, also kann auch nur er jemanden in eine Szene holen.
-  const ruf=(s,wer,zeig)=>{karten.freigabe(game.scenes.get(s),wer);return nacheinander(()=>game.settings.set(ID,'ruf',{s,wer,zeig,t:Date.now()}))};
+  const ruf=(s,wer,zeig,still=false)=>{karten.freigabe(game.scenes.get(s),wer);return nacheinander(()=>game.settings.set(ID,'ruf',{s,wer,zeig,still,t:Date.now()}))}; // still: das Fenster mit der Stadtkarte bleibt offen
   const rufStadt=(ort,wer)=>nacheinander(()=>game.settings.set(ID,'ruf',{stadt:true,ort,wer,t:Date.now()}));
-  function gerufen({s,wer,zeig,stadt:hinaus,ort}){
+  function gerufen({s,wer,zeig,still,stadt:hinaus,ort}){
+    if(s&&!still)merke(game.scenes.get(s)); // auch ein Stimmungsbild, das nur die sehen, die dort sind
     if(wer&&!wer.includes(game.user.id))return;
     if(hinaus){if(ort)stadt(ort).catch(meldeFehler);else ui.notifications.info('Der Ort ist verlassen. Auf der Karte von Berlin ist er nicht eingetragen.');return}
     const z=game.scenes.get(s);if(!z)return;
-    fenster()?.minimize();if(zeig&&game.scenes.viewed?.id!==s)z.view();
+    if(!still)fenster()?.minimize();if(zeig&&game.scenes.viewed?.id!==s)z.view();
   }
   const fuerAlle=async s=>{const schon=s.active;if(!schon)await s.activate();return ruf(s.id,null,schon)}; // eine schon aktive Szene holt Foundry nicht noch einmal nach vorn
   async function oeffne(ort,nurDort,s=null){ // s: eine andere Szene des Orts statt der verknüpften
@@ -119,22 +120,47 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,bildpaket,fenster,s
   async function weiterziehen(s,nach){ // aktiv wird die neue Karte nur, wenn das niemanden von anderswo herholt
     if(s.active&&verlassen(s)&&!game.users.some(u=>u.active&&!u.isGM&&u.viewedScene&&![s.id,nach.id].includes(u.viewedScene)))await nach.activate();
   }
+  // Nach einer Karte wird die Szene davor wieder aktiv, meist ein Stimmungsbild. Gemerkt werden die letzten aktiven Szenen, die keine spielbare Karte sind,
+  // damit es auch weitergeht, wenn der GM eine davon löscht. Gibt es keine, kommt eine leere Startszene. Ohne aktive Szene sähen alle eine leere Fläche.
+  const merke=s=>{if(!bereit14()||!fuehrt()||!s||s.getFlag(ID,'karte')||game.settings.get(ID,'davor')[0]===s.id)return;nacheinander(()=>game.settings.set(ID,'davor',[s.id,...game.settings.get(ID,'davor').filter(id=>id!==s.id&&game.scenes.get(id))].slice(0,8))).catch(e=>console.error(ID,e))};
+  Hooks.once('ready',()=>merke(game.scenes.find(s=>s.active)));Hooks.on('updateScene',(s,d)=>{if(d.active)merke(s)});
+  // Gehört die Karte als Kampfkarte zu einem Stimmungsbild, geht es dorthin zurück
+  const bildVon=s=>{const b=game.scenes.get(alle()[s.getFlag(ID,'kopie')]?.s);return STIMMUNG.ist(b)?b:null};
+  const davor=()=>game.settings.get(ID,'davor').map(id=>game.scenes.get(id)).find(s=>s&&!s.getFlag(ID,'karte'))??game.scenes.find(s=>s.getFlag(ID,'start'));
+  const startszene=async()=>getDocumentClass('Scene').create({name:'Schatten-Berlin: Start',folder:(await ordner()).id,active:false,navigation:false,flags:{[ID]:{start:true}},width:1920,height:1080,padding:0,tokenVision:false,grid:{type:CONST.GRID_TYPES.GRIDLESS,size:100,distance:1,units:'m'},levels:[{name:'Start',background:{color:'#0b0d12'}}]});
+  // Wohin es nach dem Schließen geht. fern: Ein Spieler sieht gerade eine dritte Szene. Foundry holt beim Aktivieren alle nach, dann wechseln nur die Zuschauer der Karte.
+  const danach=s=>{const z=bildVon(s)??(s.active?null:game.scenes.find(s=>s.active))??davor(), da=id=>game.users.filter(u=>u.active&&u.viewedScene===id);return{z,zuschauer:da(s.id),fern:game.users.filter(u=>u.active&&!u.isGM&&u.viewedScene&&![s.id,z?.id].includes(u.viewedScene))}};
+  const satz=s=>{const {z}=danach(s);return z?`Danach sehen alle, die dort sind, „${esc(z.name)}“.`:'Danach erscheint eine leere Startszene, weil noch keine andere Szene aktiv war.'};
+  async function zurueck(s){
+    const {z:ziel,zuschauer:Z,fern}=danach(s);if(!s.active&&!Z.length)return;const z=ziel??await startszene();
+    if(s.active&&!fern.length){
+      const G=game.users.filter(u=>u.active&&u.isGM&&u.viewedScene&&![s.id,z.id].includes(u.viewedScene)).map(u=>[u.id,u.viewedScene]);await z.activate();
+      for(const [u,wo] of G)await ruf(wo,[u],true,true); // eine Spielleitung, die woanders vorbereitet, soll dort bleiben
+    }else{
+      if(Z.length)await ruf(z.id,Z.map(u=>u.id),true,true);
+      if(s.active)ui.notifications.info(`Gerade ist keine Szene aktiv, weil ${und(fern.map(u=>u.name))} noch woanders ${fern.length>1?'spielen':'spielt'}. Aktiviere später „${z.name}“ oder eine andere Szene.`);
+    }
+    for(let i=0;i<25&&game.users.some(u=>u.active&&u.viewedScene===s.id);i++)await new Promise(ja=>setTimeout(ja,200)); // beim Verlassen speichert jeder Browser seinen Nebel
+    if(Z.length)await new Promise(ja=>setTimeout(ja,600));
+  }
   async function schliesse(s){
     if(LAGER.kampf(s))throw new Error(`Auf „${s.name}“ läuft noch ein Kampf. Beende ihn zuerst, dann lässt sich die Karte verstauen.`);
     if(!LAGER.eindeutig(s))throw new Error(`Von „${s.name}“ gibt es mehrere Szenen. Damit keine verloren geht, bleiben alle in der Welt. Lösch die, die du nicht mehr brauchst.`);
-    if(await LAGER.verstaue(s,true))ui.notifications.info(`„${s.name}“ ist geschlossen und verstaut.`);
+    if(LAGER.gesperrt())throw new Error('Das Kompendium „Schatten-Berlin: verstaute Karten“ ist gesperrt. Bitte entsperre es, dann lässt sich die Karte schließen.');
+    await zurueck(s);if(await LAGER.verstaue(s,true))ui.notifications.info(`„${s.name}“ ist geschlossen und verstaut.`);
+    else ui.notifications.warn(`„${s.name}“ ist geschlossen, liegt aber noch bei den Szenen, weil sich dort gerade etwas geändert hat.`);
   }
   // Über den Knopf auf der Seite des Orts: Sieht gerade noch jemand zu, fragt das Modul nach
   async function schliesseOrt(s){
     const U=game.users.filter(u=>u.active&&u.id!==game.user.id&&u.viewedScene===s.id).map(u=>u.name);if(!U.length||LAGER.kampf(s)||!LAGER.eindeutig(s))return schliesse(s);
     const D=foundry.applications.api.DialogV2, id='sb-zu';await foundry.applications.instances.get(id)?.close({animate:false});
-    await new D({id,window:{title:'Szene schließen?',icon:'fa-solid fa-box-archive'},position:{width:440},content:`<p>${esc(und(U))} ${U.length>1?'sehen':'sieht'} gerade <strong>${esc(s.name)}</strong>. Beim Schließen wird der Bildschirm dort leer.</p>`,buttons:[
+    await new D({id,window:{title:'Szene schließen?',icon:'fa-solid fa-box-archive'},position:{width:440},content:`<p>${esc(und(U))} ${U.length>1?'sehen':'sieht'} gerade <strong>${esc(s.name)}</strong>. Beim Schließen verschwindet die Karte dort. ${satz(s)}</p>`,buttons:[
       {action:'ja',label:'Schließen',icon:'fa-solid fa-box-archive',callback:()=>{schliesse(s).catch(meldeFehler)}},{action:'nein',label:'Offen lassen',default:true,callback:()=>{}}]}).render({force:true});
   }
   async function frageZu(s){
     if(!game.settings.get(ID,'verstauen')||!s.active&&!game.users.some(u=>u.active&&u.viewedScene===s.id))return;
     const D=foundry.applications.api.DialogV2, id='sb-zu';await foundry.applications.instances.get(id)?.close({animate:false});
-    await new D({id,window:{title:'Szene schließen?',icon:'fa-solid fa-box-archive'},position:{width:440},content:`<p>Alle Figuren der Spieler haben <strong>${esc(s.name)}</strong> verlassen.</p><p>Geschlossen verschwindet die Szene bei allen vom Bildschirm und wird verstaut, samt Figuren, Türen und Nebel. So bleibt das Anmelden schnell. Zurück kommt sie, sobald du sie öffnest oder wieder jemand dort ankommt.</p>`,buttons:[
+    await new D({id,window:{title:'Szene schließen?',icon:'fa-solid fa-box-archive'},position:{width:440},content:`<p>Alle Figuren der Spieler haben <strong>${esc(s.name)}</strong> verlassen.</p><p>Geschlossen wird die Szene verstaut, samt Figuren, Türen und Nebel. ${satz(s)} So bleibt das Anmelden schnell. Zurück kommt sie, sobald du sie öffnest oder wieder jemand dort ankommt.</p>`,buttons:[
       {action:'ja',label:'Schließen',icon:'fa-solid fa-box-archive',default:true,callback:()=>{if(verlassen(s))schliesse(s).catch(meldeFehler)}},{action:'nein',label:'Offen lassen',callback:()=>{}}]}).render({force:true});
   }
   // Ein Spieler darf keine Token löschen und keine Szene ändern. Er schreibt seinen Wunsch an den eigenen Akteur, die Spielleitung führt ihn aus.

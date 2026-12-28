@@ -30,13 +30,13 @@ export function stimmung(ID,{paket,ordner,lage,dort,name,stadt,wechsel,kampf,bil
 
   /* ---------- Das Bild füllt den Bildschirm, oben steht eine kleine Leiste ---------- */
   function einpassen(){
-    const s=canvas?.scene, d=canvas?.dimensions;if(!ist(s)||!canvas.ready)return;
+    const {canvas}=globalThis, s=canvas?.scene, d=canvas?.dimensions;if(!ist(s)||!canvas.ready)return; // canvas gibt es erst spät beim Laden, das Fenster kann vorher schon seine Größe ändern
     const b=d?.sceneWidth??s.width, h=d?.sceneHeight??s.height;canvas.pan({x:(d?.sceneX??0)+b/2,y:(d?.sceneY??0)+h/2,scale:Math.min(innerWidth/b,innerHeight/h)});
   }
   let leiste=null, stand='';
   const weg=()=>{leiste?.remove();leiste=null;stand=''};
   function zeige(){
-    const s=canvas?.scene, im=ist(s), ort=im??(game.user.isGM?bild(s):null);if(!ort)return weg(); // auf der Kampfkarte sieht nur der GM die Leiste, für den Rückweg
+    const s=globalThis.canvas?.scene, im=ist(s), ort=im??(game.user.isGM?bild(s):null);if(!ort)return weg(); // auf der Kampfkarte sieht nur der GM die Leiste, für den Rückweg
     const v=lage(ort), L=v&&im?dort(v).map(name):[], da=L.length?`Hier: ${L.join(', ')}`:'', K=!v?[]:!im?[['bild','Zum Stimmungsbild']]:[['stadt','Stadtkarte'],...(game.user.isGM&&kampf(ort)?[['kampf','Kampfkarte']]:[])];
     const neu=JSON.stringify([ort,v?.n,da,K]);if(leiste?.isConnected&&neu===stand)return;
     weg();stand=neu;leiste=Object.assign(document.createElement('div'),{id:'sb-ort'});leiste.setAttribute('role','group');leiste.setAttribute('aria-label','Ort');
