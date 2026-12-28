@@ -15,6 +15,21 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,bildpaket,fenster,s
   const hoerer=new Set(), stand=new Map(); // stand: wo jede Figur zuletzt war, damit nur eine Ankunft zählt und nicht jede Änderung am Akteur
   const alle=()=>game.settings.get(ID,'szenen')??{};
   const setzen=(ort,v)=>nacheinander(()=>{const A={...alle()};if(v)A[ort]=v;else delete A[ort];return game.settings.set(ID,'szenen',A)});
+  // Eine spielbare Karte ist nur dann eine Szene, wenn sie jemand braucht. Sonst liegt sie im Lager oder ist noch gar nicht angelegt.
+  // Darum steht in der Verknüpfung neben der Szene `s` auch die Karte `k` mit dem Namen `kn`, bei der eigenen Kopie einer Allzweck-Karte dazu `kopie`.
+  const LAGER=karten.LAGER, bereit14=()=>game.release.generation>=14, fuehrt=()=>game.users.activeGM?.id===game.user.id;
+  const kette=(o,s)=>{const k=s.getFlag(ID,'karte'), kopie=s.getFlag(ID,'kopie');return{s:s.id,n:o.n,x:o.x,y:o.y,...(k&&(!kopie||kopie===o.id)?{k,kn:s.name,...(kopie?{kopie:true}:{})}:{})}};
+  const hier=id=>LAGER.brauche(id)&&game.scenes.get(id)||(LAGER.hat(id)?karten.hole(id):szene(id)); // Szene oder Versprechen
+  async function da(ort){
+    await LAGER.bereit();const v=alle()[ort];if(!v?.k||game.scenes.get(v.s)||LAGER.hat(v.s))return hier(v?.s);
+    const {szene:s}=await karten.anlegen(v.k,v.kopie?{id:ort,n:v.n}:undefined);await setzen(ort,kette({...v,id:ort},s));return s;
+  }
+  // Dasselbe für eine bestimmte Karte, etwa die hinter einem Ausgang. Nichts, wenn es sie nirgends gibt.
+  async function karte(id){
+    const s=karten.szene(id);if(s){LAGER.brauche(s.id);return s}await LAGER.bereit();const ort=Object.entries(alle()).find(([,v])=>v.k===id&&!v.kopie)?.[0];if(ort)return da(ort);
+    return LAGER.finde(id)||(await karten.liste()).some(k=>k.id===id)?(await karten.anlegen(id)).szene:null;
+  }
+  const titel=v=>game.scenes.get(v.s)?.name??LAGER.liste().find(e=>e.id===v.s)?.name??v.kn??''; // der GM kann die Szene umbenannt haben
   const melde=()=>{for(const f of hoerer)f();STIMMUNG.zeige()};
   const szene=id=>{const s=game.scenes.get(id);if(!s)throw new Error('Diese Szene gibt es nicht mehr.');return s};
   const dort=v=>game.actors.filter(a=>{const f=figuren.lage(a);return f.da&&f.spieler&&!f.verborgen&&Math.hypot(f.x-v.x,f.y-v.y)<=NAH});
@@ -30,23 +45,23 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,bildpaket,fenster,s
   }
   const fuerAlle=async s=>{const schon=s.active;if(!schon)await s.activate();return ruf(s.id,null,schon)}; // eine schon aktive Szene holt Foundry nicht noch einmal nach vorn
   async function oeffne(ort,nurDort,s=null){ // s: eine andere Szene des Orts statt der verknüpften
-    const v=alle()[ort];if(!v)return;s??=szene(v.s);await hinein(s,dort(v));
+    const v=alle()[ort];if(!v)return;s??=await da(ort);await hinein(s,dort(v));
     return nurDort?ruf(s.id,[...new Set([game.user.id,...dort(v).flatMap(a=>figuren.nutzer(a).map(u=>u.id))])],true):fuerAlle(s);
   }
   const meldeFehler=e=>{console.error(ID,e);ui.notifications.error(e.message)};
   // Spielt gerade jemand auf einer anderen Karte weiter, ist „Alle“ nicht vorgewählt, sonst holt ein schnelles Enter ihn dort weg
   const anderswo=(s,A)=>game.users.some(u=>{const z=u.active&&!u.isGM&&u.viewedScene!==s.id&&game.scenes.get(u.viewedScene), T=z?[...z.tokens].filter(t=>!t.hidden&&t.actor?.testUserPermission?.(u,'OWNER')):[];return T.length>0&&!T.some(t=>A.some(a=>a.id===t.actorId))});
   async function frage(ort){
-    const v=alle()[ort], s=v&&laeuft(ort), id=`sb-ankunft-${ort}`, mit=s&&gemeinsam(ID,s), vor=mit&&!anderswo(s,dort(v)), D=foundry.applications.api.DialogV2, L=v&&dort(v).map(a=>figuren.lage(a).name);if(!L?.length||!s)return;
+    const v=alle()[ort], fertig=v&&laeuft(ort), s=fertig??(v?.k?{id:v.s,name:titel(v),tokenVision:true,getFlag:(_,f)=>f==='karte'?v.k:undefined}:null), id=`sb-ankunft-${ort}`, mit=s&&gemeinsam(ID,s), vor=mit&&!anderswo(s,dort(v)), D=foundry.applications.api.DialogV2, L=v&&dort(v).map(a=>figuren.lage(a).name);if(!L?.length||!s)return;
     await foundry.applications.instances.get(id)?.close({animate:false}); // kommt noch jemand an, gilt nur die neue Frage
-    new D({id,window:{title:'Schatten-Berlin',icon:'fa-solid fa-city'},position:{width:440},content:`<p>${esc(und(L))} ${L.length>1?'sind':'ist'} hier angekommen: <strong>${esc(v.n)}</strong>. ${s.id===v.s?'Szene öffnen?':`Dort läuft gerade „${esc(s.name)}“. Diese Szene öffnen?`}</p>${AUS.eingang(s)?'<p>Wer dort noch kein Token hat, bekommt eines am Eingang.</p>':''}${mit?'<p>Bei „Alle“ sehen auch die Spieler zu, deren Figur woanders ist.</p>':''}`,buttons:[
-      {action:'dort',label:'Nur wer dort ist',icon:'fa-solid fa-user',default:!vor,callback:()=>{oeffne(ort,true,s).catch(meldeFehler)}},
-      {action:'alle',label:'Alle',icon:'fa-solid fa-users',default:vor,callback:()=>{oeffne(ort,false,s).catch(meldeFehler)}},
+    new D({id,window:{title:'Schatten-Berlin',icon:'fa-solid fa-city'},position:{width:440},content:`<p>${esc(und(L))} ${L.length>1?'sind':'ist'} hier angekommen: <strong>${esc(v.n)}</strong>. ${s.id===v.s?'Szene öffnen?':`Dort läuft gerade „${esc(s.name)}“. Diese Szene öffnen?`}</p>${!fertig||AUS.eingang(s)?'<p>Wer dort noch kein Token hat, bekommt eines am Eingang.</p>':''}${mit?'<p>Bei „Alle“ sehen auch die Spieler zu, deren Figur woanders ist.</p>':''}`,buttons:[
+      {action:'dort',label:'Nur wer dort ist',icon:'fa-solid fa-user',default:!vor,callback:()=>{oeffne(ort,true,fertig).catch(meldeFehler)}},
+      {action:'alle',label:'Alle',icon:'fa-solid fa-users',default:vor,callback:()=>{oeffne(ort,false,fertig).catch(meldeFehler)}},
       {action:'nein',label:'Nicht jetzt',callback:()=>{}}]}).render({force:true});
   }
   /* ---------- Stimmungsbilder und die Kampfkarte dazu ---------- */
   // Zu einem Ort können mehrere Szenen gehören: Stimmungsbilder und die eigene Kopie einer Allzweck-Karte. Bei der Ankunft geht die verknüpfte auf.
-  const kopien=ort=>game.scenes.filter(s=>s.getFlag(ID,'kopie')===ort);
+  const kopien=ort=>[...game.scenes.filter(s=>s.getFlag(ID,'kopie')===ort),...LAGER.liste().filter(e=>e.kopie===ort)]; // auch die im Lager, die haben nur id und name
   const ordner=async()=>game.folders.find(f=>f.type==='Scene'&&f.getFlag(ID,'ordner'))??getDocumentClass('Folder').create({name:'Schatten-Berlin',type:'Scene',flags:{[ID]:{ordner:true}}});
   const STIMMUNG=stimmung(ID,{paket:bildpaket,ordner,lage:ort=>alle()[ort],dort,name:a=>figuren.lage(a).name,stadt,wechsel,kampf:ort=>kopien(ort).length>0,bild:s=>{const ort=s?.getFlag(ID,'kopie');return ort&&STIMMUNG.ist(game.scenes.get(alle()[ort]?.s))?ort:null}});
   // Kommt jemand nach, geht die Szene auf, in der es an diesem Ort gerade weitergeht: die, die der GM vor sich hat, sonst die aktive, sonst die verknüpfte
@@ -55,20 +70,20 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,bildpaket,fenster,s
   async function wechsel(ort,zumKampf){
     const v=alle()[ort], K=zumKampf?kopien(ort):[game.scenes.get(v?.s)].filter(Boolean), D=foundry.applications.api.DialogV2, id='sb-wechsel';if(!v||!K.length)return;
     await foundry.applications.instances.get(id)?.close({animate:false});
-    const los=nurDort=>(_,knopf)=>{oeffne(ort,nurDort,K.length>1?szene(knopf.form.elements.karte.value):K[0]).catch(meldeFehler)};
+    const los=nurDort=>(_,knopf)=>{(async()=>oeffne(ort,nurDort,await hier(K.length>1?knopf.form.elements.karte.value:K[0].id)))().catch(meldeFehler)};
     new D({id,window:{title:zumKampf?'Zur Kampfkarte':'Zurück zum Stimmungsbild',icon:'fa-solid fa-city'},position:{width:440},content:`${K.length>1?`<div class="form-group"><label>Karte</label><select name="karte">${K.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></div>`:`<p><strong>${esc(K[0].name)}</strong> öffnen?</p>`}<p>${zumKampf?'Wer an diesem Ort ist und dort noch kein Token hat, bekommt eines am Eingang.':'Die Token auf der Kampfkarte bleiben stehen.'}</p>`,buttons:[
       {action:'dort',label:'Nur wer dort ist',icon:'fa-solid fa-user',default:true,callback:los(true)},{action:'alle',label:'Alle',icon:'fa-solid fa-users',callback:los(false)},{action:'nein',label:'Abbrechen',callback:()=>{}}]}).render({force:true});
   }
   // Das Bild wird die Szene, die bei der Ankunft aufgeht. Eine Allzweck-Karte des Orts bleibt daneben als Kampfkarte.
   async function bild(o,src){
     const P=src?null:(await STIMMUNG.bilder())[o.nr];if(!src&&!P)throw new Error('Für diesen Ort ist kein Stimmungsbild im geladenen Paket.');
-    const {szene:s,neu}=await(src?STIMMUNG.anlegen(o,src):STIMMUNG.anlegen(o,P.src,`paket:${o.nr}`));await setzen(o.id,{s:s.id,n:o.n,x:o.x,y:o.y});return{name:s.name,neu};
+    const {szene:s,neu}=await(src?STIMMUNG.anlegen(o,src):STIMMUNG.anlegen(o,P.src,`paket:${o.nr}`));await setzen(o.id,kette(o,s));return{name:s.name,neu};
   }
   const neueBilder=async()=>Object.keys(await STIMMUNG.bilder()).filter(nr=>!STIMMUNG.ausPaket(nr));
   // Alle auf einmal: verknüpft wird nur, wo der GM noch keine Szene gewählt hat
   async function alleBilder(){
     const L=(await neueBilder()).map(nr=>orte.find(o=>o.nr===nr)).filter(Boolean), B=await STIMMUNG.bilder();
-    for(const o of L){const {szene:s}=await STIMMUNG.anlegen(o,B[o.nr].src,`paket:${o.nr}`);if(!game.scenes.get(alle()[o.id]?.s))await setzen(o.id,{s:s.id,n:o.n,x:o.x,y:o.y})}
+    for(const o of L){const {szene:s}=await STIMMUNG.anlegen(o,B[o.nr].src,`paket:${o.nr}`);if(!alle()[o.id]?.k&&!game.scenes.get(alle()[o.id]?.s))await setzen(o.id,{s:s.id,n:o.n,x:o.x,y:o.y})}
     ui.notifications.info(L.length?`${L.length===1?`Das Stimmungsbild für ${L[0].n} ist`:`${L.length} Stimmungsbilder sind`} als Szene angelegt. Kommt dort die Figur eines Spielers an, fragt dich Foundry, ob es aufgehen soll.`:'Alle Stimmungsbilder sind schon als Szenen da.');return L.length;
   }
   /* ---------- Hinein und hinaus ---------- */
@@ -81,21 +96,46 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,bildpaket,fenster,s
   async function ortVon(s){
     const V=Object.entries(alle()), hier=V.find(([,v])=>v.s===s.id)??V.find(([ort])=>ort===s.getFlag(ID,'kopie')), id=s.getFlag(ID,'karte');if(hier||!id)return hier??null; // eine Kampfkarte neben einem Stimmungsbild ist nicht selbst verknüpft
     const L=await karten.liste(), nr=L.find(k=>k.id===id)?.nr;if(nr==null)return null; // eine Allzweck-Karte gehört zu keinem Ort, bis der GM sie verknüpft
-    const G=L.filter(k=>k.nr===nr).map(k=>karten.szene(k.id)?.id), o=orte.find(o=>o.nr===nr);
-    return V.find(([,v])=>G.includes(v.s))??(o?[o.id,o]:null);
+    const K=L.filter(k=>k.nr===nr).map(k=>k.id), G=K.map(id=>karten.szene(id)?.id).filter(Boolean), o=orte.find(o=>o.nr===nr);
+    return V.find(([,v])=>G.includes(v.s)||!v.kopie&&K.includes(v.k))??(o?[o.id,o]:null);
   }
   // Erst wegnehmen, dann drüben hinstellen: Ist die Spielleitung in zwei Browsern angemeldet, führen beide den Wunsch aus, aber nur einer kann das Token wegnehmen.
   async function hinaus(s,feld,T,rufer){
-    const {ziel}=AUS.flagge(feld), A=[...new Set(T.map(t=>game.actors.get(t.actorId)))], wer=[...new Set([rufer,...A.flatMap(a=>figuren.nutzer(a).map(u=>u.id))])], nach=ziel&&karten.szene(ziel[0]);
+    const {ziel}=AUS.flagge(feld), da=ziel&&karten.szene(ziel[0]), nach=da??(ziel?await karte(ziel[0]):null);
+    if(nach&&!da)T=T.filter(t=>s.tokens.get(t.id)&&AUS.unter(t)?.id===feld.id);if(!T.length)return; // das Anlegen dauert, wer inzwischen weitergelaufen ist, bleibt hier
+    const A=[...new Set(T.map(t=>game.actors.get(t.actorId)))], wer=[...new Set([rufer,...A.flatMap(a=>figuren.nutzer(a).map(u=>u.id))])];
     const namen=und(T.map(t=>t.name)), weg=()=>s.deleteEmbeddedDocuments('Token',T.map(t=>t.id)).then(()=>true,e=>{if(T.some(t=>s.tokens.get(t.id)))throw e;return false}), melden=t=>{if(!wer.includes(game.user.id))ui.notifications.info(t)};
     if(nach&&!AUS.eingang(nach))throw new Error(`Auf „${nach.name}“ gibt es keinen Ausgang, an dem ${namen} ankommen könnte. Die Figur bleibt hier.`); // sonst stünde sie auf keiner Karte mehr
-    if(nach){wer.push(...zuschauer(ID,s,nach,T).filter(u=>!wer.includes(u)));const D=T.map(t=>t.toObject());if(!await weg())return;try{await AUS.stelle(nach,D,ziel[1])}catch(e){await s.createEmbeddedDocuments('Token',D,{keepId:true});throw e}melden(`${namen}: weiter nach „${nach.name}“.`);return ruf(nach.id,wer,true)}
+    if(nach){wer.push(...zuschauer(ID,s,nach,T).filter(u=>!wer.includes(u)));const D=T.map(t=>t.toObject());if(!await weg())return;try{await AUS.stelle(nach,D,ziel[1])}catch(e){await s.createEmbeddedDocuments('Token',D,{keepId:true});throw e}melden(`${namen}: weiter nach „${nach.name}“.`);await ruf(nach.id,wer,true);return weiterziehen(s,nach)}
     const [ort,v]=await ortVon(s)??[];wer.push(...zuschauer(ID,s,null,T).filter(u=>!wer.includes(u)));
     if(v)for(const a of A){
       const f=figuren.lage(a), nah=f.da&&!f.verborgen&&Math.hypot(f.x-v.x,f.y-v.y)<=NAH, p=nah?f:v;stand.set(a.id,`${p.x} ${p.y}`); // wer hinausgeht, kommt nicht gerade an
       if(!nah)await a.update({[`flags.${ID}.figur`]:{x:p.x,y:p.y,verborgen:!!(f.da&&f.verborgen)}},{render:false});
     }
-    if(!await weg())return;melden(`${namen} ${T.length>1?'haben':'hat'} „${s.name}“ verlassen.`);return rufStadt(ort??null,wer);
+    if(!await weg())return;melden(`${namen} ${T.length>1?'haben':'hat'} „${s.name}“ verlassen.`);await rufStadt(ort??null,wer);if(verlassen(s))frageZu(s).catch(meldeFehler);
+  }
+  // Ist die letzte Figur der Spieler weg, soll die Karte nicht aktiv bleiben, sonst lädt sie Foundry weiter bei jeder Anmeldung
+  const verlassen=s=>bereit14()&&!!s.getFlag(ID,'karte')&&!!game.scenes.get(s.id)&&![...s.tokens].some(t=>game.actors.get(t.actorId)&&figuren.lage(game.actors.get(t.actorId)).spieler);
+  async function weiterziehen(s,nach){ // aktiv wird die neue Karte nur, wenn das niemanden von anderswo herholt
+    if(s.active&&verlassen(s)&&!game.users.some(u=>u.active&&!u.isGM&&u.viewedScene&&![s.id,nach.id].includes(u.viewedScene)))await nach.activate();
+  }
+  async function schliesse(s){
+    if(LAGER.kampf(s))throw new Error(`Auf „${s.name}“ läuft noch ein Kampf. Beende ihn zuerst, dann lässt sich die Karte verstauen.`);
+    if(!LAGER.eindeutig(s))throw new Error(`Von „${s.name}“ gibt es mehrere Szenen. Damit keine verloren geht, bleiben alle in der Welt. Lösch die, die du nicht mehr brauchst.`);
+    if(await LAGER.verstaue(s,true))ui.notifications.info(`„${s.name}“ ist geschlossen und verstaut.`);
+  }
+  // Über den Knopf auf der Seite des Orts: Sieht gerade noch jemand zu, fragt das Modul nach
+  async function schliesseOrt(s){
+    const U=game.users.filter(u=>u.active&&u.id!==game.user.id&&u.viewedScene===s.id).map(u=>u.name);if(!U.length||LAGER.kampf(s)||!LAGER.eindeutig(s))return schliesse(s);
+    const D=foundry.applications.api.DialogV2, id='sb-zu';await foundry.applications.instances.get(id)?.close({animate:false});
+    await new D({id,window:{title:'Szene schließen?',icon:'fa-solid fa-box-archive'},position:{width:440},content:`<p>${esc(und(U))} ${U.length>1?'sehen':'sieht'} gerade <strong>${esc(s.name)}</strong>. Beim Schließen wird der Bildschirm dort leer.</p>`,buttons:[
+      {action:'ja',label:'Schließen',icon:'fa-solid fa-box-archive',callback:()=>{schliesse(s).catch(meldeFehler)}},{action:'nein',label:'Offen lassen',default:true,callback:()=>{}}]}).render({force:true});
+  }
+  async function frageZu(s){
+    if(!game.settings.get(ID,'verstauen')||!s.active&&!game.users.some(u=>u.active&&u.viewedScene===s.id))return;
+    const D=foundry.applications.api.DialogV2, id='sb-zu';await foundry.applications.instances.get(id)?.close({animate:false});
+    await new D({id,window:{title:'Szene schließen?',icon:'fa-solid fa-box-archive'},position:{width:440},content:`<p>Alle Figuren der Spieler haben <strong>${esc(s.name)}</strong> verlassen.</p><p>Geschlossen verschwindet die Szene bei allen vom Bildschirm und wird verstaut, samt Figuren, Türen und Nebel. So bleibt das Anmelden schnell. Zurück kommt sie, sobald du sie öffnest oder wieder jemand dort ankommt.</p>`,buttons:[
+      {action:'ja',label:'Schließen',icon:'fa-solid fa-box-archive',default:true,callback:()=>{if(verlassen(s))schliesse(s).catch(meldeFehler)}},{action:'nein',label:'Offen lassen',callback:()=>{}}]}).render({force:true});
   }
   // Ein Spieler darf keine Token löschen und keine Szene ändern. Er schreibt seinen Wunsch an den eigenen Akteur, die Spielleitung führt ihn aus.
   const wuensche=new Map(), erledigt=new Set();
@@ -109,13 +149,14 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,bildpaket,fenster,s
     const da=T.filter(t=>s.tokens.get(t.id)&&AUS.unter(t)?.id===feld.id);if(!da.length)return;
     if(game.users.activeGM?.id===game.user.id)return hinaus(s,feld,da,game.user.id);
     if(!game.users.activeGM)return ui.notifications.warn('Gerade ist keine Spielleitung angemeldet. Ohne sie kann niemand den Ort verlassen.');
+    const {ziel}=AUS.flagge(feld);if(ziel&&!karten.szene(ziel[0])&&karten.lager().length)ui.notifications.info('Der nächste Ort wird vorbereitet. Bleib einen Moment stehen.');
     const z=Date.now();for(const t of da)await game.actors.get(t.actorId).update({[`flags.${ID}.raus`]:{s:s.id,t:t.id,f:feld.id,u:game.user.id,z}},{render:false});
   }
   // Gefragt wird, wer das Token auf den Ausgang zieht. Wer nur darüber läuft oder schon darauf steht, wird nicht gefragt.
   let offen=null;const vorher=new Map(), FRAGE='sb-ausgang';
   async function frageHinaus(){
     await foundry.applications.instances.get(FRAGE)?.close({animate:false});if(!offen?.T.size)return void(offen=null);
-    const {s,feld,T}=offen, L=[...T.values()], {name,ziel}=AUS.flagge(feld), weiter=ziel&&karten.szene(ziel[0]), D=foundry.applications.api.DialogV2, wir=esc(und(L.map(t=>t.name))), n=L.length>1;
+    const {s,feld,T}=offen, L=[...T.values()], {name,ziel}=AUS.flagge(feld), weiter=ziel&&(karten.szene(ziel[0])||karten.lager().length), D=foundry.applications.api.DialogV2, wir=esc(und(L.map(t=>t.name))), n=L.length>1;
     const zu=ja=>{offen=null;if(ja)gehe(s,feld,L).catch(meldeFehler)};
     new D({id:FRAGE,window:{title:weiter?'Weitergehen?':'Ort verlassen?',icon:'fa-solid fa-person-walking-arrow-right'},position:{width:400},
       content:weiter?`<p><strong>${wir}</strong> ${n?'gehen':'geht'} weiter: <strong>${esc(name)}</strong>.</p>`:`<p><strong>${wir}</strong> ${n?'verlassen':'verlässt'} den Ort. ${n?'Die Token verschwinden':'Das Token verschwindet'} dann hier, und weiter geht es auf der Stadtkarte.</p>`,buttons:[
@@ -140,6 +181,24 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,bildpaket,fenster,s
     const f=figuren.lage(a), nah=([,v])=>Math.hypot(f.x-v.x,f.y-v.y);if(!f.spieler)return;
     const ziel=Object.entries(alle()).filter(e=>nah(e)<=NAH).sort((a,b)=>nah(a)-nah(b))[0];if(ziel)frage(ziel[0]).catch(meldeFehler);
   });
+  // Jede Karte aus dem Paket wird einmal an ihrem Ort vorgemerkt. Löst der GM die Verknüpfung, bleibt sie gelöst. Hat er die Szene gelöscht, entsteht sie beim nächsten Öffnen neu.
+  async function vormerken(){
+    if(!bereit14()||!fuehrt())return;await LAGER.bereit();const L=(await karten.liste()).filter(k=>!k.vorlage&&k.nr!=null), W=new Set(game.settings.get(ID,'vorgemerkt')), A=alle(), neu={}, fort=id=>karten.szene(id)??LAGER.finde(id);
+    for(const [ort,v] of Object.entries(A)){const s=game.scenes.get(v.s);if(!v.k&&s?.getFlag(ID,'karte'))neu[ort]=kette({...v,id:ort},s)} // Verknüpfungen aus Fassungen bis 3.26.1
+    for(const k of L){
+      const o=orte.find(o=>o.nr===k.nr);if(!o)continue;const kennt=W.has(k.id);W.add(k.id);if(neu[o.id])continue;
+      const v=A[o.id], s=game.scenes.get(v?.s), tot=v&&!s&&!v.k&&!LAGER.hat(v.s), frei=!kennt&&(!v||s?.getFlag(ID,'plan'))&&!L.some(b=>b.nr===k.nr&&fort(b.id));
+      if(tot||frei)neu[o.id]={n:o.n,x:o.x,y:o.y,k:k.id,kn:`${k.name} (spielbar)`};
+    }
+    if(Object.keys(neu).length)await nacheinander(()=>game.settings.set(ID,'szenen',{...alle(),...neu}));
+    if(W.size>game.settings.get(ID,'vorgemerkt').length)await nacheinander(()=>game.settings.set(ID,'vorgemerkt',[...W]));
+  }
+  // Wirft weg, was auf einer verstauten Karte passiert ist
+  async function zuruecksetzen(ort){
+    const v=alle()[ort];if(!v||!LAGER.hat(v.s))return;const D=foundry.applications.api.DialogV2, id='sb-neu';await foundry.applications.instances.get(id)?.close({animate:false});
+    await new D({id,window:{title:'Karte zurücksetzen?',icon:'fa-solid fa-rotate-left'},position:{width:420},content:`<p>Alles, was auf <strong>${esc(titel(v))}</strong> passiert ist, geht verloren: Figuren, Türen, Nebel und deine Änderungen. Beim nächsten Öffnen ist die Karte wie neu.</p>`,buttons:[
+      {action:'ja',label:'Zurücksetzen',icon:'fa-solid fa-rotate-left',callback:()=>{LAGER.verwirf(v.s).then(melde).catch(meldeFehler)}},{action:'nein',label:'Abbrechen',default:true,callback:()=>{}}]}).render({force:true});
+  }
   for(const h of['createScene','updateScene','deleteScene'])Hooks.on(h,()=>queueMicrotask(melde));
 
   // Aus einem Grundriss wird eine Szene im richtigen Maßstab, ohne Wände. Foundry 14 legt den Hintergrund in eine Ebene der Szene.
@@ -163,18 +222,18 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,bildpaket,fenster,s
   let plaene=[], orte=[], fertig=null;
   async function grundrisse(){
     if(!plaene.length)throw new Error('Die Grundrisse gehören zum Paket. Bitte lade zuerst in der Karte das Paket.');
-    let neu=0;for(const {o,datei,name} of plaene){const vorher=game.scenes.size;const s=await ausPlan(datei,name);if(game.scenes.size>vorher)neu++;if(!alle()[o.id]||!game.scenes.get(alle()[o.id].s))await setzen(o.id,{s:s.id,n:o.n,x:o.x,y:o.y})}
+    let neu=0;for(const {o,datei,name} of plaene){const vorher=game.scenes.size;const s=await ausPlan(datei,name);if(game.scenes.size>vorher)neu++;if(!alle()[o.id]?.k&&!game.scenes.get(alle()[o.id]?.s))await setzen(o.id,{s:s.id,n:o.n,x:o.x,y:o.y})}
     ui.notifications.info(neu?`${neu} Grundrisse liegen jetzt als Szenen im Ordner „Schatten-Berlin“ und sind mit ihren Orten verknüpft.`:'Alle Grundrisse sind schon als Szenen da.');return neu;
   }
   // Spielbare Karten: Szene und Journal anlegen und den Ort damit verknüpfen. Hängt dort noch der bloße Grundriss, tritt die Karte an seine Stelle.
   // Karten außerhalb Berlins haben keinen Ort (o fehlt) und bleiben ohne Verknüpfung.
   async function spielbar(o,id){
     const {szene:s,neu}=await karten.anlegen(id);if(!o)return{name:s.name,neu};
-    const v=alle()[o.id], jetzt=v&&game.scenes.get(v.s);if(!jetzt||jetzt.getFlag(ID,'plan'))await setzen(o.id,{s:s.id,n:o.n,x:o.x,y:o.y});return{name:s.name,neu};
+    const v=alle()[o.id], jetzt=v&&game.scenes.get(v.s);if(!jetzt||jetzt.getFlag(ID,'plan'))await setzen(o.id,kette(o,s));return{name:s.name,neu};
   }
   // Eine Allzweck-Karte für diesen Ort: eigene Szene, damit Token, offene Türen und Notizen bei ihm bleiben
   // Hängt am Ort ein Stimmungsbild, bleibt das verknüpft, und die Karte ist für den Kampf da.
-  async function vorlage(o,id){const {szene:s,neu}=await karten.anlegen(id,o), kampf=!!STIMMUNG.ist(game.scenes.get(alle()[o.id]?.s));if(!kampf)await setzen(o.id,{s:s.id,n:o.n,x:o.x,y:o.y});return{name:s.name,neu,kampf}}
+  async function vorlage(o,id){const {szene:s,neu}=await karten.anlegen(id,o), kampf=!!STIMMUNG.ist(game.scenes.get(alle()[o.id]?.s));if(!kampf)await setzen(o.id,kette(o,s));return{name:s.name,neu,kampf}}
   // Allzweck-Karten sind nicht dabei, die entstehen erst an einem Ort
   async function alleKarten(){
     const L=(await karten.liste()).filter(k=>!k.vorlage);if(!L.length)throw new Error('Es ist noch kein Kartenpaket geladen. Lade „schatten-berlin-karten.zip“ in der Karte unter „Leitung“ und „Stadt“.');
@@ -187,18 +246,18 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,bildpaket,fenster,s
   // Ein eigener Ort wurde umbenannt, versetzt oder gelöscht: die Verknüpfung zieht mit
   const folge=(id,o)=>{const v=alle()[id];if(v&&(!o||v.n!==o.n||v.x!==o.x||v.y!==o.y))return setzen(id,o?{...v,n:o.n,x:o.x,y:o.y}:null)};
   return{melde,gerufen,bereit,folge,grundrisse,alleKarten,alleBilder,neueBilder,leeren(){hoerer.clear();plaene=[]},fuerKarte:{
-    plaene(P,O){plaene=P;orte=O;fertig?.();fertig=null;namen().catch(e=>console.error(ID,e))}, grundrisse,
-    karten:()=>karten.liste(), hatKarte:id=>!!karten.szene(id), licht:()=>karten.einstellen(), alleKarten, spielbar, vorlage,
+    plaene(P,O){plaene=P;orte=O;fertig?.();fertig=null;namen().then(vormerken).catch(e=>console.error(ID,e))}, grundrisse, raeumen:async()=>{const n=await LAGER.raeume(true);ui.notifications.info(n?`${n===1?'Eine Karte ist':n+' Karten sind'} verstaut.`:'Es gibt gerade nichts zu verstauen.')},
+    karten:()=>karten.liste(), hatKarte:id=>!!karten.szene(id), verstaut:id=>!!LAGER.finde(id), verstaute:()=>LAGER.liste().map(e=>({id:e.id,name:e.name})).sort((a,b)=>a.name.localeCompare(b.name,'de')), raeumtAuf:()=>game.settings.get(ID,'verstauen')&&game.settings.get(ID,'verstautGefragt'), schliesse:ort=>schliesseOrt(szene(alle()[ort].s)), zuruecksetzen, licht:()=>karten.einstellen(), alleKarten, spielbar, vorlage,
     bild, alleBilder, bilder:()=>STIMMUNG.bilder(), hatBild:nr=>!!STIMMUNG.ausPaket(nr),
     // Weitere Szenen eines Orts neben der verknüpften
-    weitere:ort=>[...STIMMUNG.vonOrt(ort),...kopien(ort)].filter(s=>s.id!==alle()[ort]?.s).map(s=>({id:s.id,name:s.name,bild:!!STIMMUNG.ist(s)})),
-    async szeneAnsehen(id){await szene(id).view();fenster()?.minimize()}, szeneOeffnen:(ort,id)=>oeffne(ort,false,szene(id)),
-    async karteAnsehen(id){await karten.szene(id).view();fenster()?.minimize()}, async karteOeffnen(id){const s=karten.szene(id), v=(await ortVon(s))?.[1];if(v)await hinein(s,dort(v));return fuerAlle(s)},
+    weitere:ort=>[...STIMMUNG.vonOrt(ort),...kopien(ort)].filter(s=>s.id!==alle()[ort]?.s).map(s=>({id:s.id,name:s.name,bild:!!s.getFlag&&!!STIMMUNG.ist(s)})),
+    async szeneAnsehen(id){await(await hier(id)).view();fenster()?.minimize()}, szeneOeffnen:async(ort,id)=>oeffne(ort,false,await hier(id)),
+    async karteAnsehen(id){await(await karte(id)).view();fenster()?.minimize()}, async karteOeffnen(id){const s=await karte(id), v=(await ortVon(s))?.[1];if(v)await hinein(s,dort(v));return fuerAlle(s)},
     hoere(f){hoerer.add(f)}, sag:(t,art='info')=>ui.notifications[art](t),
-    alle:()=>Object.entries(alle()).map(([ort,v])=>({ort,...v,szene:game.scenes.get(v.s)?.name??'',spielbar:!!game.scenes.get(v.s)?.getFlag(ID,'karte'),kopie:!!game.scenes.get(v.s)?.getFlag(ID,'kopie'),bild:STIMMUNG.ist(game.scenes.get(v.s))?game.scenes.get(v.s).getFlag(ID,'bild'):null})),
+    alle:()=>Object.entries(alle()).map(([ort,v])=>({ort,...v,szene:titel(v),da:!!game.scenes.get(v.s),verstaut:LAGER.hat(v.s),spielbar:!!v.k||!!game.scenes.get(v.s)?.getFlag(ID,'karte'),kopie:!!v.kopie||!!game.scenes.get(v.s)?.getFlag(ID,'kopie'),bild:STIMMUNG.ist(game.scenes.get(v.s))?game.scenes.get(v.s).getFlag(ID,'bild'):null})),
     liste:()=>game.scenes.map(s=>({id:s.id,name:s.name})).sort((a,b)=>a.name.localeCompare(b.name,'de')),
-    setze:(o,id)=>setzen(o.id,{s:szene(id).id,n:o.n,x:o.x,y:o.y}), loese:ort=>setzen(ort,null),
+    setze:(o,id)=>setzen(o.id,kette(o,szene(id))), loese:ort=>setzen(ort,null),
     async plan(o,datei,name){const s=await ausPlan(datei,name);await setzen(o.id,{s:s.id,n:o.n,x:o.x,y:o.y});return s.name},
-    async ansehen(ort){await szene(alle()[ort].s).view();fenster()?.minimize()}, oeffne:ort=>oeffne(ort,false),
+    async ansehen(ort){await(await da(ort)).view();fenster()?.minimize()}, oeffne:ort=>oeffne(ort,false),
   }};
 }

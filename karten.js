@@ -1,6 +1,7 @@
 // Spielbare Karten: aus dem Kartenpaket des GM wird eine Szene mit einer Ebene je Etage, mit Wänden, Türen und Licht, dazu ein Journal
 // mit Originalplan und Legende, das zuerst nur der GM sieht, und bei manchen ein zweites mit kurzen Erklärungen für die Spieler. Mehrere Ebenen in einer Szene kann Foundry ab Fassung 14.
 import {ausgaenge} from './ausgaenge.js';
+import {lager as lagerhaus} from './lager.js';
 
 export function karten(ID,{paket}){
   const AUS=ausgaenge(ID);
@@ -128,12 +129,24 @@ export function karten(ID,{paket}){
     const A=await alle();for(const s of ohne){const k=A[s.getFlag(ID,'karte')]?.k;if(k?.ausgaenge){await setzeAusgaenge(s,k);n++}}
     if(n)ui.notifications.info(`${n===1?'Eine spielbare Karte hat':n+' spielbare Karten haben'} jetzt pinke Felder an den Ausgängen. Geht die Figur eines Spielers darauf, wird er gefragt, ob sie den Ort verlässt.`);
   }
+  // Bringt die Bücher einer Szene auf den Stand der Journale, auch wenn deren Seiten inzwischen ersetzt sind
+  async function buecher(s,id,k){
+    const j=heft(id), g=heft(id,true), eigene=new Set([...k.journal.map(([n])=>n),...(k.entfallen??[])]);
+    const alt=[...s.notes].filter(n=>j&&n.entryId===j.id&&(!j.pages.get(n.pageId)||eigene.has(j.pages.get(n.pageId).name))||g&&n.entryId===g.id).map(n=>n.id), neu=[...(j?gmpins(k,id,j):[]),...(g&&k.gast?gastpins(k,id,g):[])];
+    if(alt.length)await s.deleteEmbeddedDocuments('Note',alt);if(neu.length)await s.createEmbeddedDocuments('Note',neu);
+  }
+  const LAGER=lagerhaus(ID,{texte:s=>{const id=s.getFlag(ID,'karte');return`${heft(id)?.getFlag(ID,'texte')??''} ${heft(id,true)?.getFlag(ID,'texte')??''}`}});
+  async function hole(id){
+    const {szene:s,texte:t}=await LAGER.hole(id), karte=s.getFlag(ID,'karte');if(t==null||!karte||t===`${heft(karte)?.getFlag(ID,'texte')??''} ${heft(karte,true)?.getFlag(ID,'texte')??''}`)return s;
+    const k=(await alle())[karte]?.k;if(k)await buecher(s,karte,k);return s; // die Texte sind neu, seit die Karte im Lager liegt
+  }
+  const laufend=new Map(); // Kommen zwei zugleich an, entsteht trotzdem nur eine Szene
   let reihe=Promise.resolve();const nachholen=()=>reihe=reihe.then(nachtragen).catch(e=>console.error(ID,e)); // nie zweimal zugleich
   Hooks.once('ready',nachholen);
   // Von einer Allzweck-Karte gibt es je Ort eine eigene Szene mit der Flagge `kopie`. Journale und Texte teilen sich alle Szenen einer Karte.
   const vonKarte=id=>game.scenes.filter(s=>s.getFlag(ID,'karte')===id);
   return{
-    lager, ablegen, alle, kennung, freigabe, nachholen, vergiss(){geladen.clear();beklagt.clear()}, szene:id=>vonKarte(id).find(s=>!s.getFlag(ID,'kopie')),
+    LAGER, hole, lager, ablegen, alle, kennung, freigabe, nachholen, vergiss(){geladen.clear();beklagt.clear()}, szene:id=>vonKarte(id).find(s=>!s.getFlag(ID,'kopie')),
     async benenne({id,name}){const s=this.szene(id);if(s?.name===name)await s.update({name:`${name} (spielbar)`})}, // hieß bis 3.7.0 wie der Grundriss
     // Fragt nach Helligkeit, Türstreifen und Ausgängen, für die Karte, die gerade offen ist, oder für alle
     async einstellen(){
@@ -145,7 +158,7 @@ export function karten(ID,{paket}){
         content:wahl('licht','Licht',[['','Lassen, wie es ist'],['heller','Heller (so legt das Modul Karten an)'],['hell','Sehr hell'],['dunkel','Dunkel, nur der Schein der Lampen']])
           +wahl('tueren','Türen',[['','Lassen, wie es ist'],['an','Grüne Streifen auf der Schwelle'],['aus','Ohne Streifen']])
           +wahl('ausgaenge','Ausgänge',[['','Lassen, wie es ist'],['an','Pinke Felder, wie das Modul sie anlegt'],['aus','Ohne Ausgänge']])
-          +wahl('wo','Gilt für',[...(jetzt?[['hier','Nur die offene Karte']]:[]),['alle','Alle spielbaren Karten']]),
+          +wahl('wo','Gilt für',[...(jetzt?[['hier','Nur die offene Karte']]:[]),['alle','Alle Karten, die gerade als Szene da sind']]),
         buttons:[{action:'ja',label:'Anwenden',icon:'fa-solid fa-check',default:true,callback:(_,knopf)=>{
           const {licht,tueren:t,ausgaenge:g,wo}=knopf.form.elements, stufe=licht.value, an=t.value, aus=g.value, S=wo.value==='hier'?[jetzt]:alle;if(!stufe&&!an&&!aus)return;
           (async()=>{const A=aus==='an'?await this.alle():{};if(aus==='an'&&!S.some(s=>A[s.getFlag(ID,'karte')]?.k.ausgaenge))throw new Error('Im geladenen Kartenpaket stehen noch keine Ausgänge. Bitte lade ein neueres.');
@@ -185,13 +198,20 @@ export function karten(ID,{paket}){
       }
     },
     // o: Ort {id, n}, für den eine Allzweck-Karte ihre eigene Szene bekommt. Hat er sie schon, bleibt es bei der einen.
-    async anlegen(id,o){
+    anlegen(id,o){
+      const wo=`${id} ${o?.id??''}`, p=laufend.get(wo)??this.neu(id,o).finally(()=>laufend.delete(wo));laufend.set(wo,p);return p;
+    },
+    async neu(id,o){
       if(!(game.release.generation>=14))throw new Error('Die spielbaren Karten brauchen Foundry 14, weil sie mehrere Ebenen in einer Szene nutzen.');
+      const suche=()=>o?vonKarte(id).find(s=>s.getFlag(ID,'kopie')===o.id):this.szene(id), da=suche();if(da)return{szene:da,neu:false};await LAGER.bereit();
+      const fort=LAGER.finde(id,o?.id??null);if(fort)return{szene:await hole(fort.id),neu:false};
       const {k,P}=(await alle())[id]??{};if(!k)throw new Error('Diese Karte ist nicht im geladenen Kartenpaket.');
-      const da=o?vonKarte(id).find(s=>s.getFlag(ID,'kopie')===o.id):this.szene(id);if(da)return{szene:da,neu:false};
-      const j=await journal(k,id,P), g=k.gast?await gastheft(k,id):null;const d=szene(k,id,j,g,(await ordner('Scene')).id,P);
+      const r=await LAGER.allein(async()=>{ // ein zweiter Browser der Spielleitung kann schneller gewesen sein
+      const da=suche();if(da)return{szene:da,neu:false};await LAGER.bereit();if(LAGER.finde(id,o?.id??null))return null;
+      ui.notifications.info(`„${k.name}“ wird angelegt.`);const j=await journal(k,id,P), g=k.gast?await gastheft(k,id):null;const d=szene(k,id,j,g,(await ordner('Scene')).id,P);
       if(o){d.name=`${o.n}: ${k.name}`;d.flags[ID].kopie=o.id}
       return{szene:await getDocumentClass('Scene').create(d),neu:true};
+      });return r??this.neu(id,o);
     }
   };
 }

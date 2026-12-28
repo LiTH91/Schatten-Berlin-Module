@@ -128,14 +128,16 @@ async function grundrisse(){
 }
 // Ebenso für die spielbaren Karten: api.karten()
 const alleKarten=()=>makro(()=>SZENEN.alleKarten());
-// Nach dem Laden des Kartenpakets: ein Klick legt alle an, die es in dieser Welt noch nicht gibt, ein zweiter erneuert die Texte in vorhandenen Journalen
+// Fragen nach dem Laden eines Pakets
 async function frage(id,text,ja,nein,tu,danach){
   const D=foundry.applications.api.DialogV2;await foundry.applications.instances.get(id)?.close({animate:false});
   let gewaehlt=false;const d=new D({id,window:{title:'Schatten-Berlin',icon:'fa-solid fa-city'},position:{width:440},content:text,buttons:[
     {action:'ja',label:ja,icon:'fa-solid fa-map',default:true,callback:()=>{gewaehlt=true;tu().then(danach)}},{action:'nein',label:nein,callback:()=>{gewaehlt=true;danach?.()}}]});
   d.addEventListener?.('close',()=>{if(!gewaehlt)danach?.()});d.render({force:true}); // auch das Kreuz oben ist ein Nein
 }
-const neueKarten=async()=>(await KARTEN.liste()).filter(k=>!k.vorlage&&!KARTEN.szene(k.id)).length;
+const neueKarten=async()=>(await KARTEN.liste()).filter(k=>!k.vorlage&&!KARTEN.szene(k.id)&&!KARTEN.LAGER.finde(k.id)).length;
+// Spielbare Karten werden erst zur Szene, wenn jemand sie öffnet oder dort ankommt, sonst dauert das Anmelden für alle länger
+async function hinweisKarten(){const n=await neueKarten();if(n)ui.notifications.info(`${n===1?'Eine spielbare Karte steht':n+' spielbare Karten stehen'} bereit. Als Szene kommt eine Karte erst in die Welt, wenn du sie an ihrem Ort öffnest oder eine Figur dort ankommt.`)}
 // Allzweck-Karten werden nicht auf Vorrat angelegt. Bis der GM die erste benutzt, sagt ihm das Modul nach dem Laden, wo es sie gibt.
 async function hinweisVorlagen(){
   const V=(await KARTEN.liste()).filter(k=>k.vorlage).map(k=>k.id);if(!V.length||game.scenes.find(s=>V.includes(s.getFlag(ID,'karte'))))return;
@@ -143,9 +145,7 @@ async function hinweisVorlagen(){
 }
 async function frageKarten(){
   if(!(game.release.generation>=14))return;
-  if(paket())await hinweisVorlagen();
-  const n=paket()?await neueKarten():0, texte=()=>frageTexte().catch(e=>console.error(ID,e));if(!n)return texte();
-  await frage('sb-karten',`<p>${n===1?'Eine spielbare Karte ist':n+' spielbare Karten sind'} neu. ${n===1?'Soll sie':'Sollen sie alle'} jetzt als Szene angelegt werden?</p>`,n===1?'Anlegen':'Alle anlegen','Später',alleKarten,texte);
+  if(paket()){await hinweisKarten();await hinweisVorlagen();return frageTexte()}
 }
 async function frageTexte(){
   const V=await KARTEN.veraltet();if(!V.length)return;
@@ -167,14 +167,14 @@ async function frageAkteure(){
 }
 // Nach einem Sammelpaket: eine Frage für alles, was es in dieser Welt noch nicht gibt
 async function frageAlles(){
-  const V14=game.release.generation>=14, bereit=!!paket(), k=V14&&bereit?await neueKarten():0, b=bereit?(await SZENEN.neueBilder()).length:0, a=(await AKTEURE.fehlen()).length, o=await AKTEURE.offen(), texte=()=>V14&&bereit?frageTexte().catch(e=>console.error(ID,e)):null;
-  if(!bereit)ui.notifications.warn('Für die Karten fehlt noch das Paket mit Texten und Bildern. Lade es in der Karte, danach geht es unter „Stadt“ mit „Alle spielbaren Karten anlegen“ weiter.',{permanent:true});
+  const V14=game.release.generation>=14, bereit=!!paket(), b=bereit?(await SZENEN.neueBilder()).length:0, a=(await AKTEURE.fehlen()).length, o=await AKTEURE.offen(), texte=()=>V14&&bereit?frageTexte().catch(e=>console.error(ID,e)):null;
+  if(!bereit)ui.notifications.warn('Für die Karten fehlt noch das Paket mit Texten und Bildern. Lade es in der Karte, danach stehen sie an ihren Orten bereit.',{permanent:true});
   else if(!V14)ui.notifications.warn('Die spielbaren Karten brauchen Foundry 14.');
-  else await hinweisVorlagen();
-  if(!k&&!a&&!b)return o?frageAkteure().then(texte):texte();
-  const was=[k&&(k===1?'eine spielbare Karte':k+' spielbare Karten'),b&&BILD(b),a&&(a===1?'eine Figur':a+' Figuren')].filter(Boolean), eins=k+a+b===1;
-  await frage('sb-alles',`<p>Neu ${eins?'ist':'sind'} ${new Intl.ListFormat('de').format(was)}. Soll jetzt ${eins?'das':'alles'} angelegt werden?</p>${k?'<p>Aus Karten werden Szenen mit Journalen.</p>':''}${b?FRAGT:''}${a?`<p>Aus Figuren werden Akteure mit Bild und Werten. ${ORTE_AKTEURE} Auf den Karten stehen sie noch nicht.</p>`:''}${AUSRUESTUNG(o)}`,eins?'Anlegen':'Alles anlegen','Später',
-    async()=>{if(k)await alleKarten();if(b)await alleBilder();if(a||o)await alleAkteure()},texte);
+  else{await hinweisKarten();await hinweisVorlagen()}
+  if(!a&&!b)return o?frageAkteure().then(texte):texte();
+  const was=[b&&BILD(b),a&&(a===1?'eine Figur':a+' Figuren')].filter(Boolean), eins=a+b===1;
+  await frage('sb-alles',`<p>Neu ${eins?'ist':'sind'} ${new Intl.ListFormat('de').format(was)}. Soll jetzt ${eins?'das':'alles'} angelegt werden?</p>${b?FRAGT:''}${a?`<p>Aus Figuren werden Akteure mit Bild und Werten. ${ORTE_AKTEURE} Auf den Karten stehen sie noch nicht.</p>`:''}${AUSRUESTUNG(o)}`,eins?'Anlegen':'Alles anlegen','Später',
+    async()=>{if(b)await alleBilder();if(a||o)await alleAkteure()},texte);
 }
 // Auch als Makro: api.akteure()
 async function alleAkteure(){
@@ -204,6 +204,10 @@ Hooks.once('init',()=>{
   game.settings.register(ID,'figuren',{scope:'world',config:false,type:Object,default:{},onChange:()=>FIGUREN.melde()}); // nur die ohne Akteur
   game.settings.register(ID,'szenen',{scope:'world',config:false,type:Object,default:{},onChange:()=>SZENEN.melde()}); // Ort: Szene
   game.settings.register(ID,'orte',{scope:'world',config:false,type:Object,default:{},onChange:()=>{RUNDE.melde();POST.bald()}}); // eigene Orte der Spielleitung
+  game.settings.register(ID,'vorgemerkt',{scope:'world',config:false,type:Array,default:[]}); // Karten, die schon einmal an ihrem Ort vorgemerkt waren
+  game.settings.register(ID,'verstauen',{name:'Verlassene Karten verstauen',hint:'Spielbare Karten, auf denen niemand mehr ist, wandern nach fünf Minuten in ein Kompendium. So bleibt das Anmelden schnell. Beim Öffnen am Ort kommen sie zurück, mit allem, was dort steht.',scope:'world',config:true,type:Boolean,default:true,onChange:an=>{if(an)KARTEN.LAGER.frage().catch(e=>console.error(ID,e))}});
+  game.settings.register(ID,'sperre',{scope:'world',config:false,type:Object,default:{}}); // welcher Browser gerade Karten verstaut oder holt, und bis wann das gilt
+  game.settings.register(ID,'verstautGefragt',{scope:'world',config:false,type:Boolean,default:false}); // hat die Spielleitung zugestimmt, vorhandene Szenen zu verstauen?
   game.settings.register(ID,'ruf',{scope:'world',config:false,type:Object,default:{},onChange:r=>SZENEN.gerufen(r)}); // wer jetzt in welche Szene kommt
   game.settings.register(ID,'paket',{scope:'world',config:false,type:Object,default:{},onChange:()=>{offen()?.neu()}});
   game.settings.register(ID,'karten',{scope:'world',config:false,type:Object,default:{},onChange:()=>{KARTEN.vergiss();offen()?.neu();KARTEN.nachholen()}}); // Paket mit den spielbaren Karten, Zusatzpakete darin unter zusatz
@@ -238,4 +242,4 @@ Hooks.on('renderActorDirectory',(app,el)=>{
     li.draggable=true;li.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',JSON.stringify({type:'Actor',uuid:a.uuid})));
   }
 });
-Hooks.once('ready',()=>{try{EMPFANG.start()}catch(e){console.error(ID,e)}POST.start();const m=game.modules.get(ID);if(m)m.api={oeffnen,grundrisse,karten:alleKarten,akteure:alleAkteure,licht:()=>KARTEN.einstellen(),beleben:BELEBEN,ansicht:ANSICHTEN.schalte,gemeinsam:MITSICHT.schalte}});
+Hooks.once('ready',()=>{try{EMPFANG.start()}catch(e){console.error(ID,e)}POST.start();KARTEN.LAGER.start().then(()=>SZENEN.melde()).catch(e=>console.error(ID,e));const m=game.modules.get(ID);if(m)m.api={oeffnen,grundrisse,karten:alleKarten,akteure:alleAkteure,licht:()=>KARTEN.einstellen(),verstauen:()=>makro(()=>KARTEN.LAGER.raeume(true)),beleben:BELEBEN,ansicht:ANSICHTEN.schalte,gemeinsam:MITSICHT.schalte}});

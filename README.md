@@ -25,6 +25,7 @@ Der Knopf mit den Hochhäusern steht links bei den Token-Werkzeugen und ein zwei
 - Eigene Orte: Die Spielleitung setzt Orte dazu, mit Text für alle, Text nur für sich, Bild und Szene. Spieler sehen sie erst, wenn sie freigegeben sind.
 - Notizen der Runde: Jeder schreibt Notizen an Orte oder als Stecknadel auf die Karte, für alle oder nur für sich. Private Notizen sind ausgeblendet, aber nicht verschlüsselt.
 - Spielbare Karten (Foundry 14): Szenen mit einer Ebene je Etage, Wänden, Türen und Licht. Auch sie kommen aus einem eigenen Paket, das nicht hier liegt. Zusatzpakete bringen weitere Karten mit, auch außerhalb Berlins. Manche Karten haben kurze Erklärungen für die Spieler, die sie per Doppelklick auf ein Buch lesen, sobald die Szene für sie offen ist.
+- Schnelleres Anmelden: Eine spielbare Karte wird erst zur Szene, wenn sie jemand braucht. Verlassene Karten liegen samt Figuren, Türen und Nebel in einem Kompendium und kommen beim nächsten Öffnen zurück.
 - Allzweck-Karten: Für Orte ohne eigene Karte wählt die Spielleitung auf der Seite des Orts eine passende aus, etwa Kneipe, Laden oder Hinterhof. Jeder Ort bekommt seine eigene Szene. Auch sie kommen aus einem eigenen Paket.
 - Stimmungsbilder: Für Orte ohne eigene Karte lässt die Spielleitung ein Bild als Szene aufgehen, ein eigenes oder eines aus einem eigenen Paket. Kommt es dort zum Kampf, wechselt sie mit einem Klick auf die Allzweck-Karte des Orts.
 - Kommlink: Das Fenster sieht aus wie das Kommlink der eigenen Figur. Darin gibt es Nachrichten und Anrufe zwischen Spielleitung, Spielern und ihren Connections, auch in Gruppen. Sechs Modelle haben eine eigene Oberfläche. Kontakte lassen sich umbenennen, und Spieler speichern auch Kommcodes von Leuten, die nicht im Charakterbogen stehen. Die Spielleitung kann mitlesen.
@@ -34,7 +35,7 @@ Der Knopf mit den Hochhäusern steht links bei den Token-Werkzeugen und ein zwei
 - Ein- und Ausgänge: Verlässt das Token eines Spielers eine spielbare Karte, geht bei ihm die Stadtkarte auf, und seine Figur steht dort am Ort. Geht die Szene eines Ortes auf, stehen die Angekommenen am Eingang.
 - Figuren (System Shadowrun 6th Edition): NPC-Akteure für Passanten, Arbeiter, Gäste und Gegner, je Token einer. Auch sie kommen aus einem eigenen Paket, das nicht hier liegt.
 - Karte beleben: Ein Knopf für die Spielleitung verteilt passende Figuren auf der offenen spielbaren Karte und räumt sie wieder weg.
-- Sammelpaket: Karten und Figuren lassen sich auch in einer einzigen ZIP-Datei laden und mit einem Klick anlegen.
+- Sammelpaket: Karten und Figuren lassen sich auch in einer einzigen ZIP-Datei laden.
 - Datum für alle und eigene Notizen der Spielleitung, gespeichert in der Welt
 
 Texte, Bilder und Grundrisse aus den Quellenbüchern sind **nicht** enthalten und werden hier auch nicht angeboten. Sie kommen aus einem eigenen Paket, das die Spielleitung in der Karte über „Paket laden“ einspielt. Ohne Paket zeigt die Karte Namen, Lage und Farben.
