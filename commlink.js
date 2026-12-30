@@ -88,8 +88,8 @@ export function commlink(ID,{netz}){
     B.datum.addEventListener('click',()=>klick('#datum',B.datum));
     if(game.user.isGM){B.wahl=el(d,'span','sb-wahl');for(const[v,n]of[['spiel','Spiel'],['leit','Leitung']]){const b=knopf(d,'',n==='Spiel'?'Geheimnisse, Notizen und Grundrisse sind ausgeblendet':'Zeigt auch, was nur die Leitung wissen darf');b.removeAttribute('aria-label');b.textContent=n;b.dataset.v=v;b.setAttribute('aria-pressed',String(v==='spiel'));b.addEventListener('click',async()=>{
       const w=`[data-tu=modus][data-v=${v}]`, sag=t=>{b.textContent=t;clearTimeout(b.sbUhr);b.sbUhr=setTimeout(()=>{b.textContent=n;delete b.dataset.sicher},2500)};
-      // Solange die Karte noch lädt, fragt die Leiste selbst nach, statt den Klick liegen zu lassen
-      if(v==='leit'&&!b.dataset.sicher&&!app?.bruecke?.klick){if(b.classList.contains('sb-wartet'))return;b.dataset.sicher='1';sag('Nochmal tippen');app?.laden().catch(e=>klage(ID,e));return}
+      // Solange die Karte noch lädt, fragt die Leiste selbst nach, statt den Klick liegen zu lassen. Die Frist zum zweiten Tippen beginnt erst, wenn die Karte da ist
+      if(v==='leit'&&!b.dataset.sicher&&!app?.bruecke?.klick){if(b.classList.contains('sb-wartet'))return;b.dataset.sicher='1';b.textContent='Nochmal tippen';app?.laden().catch(e=>klage(ID,e)).finally(()=>{if(b.dataset.sicher)sag('Nochmal tippen')});return}
       const schon=b.dataset.sicher;if(schon){delete b.dataset.sicher;clearTimeout(b.sbUhr);b.textContent=n}
       let t=await klick(w,b);if(schon&&t&&t!==n)t=await klick(w,b);if(t&&t!==n)sag(t)});B.wahl.append(b)}}
     B.klein.addEventListener('click',()=>app?.minimized?app.maximize():app?.minimize());
