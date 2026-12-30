@@ -3,6 +3,10 @@
 import {ausgaenge} from './ausgaenge.js';
 import {lager as lagerhaus} from './lager.js';
 
+// Vorhänge sind Türen, deren Blatt sich beim Öffnen zur Angel hin zusammenschiebt. Ohne das Modul zeigt Foundry sie als Schwenktür.
+const RAFFEN='schatten-berlin-raffen';
+export const vorhaenge=()=>{const A=CONFIG.Wall?.animationTypes;if(A)A[RAFFEN]={label:'Vorhang (Schatten-Berlin)',duration:750,animate(offen){
+  const {scaleX,scaleY}=this._closedPosition, parent=this._animatedPosition;return[{parent,attribute:'scaleX',to:scaleX*(offen?.24:1)},{parent,attribute:'scaleY',to:scaleY*(offen?1.1:1)}]}}};
 export function karten(ID,{paket}){
   const AUS=ausgaenge(ID);
   // Neben dem Hauptpaket mit den Berliner Karten können Zusatzpakete liegen. Jedes steht unter seiner Kennung in `zusatz` und ersetzt nur sich selbst.
@@ -58,6 +62,7 @@ export function karten(ID,{paket}){
   }
   const freigabe=(s,wer)=>freigeben(s,wer).catch(e=>console.error(ID,e));
   Hooks.on('updateScene',(s,d)=>{if(d.active&&game.users.activeGM?.id===game.user.id)freigabe(s)});
+  const STOFF=/^(vorhang|streifen)/; // Türen aus Stoff: raffen sich zur Angel hin, statt zu schwenken
   const TUER={latte:'woodCreaky',innen:'woodBasic',stahl:'metal',feuer:'industrial',glas:'slidingModern',edel:'woodBasic',weiss:'woodBasic',milch:'slidingModern'};
   // Treppen, Leitern und Aufzüge sind am Boden leicht eingefärbt und beschriftet: je Ebene eine Zeichnung, die unter den Figuren liegt und erst mit dem Raum
   // sichtbar wird. Bei einem verborgenen Zugang sieht sie nur der GM.
@@ -94,7 +99,7 @@ export function karten(ID,{paket}){
       for(const c of E.gelaender)W(c,L,{sight:0,light:0,sound:0});
       for(const c of E.vorhaenge??[])W(c,L,{move:0,sound:0}); // Vorhang: durchgehen ja, durchsehen nein
       // Geheimtür: verschlossen, ohne Türblatt, Foundry zeigt sie nur dem GM
-      for(const t of E.tueren)W(t.c,L,{door:t.geheim?2:1,ds:t.zu?2:0,doorSound:TUER[t.art],...(t.art==='glas'?{sight:0,light:0}:t.art==='milch'?{light:0}:{}),...(t.geheim?{}:{animation:{type:'swing',texture:datei(P,`tueren/${t.art}.webp`),direction:t.dreh}})});
+      for(const t of E.tueren)W(t.c,L,{door:t.geheim?2:1,ds:t.zu?2:0,doorSound:TUER[t.art],...(t.art==='glas'?{sight:0,light:0}:t.art==='milch'?{light:0}:{}),...(t.geheim?{}:{animation:{type:STOFF.test(t.art)?RAFFEN:'swing',texture:datei(P,`tueren/${t.art}.webp`),direction:t.dreh}})});
       for(const [x,y,r,color,s] of E.lichter)lichter.push({x,y,levels:L,elevation:E.unten,config:{dim:r,bright:Math.round(r*40)/100,color,alpha:Math.round(s*45)/100,luminosity:.5,attenuation:.6}});
     }
     if(g)notizen.push(...gastpins(k,ort,g));

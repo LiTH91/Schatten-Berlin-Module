@@ -1,7 +1,7 @@
 // Schatten-Berlin in Foundry: ein Knopf für alle öffnet die Karte in einem Fenster. Die Karte läuft für sich in einem iframe.
 import {figuren} from './figuren.js';
 import {szenen} from './szenen.js';
-import {karten} from './karten.js';
+import {karten,vorhaenge} from './karten.js';
 import {runde} from './runde.js';
 import {commlink} from './commlink.js';
 import {post} from './post.js';
@@ -252,6 +252,7 @@ async function makro(f){
 
 /* ---------- Anmeldung bei Foundry ---------- */
 Hooks.once('init',()=>{
+  vorhaenge();
   COMMLINK.anmelden();ANSICHTEN.anmelden();POST.anmelden();EMPFANG.anmelden();EMPFANG.hoere(()=>{POST.bald();COMMLINK.kleide();HEIM?.bald()});
   game.settings.register(ID,'app',{scope:'client',config:false,type:String,default:'start'}); // zuletzt benutzte App, für heim.js
   game.settings.register(ID,'spieler',{name:'Spieler dürfen die Karte öffnen',hint:'Spieler sehen nie die Geheimnisse, deine Notizen in der Leitung oder die Grundrisse.',scope:'world',config:true,type:Boolean,default:true,onChange:an=>{if(!an&&!game.user.isGM)offen()?.close()}});
