@@ -4,6 +4,7 @@ import {ausgaenge} from './ausgaenge.js';
 import {stimmung} from './stimmung.js';
 import {tokenVon} from './klartext.js';
 import {gemeinsam,zuschauer} from './mitsicht.js';
+import {nurWerte} from './lauf.js';
 
 const NAH=.5; // so weit darf eine Figur vom Ort entfernt stehen, in Karteneinheiten zu 60 Metern
 // Wie viele Bildpunkte auf den Grundrissen einem Meter entsprechen, abgemessen am aufgedruckten Maßstab
@@ -179,7 +180,7 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,bildpaket,fenster,s
     const z=Date.now();for(const t of da)await game.actors.get(t.actorId).update({[`flags.${ID}.raus`]:{s:s.id,t:t.id,f:feld.id,u:game.user.id,z}},{render:false});
   }
   // Gefragt wird, wer das Token auf den Ausgang zieht. Wer nur darüber läuft oder schon darauf steht, wird nicht gefragt.
-  let offen=null;const vorher=new Map(), FRAGE='sb-ausgang';
+  let offen=null;const vorher=new Map(), FRAGE='sb-ausgang', WEG=['x','y','elevation','level'];
   async function frageHinaus(){
     await foundry.applications.instances.get(FRAGE)?.close({animate:false});if(!offen?.T.size)return void(offen=null);
     const {s,feld,T}=offen, L=[...T.values()], {name,ziel}=AUS.flagge(feld), weiter=ziel&&(karten.szene(ziel[0])||karten.lager().length), D=foundry.applications.api.DialogV2, wir=esc(und(L.map(t=>t.name))), n=L.length>1;
@@ -188,9 +189,9 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,bildpaket,fenster,s
       content:weiter?`<p><strong>${wir}</strong> ${n?'gehen':'geht'} weiter: <strong>${esc(name)}</strong>.</p>`:`<p><strong>${wir}</strong> ${n?'verlassen':'verlässt'} den Ort. ${n?'Die Token verschwinden':'Das Token verschwindet'} dann hier, und weiter geht es auf der Stadtkarte.</p>`,buttons:[
       {action:'ja',label:weiter?'Weitergehen':'Ort verlassen',icon:'fa-solid fa-check',default:true,callback:()=>zu(true)},{action:'nein',label:'Hier bleiben',callback:()=>zu(false)}]}).render({force:true});
   }
-  Hooks.on('preUpdateToken',t=>{vorher.set(t.id,AUS.unter(t)?.id??null)});
+  Hooks.on('preUpdateToken',(t,d,o)=>{if(o?.movement?.[t.id]||WEG.some(k=>k in(d??{})))vorher.set(t.id,AUS.unter(t)?.id??null)}); // Schaden, Name oder Licht bewegen niemanden
   Hooks.on('updateToken',async(t,d,o,wer)=>{
-    if(wer!==game.user.id||!['x','y','elevation','level'].some(k=>k in d))return;
+    if(wer!==game.user.id||!WEG.some(k=>k in d))return;
     const war=vorher.get(t.id)??null, feld=AUS.unter(t);vorher.delete(t.id);
     if(offen?.T.has(t.id)&&offen.feld.id!==feld?.id){offen.T.delete(t.id);await frageHinaus()} // weitergelaufen, ohne zu antworten
     if(!feld||feld.id===war)return;const a=game.actors.get(t.actorId);if(!a||!figuren.lage(a).spieler)return;
@@ -198,9 +199,10 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,bildpaket,fenster,s
     if(offen?.feld.id!==feld.id)offen={s:t.parent,feld,T:new Map};offen.T.set(t.id,t);frageHinaus().catch(meldeFehler);
   });
 
-  const punkt=a=>{const f=figuren.lage(a);return f.da&&!f.verborgen?`${f.x} ${f.y}`:''};
+  const punkt=a=>{const f=figuren.ort(a);return f&&!f.verborgen?`${f.x} ${f.y}`:''};
   Hooks.once('ready',()=>{const leitung=game.users.activeGM?.id===game.user.id;for(const a of game.actors){stand.set(a.id,punkt(a));if(leitung&&a.getFlag(ID,'raus'))a.unsetFlag(ID,'raus')}}); // liegengebliebene Wünsche gelten nicht mehr
-  Hooks.on('updateActor',a=>{
+  Hooks.on('updateActor',(a,d)=>{
+    if(nurWerte(d))return; // Schaden, Geld und Ausrüstung ändern weder Ort noch Szene
     if(game.users.activeGM?.id===game.user.id)wunsch(a);
     STIMMUNG.zeige();
     const p=punkt(a), alt=stand.get(a.id)??'';stand.set(a.id,p);if(!p||p===alt||game.users.activeGM?.id!==game.user.id)return; // bei mehreren GMs wird nur einer gefragt

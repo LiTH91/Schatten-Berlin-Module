@@ -168,7 +168,7 @@ export function ansichten(ID,{karten,gewechselt}){
     const s=canvas.scene?.id??null;blatt=null;marken=new Map;vergiss();stand=JSON.stringify(flagge());
     if(s===szene&&jetzt!=='normal')schalte(jetzt,true);else{lauf++;nimm('normal')}szene=s;zeigeLeiste();tafel()?.render(); // eine andere Etage derselben Szene behält die Ansicht
   }));
-  Hooks.on('canvasTearDown',sicher(()=>{lauf++;halt?.();weg(blatt);blatt=null;for(const p of marken.values())weg(p);marken=new Map}));
+  Hooks.on('canvasTearDown',sicher(()=>{lauf++;halt?.();weg(blatt);blatt=null;for(const p of marken.values()){const t=p.destroyed?null:p.texture;weg(p);if(lebt(t))t.destroy(true)}marken=new Map}));
   Hooks.on('drawToken',sicher(kleide));
   Hooks.on('updateToken',sicher(d=>{if(jetzt!=='normal')kleide(d.object);if(d.object?.controlled)tafel()?.render()}));
   Hooks.on('controlToken',sicher(()=>tafel()?.render()));

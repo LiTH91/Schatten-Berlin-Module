@@ -2,6 +2,7 @@
 // So gelten Foundrys eigene Rechte: Wer den Akteur besitzt, darf seine Figur bewegen, der GM alle.
 // Dazu kommen freie Figuren ohne Akteur, die nur der GM anlegt. Sie stehen in einer Einstellung der Welt.
 import {klartext} from './klartext.js';
+import {nurWerte} from './lauf.js';
 const VIDEO=/\.(webm|mp4|m4v|ogg)(\?|$)/i, rund=v=>Math.round(v*100)/100;
 
 export function figuren(ID,nacheinander){
@@ -22,12 +23,12 @@ export function figuren(ID,nacheinander){
   // Für den GM die Charaktere aller Spieler, für Spieler der eigene und was ihnen sonst gehört
   const eigene=()=>{const L=game.user.isGM?game.users.filter(u=>!u.isGM).map(u=>u.character):[game.user.character,...game.actors.filter(a=>besitzt(game.user,a))];return[...new Set(L.filter(Boolean))].map(aus)};
   const melde=()=>{if(!hoerer.size)return;const s=JSON.stringify([liste(),eigene()]);if(s===letzte)return;letzte=s;for(const f of hoerer)f()};
-  for(const h of['updateActor','createActor','deleteActor','updateUser'])Hooks.on(h,()=>queueMicrotask(melde));
+  for(const h of['createActor','deleteActor','updateUser'])Hooks.on(h,()=>queueMicrotask(melde));Hooks.on('updateActor',(a,d)=>{if(!nurWerte(d))queueMicrotask(melde)});
 
   // Wem eine Figur gehört: dem Spieler, dessen Charakter sie ist, sonst allen Spielern mit Besitzrecht
   const nutzer=a=>{const S=game.users.filter(u=>!u.isGM),C=S.filter(u=>u.character?.id===a.id);return C.length?C:S.filter(u=>besitzt(u,a))};
 
-  return{melde,lage:aus,nutzer,leeren:()=>{hoerer.clear();letzte=''},fuerKarte:{
+  return{melde,lage:aus,ort:flagge,nutzer,leeren:()=>{hoerer.clear();letzte=''},fuerKarte:{
     get leitung(){return game.user.isGM}, liste, eigene, hoere(f){hoerer.add(f)}, sag:(t,art='warn')=>ui.notifications[art](t),
     suche(q){q=q.trim().toLowerCase();return game.user.isGM&&q?game.actors.filter(a=>a.name.toLowerCase().includes(q)&&!flagge(a)).slice(0,8).map(aus):[]},
     kenne:id=>game.actors.get(id)?aus(game.actors.get(id)):null,

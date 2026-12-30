@@ -2,6 +2,7 @@
 // Eigene Orte stehen in einer Einstellung der Welt, die nur der GM ändern kann. Was verborgen oder nur für ihn ist, reicht das Modul Spielern nicht weiter.
 // Notizen stehen als Flagge am Benutzer, der sie geschrieben hat. So gelten Foundrys eigene Rechte: Jeder ändert nur seine, der GM kann alle löschen.
 import {klartext} from './klartext.js';
+import {nurWerte} from './lauf.js';
 const rund=v=>Math.round(v*100)/100, TEXT=4000;
 
 export function runde(ID,nacheinander,{folge}){
@@ -15,7 +16,7 @@ export function runde(ID,nacheinander,{folge}){
   const name=u=>u.isGM?'Spielleitung':u.character?.name??u.name;
   const notizen=()=>game.users.map(u=>u).flatMap(u=>zettel(u).filter(([,z])=>z.f==='runde'||u.id===game.user.id).map(([id,z])=>({id,von:u.id,name:name(u),farbe:u.color?.css??String(u.color??''),mein:u.id===game.user.id,weg:u.id===game.user.id||game.user.isGM,ich:z.f!=='runde',o:z.o??'',x:z.x,y:z.y,t:z.t,d:z.d??'',z:z.z??0}))).sort((a,b)=>a.z-b.z);
   const melde=()=>{if(!hoerer.size)return;const s=JSON.stringify([orte(),notizen()]);if(s===letzte)return;letzte=s;for(const f of hoerer)f()};
-  for(const h of['updateUser','updateActor'])Hooks.on(h,()=>queueMicrotask(melde));
+  Hooks.on('updateUser',()=>queueMicrotask(melde));Hooks.on('updateActor',(a,d)=>{if(!nurWerte(d))queueMicrotask(melde)});
 
   return{melde,leeren(){hoerer.clear();letzte=''},fuerKarte:{
     get leitung(){return game.user.isGM}, hoere(f){hoerer.add(f)}, sag:(t,art='info')=>ui.notifications[art](t), entwuerfe, orte, notizen,

@@ -125,8 +125,11 @@ export function karten(ID,{paket}){
     }
     if(alt.length)ui.notifications.info(`${alt.length===1?'Eine spielbare Karte ist':alt.length+' spielbare Karten sind'} jetzt heller und ${alt.length===1?'hat':'haben'} grüne Streifen an den Türen. Ändern kannst du das in der Karte unter „Leitung“ und „Stadt“.`);
     // Ausgänge stehen im Kartenpaket seit Fassung 3.14.0
-    const ohne=game.scenes.filter(s=>s.getFlag(ID,'karte')&&!s.getFlag(ID,'ausgaenge'));let n=0;if(!ohne.length||!lager().length)return;
-    const A=await alle();for(const s of ohne){const k=A[s.getFlag(ID,'karte')]?.k;if(k?.ausgaenge){await setzeAusgaenge(s,k);n++}}
+    // Karten, für die das Paket keine Ausgänge kennt, merkt sich dieser Browser je Paketstand. Sonst läse er bei jeder Anmeldung alle Pakete neu.
+    const FACH=`${ID}.ohneAusgang.${game.world.id}`, paketstand=lager().map(P=>P.kennung).join(' ');let kennt={};try{kennt=JSON.parse(localStorage.getItem(FACH))??{}}catch{}
+    const bekannt=new Set(kennt.stand===paketstand?kennt.szenen:[]), ohne=game.scenes.filter(s=>s.getFlag(ID,'karte')&&!s.getFlag(ID,'ausgaenge')&&!bekannt.has(s.id));let n=0;if(!ohne.length||!lager().length)return;
+    const A=await alle();for(const s of ohne){const k=A[s.getFlag(ID,'karte')]?.k;if(k?.ausgaenge){await setzeAusgaenge(s,k);n++}else bekannt.add(s.id)}
+    if(lager().every(P=>geladen.has(P.kennung)))try{localStorage.setItem(FACH,JSON.stringify({stand:paketstand,szenen:[...bekannt].filter(id=>game.scenes.get(id))}))}catch{} // nur wenn jedes Paket lesbar war
     if(n)ui.notifications.info(`${n===1?'Eine spielbare Karte hat':n+' spielbare Karten haben'} jetzt pinke Felder an den Ausgängen. Geht die Figur eines Spielers darauf, wird er gefragt, ob sie den Ort verlässt.`);
   }
   // Bringt die Bücher einer Szene auf den Stand der Journale, auch wenn deren Seiten inzwischen ersetzt sind

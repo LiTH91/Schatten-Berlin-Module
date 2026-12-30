@@ -85,7 +85,12 @@ export function lager(ID,{texte}){
   const verwirf=id=>allein(async()=>{const c=pack()&&!game.scenes.get(id)?await frisch(id):null;if(c)await c.delete()});
 
   const an=()=>game.release.generation>=14&&fuehrt()&&game.settings.get(ID,'verstauen')&&game.settings.get(ID,'verstautGefragt');
-  const karten=()=>game.scenes.filter(s=>s.getFlag(ID,'karte')&&eindeutig(s)), beklagt=new Set();
+  // Für die Auswahl wird einmal gezählt. Vor dem Verstauen selbst prüft eindeutig() jede Karte noch einmal frisch.
+  const karten=()=>{
+    const S=game.scenes.filter(s=>s.getFlag(ID,'karte')), Z=new Map(), zaehle=k=>Z.set(k,(Z.get(k)??0)+1);if(!S.length)return S;
+    for(const s of S)zaehle(schluessel(s));for(const e of liste())zaehle(`${e.karte} ${e.kopie??''}`);return S.filter(s=>Z.get(schluessel(s))===1);
+  };
+  const beklagt=new Set();
   let laeuft=false;
   /** Verstaut alle verlassenen Karten. sofort: ohne die Wartezeit */
   async function raeume(sofort=false){
