@@ -1,4 +1,4 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.29.1, Stufe 4)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.30.0, Stufe 4)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
 Von selbst legt das Modul keine Szenen und keine Journale an.
@@ -164,6 +164,14 @@ Fenster und Ansicht (seit Fassung 3.24.1)
   schließt und neu öffnet, fängt wie bisher in "Spiel" an.
 - Schnelles Doppelklicken auf "Leitung" oder andere Tasten der Leiste klappt das Fenster nicht mehr ein. Ein Doppelklick auf eine freie
   Stelle der Titelleiste tut das weiterhin, das ist bei Foundry so.
+
+Schneller öffnen (seit Fassung 3.30.0)
+- Das Kommlink geht sofort auf. Die Stadtkarte lädt erst, wenn sie jemand braucht, etwa beim ersten Klick auf "Karte" oder "Leitung".
+  Straßen und Wegenetz hebt der Browser auf und holt sie erst nach einer Änderung neu.
+- Wer wissen will, was bei ihm langsam ist: im Browser F12 drücken, in der Konsole
+  game.modules.get('schatten-berlin-karte').api.messen(true) eingeben, mit F5 neu laden und danach
+  game.modules.get('schatten-berlin-karte').api.messwerte() eingeben. Es erscheinen nur Zahlen, und nichts davon verlässt den Browser.
+  Mit messen(false) ist es wieder aus.
 
 Nachrichten bearbeiten und markieren (seit Fassung 3.28.0)
 - Text im Verlauf lässt sich mit der Maus markieren und mit Strg+C oder über das Rechtsklickmenü kopieren (in Firefox zuverlässig seit Fassung 3.29.1).
