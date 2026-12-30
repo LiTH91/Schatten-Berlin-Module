@@ -17,6 +17,10 @@ import './gebiete.js';import './ausgaenge.js';import './lager.js';import './stim
 
 const ID='schatten-berlin-karte', ORT=new URL('.',import.meta.url).href; // so stimmt der Pfad auch hinter einem Vorsatz oder bei einem Anbieter
 const {ApplicationV2}=foundry.applications.api, NETZ='netz.js';
+// Zeitmarken für messen.js, nur wenn sie in diesem Browser eingeschaltet sind
+const MISST=(()=>{try{return localStorage.getItem(ID+'.messen')==='1'}catch{return false}})(), marke=n=>{if(MISST&&!performance.getEntriesByName(`${ID}.${n}`).length)performance.mark(`${ID}.${n}`)};
+if(MISST){hol('./messen.js').then(m=>m.beginne()).catch(()=>{});for(const[h,n]of[['init','init'],['setup','setup'],['ready','ready'],['canvasReady','szene']])Hooks.once(h,()=>marke(n))}
+const messen=(an=true)=>{an?localStorage.setItem(ID+'.messen','1'):localStorage.removeItem(ID+'.messen');return an?'Eingeschaltet, nur in diesem Browser. Lade Foundry mit F5 neu, danach zeigt api.messwerte() die Zahlen.':'Ausgeschaltet.'}, messwerte=async()=>(await hol('./messen.js')).bericht(ID);
 
 /* ---------- Speicher: Datum für alle, Notizen nur für die Leitung. Die Karte spricht ihn an wie ihren eigenen. ---------- */
 const hoerer=new Set();
@@ -96,12 +100,12 @@ class Karte extends ApplicationV2{
   /** Lädt die Karte, wenn sie noch nicht da ist, und liefert sie. Beliebig oft aufrufbar. null: Das Fenster ging inzwischen zu. Nach einem Fehler versucht der nächste Aufruf es noch einmal. */
   laden(){return this.laedt??=this.#lade().catch(e=>{this.laedt=this.bruecke=null;throw e})}
   async #lade(){
-    this.#arbeitet=true;
+    this.#arbeitet=true;marke('karte-los');
     try{for(;;){
       const i=this.rahmen;if(!i||!this.element.isConnected)return null;
       const halt=new Promise(ja=>{this.#brich=ja});await Promise.race([this.#fuelle(i),halt]);await this.#tausch;
       if(!this.element?.isConnected)return null;if(this.rahmen!==i)continue; // ein neues Paket hat den Rahmen inzwischen ersetzt
-      if(!this.karte)throw klartext('Die Karte ließ sich nicht laden. Versuch es gleich noch einmal.');COMMLINK.kleideKarte();return this.karte;
+      if(!this.karte)throw klartext('Die Karte ließ sich nicht laden. Versuch es gleich noch einmal.');COMMLINK.kleideKarte();marke('karte-da');return this.karte;
     }}finally{this.#arbeitet=false}
   }
   // Spieler laden nur die Datei ohne Geheimnisse
@@ -153,7 +157,7 @@ async function oeffnen(){
   const da=offen();if(da){if(da.minimized)await da.maximize();da.bringToFront?.();return da}
   if(!game.user.isGM&&!game.settings.get(ID,'spieler')){ui.notifications.info('Die Spielleitung hat die Karte von Berlin noch nicht freigegeben.');return null}
   const w=Math.round(Math.min(1500,innerWidth*.78)),h=Math.round(Math.min(1000,innerHeight*.86));
-  return oeffnet=apps().then(()=>new Karte({position:{width:w,height:h}}).render({force:true})).finally(()=>{oeffnet=null});
+  marke('fenster-los');return oeffnet=apps().then(()=>new Karte({position:{width:w,height:h}}).render({force:true})).then(k=>{marke('fenster-da');return k}).finally(()=>{oeffnet=null});
 }
 // Holt die Karte nach vorn und zeigt darauf einen Ort
 async function zeigeOrt(ort){
@@ -290,4 +294,4 @@ Hooks.on('renderActorDirectory',(app,el)=>{
   }
 });
 // Acht Sekunden später, wenn der Browser nichts zu tun hat, liegt das Fenster schon bereit
-Hooks.once('ready',()=>{try{EMPFANG.start()}catch(e){console.error(ID,e)}POST.start();setTimeout(()=>(globalThis.requestIdleCallback??setTimeout)(()=>{for(const f of['./heim.js','./emojis.js'])hol(f).catch(()=>{})}),8000);KARTEN.LAGER.start().then(()=>SZENEN.melde()).catch(e=>console.error(ID,e));const m=game.modules.get(ID);if(m)m.api={oeffnen,grundrisse,karten:alleKarten,akteure:alleAkteure,licht:()=>KARTEN.einstellen(),verstauen:()=>makro(()=>KARTEN.LAGER.raeume(true)),beleben:belebe,ansicht:ANSICHTEN.schalte,gemeinsam:MITSICHT.schalte}});
+Hooks.once('ready',()=>{try{EMPFANG.start()}catch(e){console.error(ID,e)}POST.start();setTimeout(()=>(globalThis.requestIdleCallback??setTimeout)(()=>{for(const f of['./heim.js','./emojis.js'])hol(f).catch(()=>{})}),8000);KARTEN.LAGER.start().then(()=>SZENEN.melde()).catch(e=>console.error(ID,e));const m=game.modules.get(ID);if(m)m.api={oeffnen,messen,messwerte,grundrisse,karten:alleKarten,akteure:alleAkteure,licht:()=>KARTEN.einstellen(),verstauen:()=>makro(()=>KARTEN.LAGER.raeume(true)),beleben:belebe,ansicht:ANSICHTEN.schalte,gemeinsam:MITSICHT.schalte}});
