@@ -39,7 +39,7 @@ export function empfang(ID,{figur,geraet}){
     game.settings.register(ID,'empfangregel',{name:'Kommlink: Wo rauscht es?',hint:'In schlechten Gegenden flimmert das Kommlink, Nachrichten und Anrufe gehen trotzdem durch. Ganz ohne Netz ist eine Figur nur, wenn du ihr in der App „Empfang“ selbst mehr Rauschen gibst, als ihr Kommlink verträgt. Die Werte je Gegend sind eine Hausregel und stehen in der App „Empfang“.',scope:'world',config:true,type:String,choices:{gegend:'Auch in schlechten Gegenden',buch:'Nur wo es im Buch steht',zier:'Nur Anzeige, ohne Folgen'},default:'gegend',onChange:pruefe});
     game.settings.register(ID,'empfang',{scope:'world',config:false,type:Object,default:{},onChange:pruefe}); // {bez:{Bezirk:Rauschen},fig:{Akteur:Rauschen}}, nur was der GM anders haben will
     // Am Empfang ändern nur die Figuren der Runde etwas: Werte und Gegenstände von NSC nicht, beim Benutzer nur seine Figur und seine Rolle
-    const zaehlt=a=>game.users.some(u=>figur(u)===a);
+    const zaehlt=a=>(a.type==='Player'||game.users.some(u=>u.character===a))&&game.users.some(u=>figur(u)===a);
     for(const h of['createItem','updateItem','deleteItem'])Hooks.on(h,i=>{if(i?.parent&&zaehlt(i.parent))pruefe()});
     Hooks.on('updateActor',(a,d)=>{if(!nurWerte(d)||zaehlt(a))pruefe()});
     Hooks.on('updateUser',(u,d)=>{if(!d||!Object.keys(d).length||'character' in d||'role' in d)pruefe()});
