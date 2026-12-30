@@ -1,20 +1,19 @@
 // Schatten-Berlin in Foundry: ein Knopf für alle öffnet die Karte in einem Fenster. Die Karte läuft für sich in einem iframe.
-import {SEITE,SKRIPTE} from './karte/seite.js';
-import {ladePakete} from './paket.js';
 import {figuren} from './figuren.js';
 import {szenen} from './szenen.js';
 import {karten} from './karten.js';
-import {akteure} from './akteure.js';
 import {runde} from './runde.js';
-import {beleben} from './beleben.js';
 import {commlink} from './commlink.js';
 import {post} from './post.js';
 import {ansichten} from './ansichten.js';
 import {mitsicht} from './mitsicht.js';
 import {empfang} from './empfang.js';
-import {heim} from './heim.js';
 import {eigeneTasten,klartext,klage} from './klartext.js';
-import {hole} from './vorrat.js';
+import {hol} from './spaeter.js';
+// Von hier aus gerufen, laden alle Teile für den Start gleichzeitig statt einer nach dem anderen. Was erst später gebraucht wird, holt spaeter.js:
+// heim.js und emojis.js mit dem Fenster, vorrat.js und seite.js mit der Karte, ansichtbild.js mit Astral und Matrix, paket.js, akteure.js und beleben.js nur beim GM.
+import './gruppen.js';import './nummern.js';import './standort.js';import './reaktionen.js';import './aufraeumen.js';import './aendern.js';import './uhr.js';import './lauf.js';
+import './gebiete.js';import './ausgaenge.js';import './lager.js';import './stimmung.js';
 
 const ID='schatten-berlin-karte', ORT=new URL('.',import.meta.url).href; // so stimmt der Pfad auch hinter einem Vorsatz oder bei einem Anbieter
 const {ApplicationV2}=foundry.applications.api, NETZ='netz.js';
@@ -39,7 +38,21 @@ const speicher={
   doc(pfad){const id=pfad.split('/')[1];return{set:d=>id==='stand'?schreibe(()=>game.settings.set(ID,'datum',d.datum)):notiz(id,d),delete:()=>notiz(id,null)}}
 };
 
-const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), AKTEURE=akteure(ID), BELEBEN=beleben(ID,{karten:KARTEN,akteure:AKTEURE}), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),bildpaket:()=>game.settings.get(ID,'stimmung'),fenster:()=>offen(),stadt:ort=>zeigeOrt(ort)}), RUNDE=runde(ID,schreibe,{folge:(...a)=>SZENEN.folge(...a)}), COMMLINK=commlink(ID,{netz:()=>EMPFANG.lage()}), EMPFANG=empfang(ID,{figur:u=>COMMLINK.figur(u),geraet:u=>COMMLINK.geraet(u)}), POST=post(ID,{leitung:()=>COMMLINK.modus()==='leit',figur:COMMLINK.figur,farbe:COMMLINK.farbe,oeffnen:()=>oeffnen(),netz:u=>EMPFANG.lage(u),gehe:k=>HEIM.zeige(k),karte:()=>offen()?.karte,ladeKarte:()=>ladeKarte(),decke:(id,zu)=>RUNDE.fuerKarte.verbirg(id,zu),eigene:()=>RUNDE.fuerKarte.orte(),position:()=>{const a=COMMLINK.figur(game.user);return a&&FIGUREN.fuerKarte.liste().find(f=>f.id==='a-'+a.id&&f.da)}}), HEIM=heim(ID,{COMMLINK,EMPFANG,POST,runde:RUNDE.fuerKarte,figuren:FIGUREN.fuerKarte,karte:()=>offen()?.karte,ladeKarte:()=>ladeKarte(),geladen:()=>!!paket()}), ANSICHTEN=ansichten(ID,{karten:KARTEN,gewechselt:()=>MITSICHT.wechsel()}), MITSICHT=mitsicht(ID,{normal:()=>ANSICHTEN.jetzt()==='normal'});
+const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),bildpaket:()=>game.settings.get(ID,'stimmung'),fenster:()=>offen(),stadt:ort=>zeigeOrt(ort)}), RUNDE=runde(ID,schreibe,{folge:(...a)=>SZENEN.folge(...a)}), COMMLINK=commlink(ID,{netz:()=>EMPFANG.lage()}), EMPFANG=empfang(ID,{figur:u=>COMMLINK.figur(u),geraet:u=>COMMLINK.geraet(u)}), POST=post(ID,{leitung:()=>COMMLINK.modus()==='leit',figur:COMMLINK.figur,farbe:COMMLINK.farbe,oeffnen:()=>oeffnen(),netz:u=>EMPFANG.lage(u),gehe:k=>HEIM?.zeige(k),karte:()=>offen()?.karte,ladeKarte:()=>ladeKarte(),decke:(id,zu)=>RUNDE.fuerKarte.verbirg(id,zu),eigene:()=>RUNDE.fuerKarte.orte(),position:()=>{const a=COMMLINK.figur(game.user);return a&&FIGUREN.fuerKarte.liste().find(f=>f.id==='a-'+a.id&&f.da)}}), ANSICHTEN=ansichten(ID,{karten:KARTEN,gewechselt:()=>MITSICHT.wechsel()}), MITSICHT=mitsicht(ID,{normal:()=>ANSICHTEN.jetzt()==='normal'});
+
+// Startbildschirm und Apps, erst mit dem Fenster
+let HEIM=null;
+async function apps(){
+  const [{heim}]=await Promise.all([hol('./heim.js'),hol('./emojis.js').catch(()=>{})]); // ohne die Bilder der Reaktionen geht das Fenster trotzdem auf
+  if(!HEIM){HEIM=heim(ID,{COMMLINK,EMPFANG,POST,runde:RUNDE.fuerKarte,figuren:FIGUREN.fuerKarte,karte:()=>offen()?.karte,ladeKarte:()=>ladeKarte(),geladen:()=>!!paket()});HEIM.anmelden()}
+}
+// Figuren aus dem Paket und „Karte beleben“, nur für die Spielleitung
+let AKTEURE=null, BELEBEN=null;
+const figurenpaket=async()=>AKTEURE??=(await hol('./akteure.js')).akteure(ID);
+async function belebe(...a){
+  try{const [A,{beleben}]=await Promise.all([figurenpaket(),hol('./beleben.js')]);BELEBEN??=beleben(ID,{karten:KARTEN,akteure:A})}catch(e){return void klage(ID,e)}
+  return BELEBEN(...a);
+}
 
 /* ---------- Paket mit Texten und Bildern. Es liegt bei der Welt, nicht im Modul, und übersteht so jede Aktualisierung. ---------- */
 const paket=()=>{const P=game.settings.get(ID,'paket');return P?.dateien?.['spiel.json']?P:null};
@@ -48,13 +61,13 @@ let laedt=false;
 const FACH={'schatten-berlin-figuren':'akteure','schatten-berlin-logos':'logos','schatten-berlin-stimmung':'stimmung','schatten-berlin':'paket'}; // Art des Pakets → Einstellung der Welt, die Karten verwaltet KARTEN
 const schonDa=P=>(P.art==='schatten-berlin-karten'?KARTEN.lager().find(L=>L.zusatz===P.zusatz):game.settings.get(ID,FACH[P.art]))?.dateien; // gleichartiges Paket, das diese Welt schon hat
 async function figurenDa(P){
-  await AKTEURE.ablegen(P);const n=await AKTEURE.bilder();if(n)ui.notifications.info(`${n===1?'Eine Figur, die du schon hast, hat':n+' Figuren, die du schon hast, haben'} ein neues Porträt.`);
+  await figurenpaket();await AKTEURE.ablegen(P);const n=await AKTEURE.bilder();if(n)ui.notifications.info(`${n===1?'Eine Figur, die du schon hast, hat':n+' Figuren, die du schon hast, haben'} ein neues Porträt.`);
 }
 async function lade(datei,sag){
   if(!game.user.isGM)return;if(laedt)throw new Error('Das Paket wird gerade schon geladen.');
   if(game.user.can?.('FILES_UPLOAD')===false)throw new Error('Dir fehlt in dieser Welt das Recht „Dateien hochladen“. Du findest es unter „Benutzerrechte konfigurieren“.');
   laedt=true;
-  try{const L=await ladePakete(datei,`worlds/${game.world.id}/${ID}`,sag,schonDa), [P]=L;
+  try{const {ladePakete}=await hol('./paket.js'), L=await ladePakete(datei,`worlds/${game.world.id}/${ID}`,sag,schonDa), [P]=L;
     if(L.length>1){
       for(const P of L)await(P.art==='schatten-berlin-figuren'?figurenDa(P):P.art==='schatten-berlin-karten'?KARTEN.ablegen(P):game.settings.set(ID,FACH[P.art],P));
       ui.notifications.info('Das Sammelpaket ist geladen.');frageAlles().catch(e=>{console.error(ID,e);ui.notifications.error(e.message)});return;
@@ -98,10 +111,10 @@ class Karte extends ApplicationV2{
     catch(e){console.error(ID,e);if(game.user.isGM)ui.notifications.warn('Texte und Bilder der Karte sind nicht mehr lesbar. Bitte lade das Paket noch einmal.');return{P:null}}
   }
   async #fuelle(i){
-    const [{P,daten},netz]=await Promise.all([this.#texte(),hole(NETZ).catch(e=>{console.warn(ID,e);return null})]);if(this.rahmen!==i)return;
+    const [{SEITE,SKRIPTE},{hole}]=await Promise.all([hol('./karte/seite.js'),hol('./vorrat.js')]), [{P,daten},netz]=await Promise.all([this.#texte(),hole(NETZ).catch(e=>{console.warn(ID,e);return null})]);if(this.rahmen!==i)return;
     // Was der Browser schon hat, kommt als Text hinein. Fehlt es, lädt die Seite die Datei wie jede andere.
     const vorrat={[NETZ]:netz}, skript=f=>vorrat[f]?`<script>{const s=document.createElement('script');s.textContent=BRUECKE.vorrat['${f}'];BRUECKE.vorrat={};document.currentScript.after(s)}<\/script>`:`<script src="${ORT}karte/${f}"><\/script>`;
-    this.bruecke={spiel:!game.user.isGM,vor:`${game.world.id}.`,use:async n=>n==='db'?speicher:null,paket:P?.stand??null,start:this.stand,daten,vorrat,hole,lade,figuren:FIGUREN.fuerKarte,szenen:game.user.isGM?SZENEN.fuerKarte:null,runde:RUNDE.fuerKarte,teile:o=>POST.teileOrt(o),kopf:k=>{COMMLINK.kopf(k);HEIM.bald();POST.bald()},
+    this.bruecke={spiel:!game.user.isGM,vor:`${game.world.id}.`,use:async n=>n==='db'?speicher:null,paket:P?.stand??null,start:this.stand,daten,vorrat,hole,lade,figuren:FIGUREN.fuerKarte,szenen:game.user.isGM?SZENEN.fuerKarte:null,runde:RUNDE.fuerKarte,teile:o=>POST.teileOrt(o),kopf:k=>{COMMLINK.kopf(k);HEIM?.bald();POST.bald()},
       verdeckt:()=>{const a=this.element?.dataset.app;return!!this.minimized||!!a&&a!=='karte'}};
     i.sbBruecke=this.bruecke;
     i.sbBilder=new Proxy({},{get:(_,f)=>typeof f==='string'&&P?adresse(P.dateien[f.includes('/')?f:'bilder/'+f]??''):undefined});
@@ -140,7 +153,7 @@ async function oeffnen(){
   const da=offen();if(da){if(da.minimized)await da.maximize();da.bringToFront?.();return da}
   if(!game.user.isGM&&!game.settings.get(ID,'spieler')){ui.notifications.info('Die Spielleitung hat die Karte von Berlin noch nicht freigegeben.');return null}
   const w=Math.round(Math.min(1500,innerWidth*.78)),h=Math.round(Math.min(1000,innerHeight*.86));
-  return oeffnet=new Karte({position:{width:w,height:h}}).render({force:true}).finally(()=>{oeffnet=null});
+  return oeffnet=apps().then(()=>new Karte({position:{width:w,height:h}}).render({force:true})).finally(()=>{oeffnet=null});
 }
 // Holt die Karte nach vorn und zeigt darauf einen Ort
 async function zeigeOrt(ort){
@@ -193,13 +206,13 @@ async function frageBilder(){
 // Nach dem Laden des Figurenpakets: ein Klick legt die Akteure an, die es in dieser Welt noch nicht gibt
 const ORTE_AKTEURE='Passanten kommen in den Ordner „Schatten-Berlin Passanten“, Gegner in „Schatten-Berlin Gegner“.', AUSRUESTUNG=o=>o?`<p>${o===1?'Eine Figur, die du schon hast, bekommt':o+' Figuren, die du schon hast, bekommen'} außerdem ihre Ausrüstung aus dem Buch. Deine Änderungen daran bleiben.</p>`:'';
 async function frageAkteure(){
-  const n=(await AKTEURE.fehlen()).length, o=await AKTEURE.offen();if(!n&&!o){ui.notifications.info('Alle Figuren aus dem Paket gibt es in dieser Welt schon.');return}
+  await figurenpaket();  const n=(await AKTEURE.fehlen()).length, o=await AKTEURE.offen();if(!n&&!o){ui.notifications.info('Alle Figuren aus dem Paket gibt es in dieser Welt schon.');return}
   if(!n)return frage('sb-akteure',`<p>${o===1?'Für eine Figur':'Für '+o+' Figuren'} in dieser Welt bringt das Paket Ausrüstung aus dem Buch mit. Soll sie ergänzt werden?</p><p>Was du an den Figuren geändert hast, bleibt.</p>`,'Ergänzen','Später',alleAkteure,()=>{});
   await frage('sb-akteure',`<p>${n===1?'Eine Figur aus dem Paket fehlt':n+' Figuren aus dem Paket fehlen'} noch in dieser Welt. ${n===1?'Soll sie':'Sollen sie alle'} jetzt als Akteur angelegt werden, mit Bild und Werten?</p>${AUSRUESTUNG(o)}<p>${ORTE_AKTEURE} Auf den Karten stehen sie noch nicht, und Spieler sehen sie dort nicht.</p>`,n===1?'Anlegen':'Alle anlegen','Später',alleAkteure,()=>{});
 }
 // Nach einem Sammelpaket: eine Frage für alles, was es in dieser Welt noch nicht gibt
 async function frageAlles(){
-  const V14=game.release.generation>=14, bereit=!!paket(), b=bereit?(await SZENEN.neueBilder()).length:0, a=(await AKTEURE.fehlen()).length, o=await AKTEURE.offen(), texte=()=>V14&&bereit?frageTexte().catch(e=>console.error(ID,e)):null;
+  await figurenpaket();  const V14=game.release.generation>=14, bereit=!!paket(), b=bereit?(await SZENEN.neueBilder()).length:0, a=(await AKTEURE.fehlen()).length, o=await AKTEURE.offen(), texte=()=>V14&&bereit?frageTexte().catch(e=>console.error(ID,e)):null;
   if(!bereit)ui.notifications.warn('Für die Karten fehlt noch das Paket mit Texten und Bildern. Lade es in der Karte, danach stehen sie an ihren Orten bereit.',{permanent:true});
   else if(!V14)ui.notifications.warn('Die spielbaren Karten brauchen Foundry 14.');
   else{await hinweisKarten();await hinweisVorlagen()}
@@ -212,7 +225,7 @@ async function frageAlles(){
 async function alleAkteure(){
   if(!game.user.isGM){ui.notifications.warn('Akteure aus dem Paket kann nur die Spielleitung anlegen.');return 0}
   try{
-    if(!AKTEURE.geladen()){ui.notifications.warn('Das Figurenpaket fehlt noch. Bitte lade es zuerst in der Karte.');return 0}
+    await figurenpaket();if(!AKTEURE.geladen()){ui.notifications.warn('Das Figurenpaket fehlt noch. Bitte lade es zuerst in der Karte.');return 0}
     const o=await AKTEURE.ausruesten(), n=await AKTEURE.anlegen();
     if(n||!o)ui.notifications.info(!n?'Alle Figuren aus dem Paket gibt es in dieser Welt schon.':n===1?'Ein Akteur ist angelegt.':`${n} Akteure sind angelegt. ${ORTE_AKTEURE}`);
     if(o)ui.notifications.info(o===1?'Eine Figur hat ihre Ausrüstung bekommen.':`${o} Figuren haben ihre Ausrüstung bekommen.`);
@@ -229,7 +242,8 @@ async function makro(f){
 
 /* ---------- Anmeldung bei Foundry ---------- */
 Hooks.once('init',()=>{
-  COMMLINK.anmelden();ANSICHTEN.anmelden();POST.anmelden();EMPFANG.anmelden();HEIM.anmelden();EMPFANG.hoere(()=>{POST.bald();COMMLINK.kleide();HEIM.bald()});
+  COMMLINK.anmelden();ANSICHTEN.anmelden();POST.anmelden();EMPFANG.anmelden();EMPFANG.hoere(()=>{POST.bald();COMMLINK.kleide();HEIM?.bald()});
+  game.settings.register(ID,'app',{scope:'client',config:false,type:String,default:'start'}); // zuletzt benutzte App, für heim.js
   game.settings.register(ID,'spieler',{name:'Spieler dürfen die Karte öffnen',hint:'Spieler sehen nie die Geheimnisse, deine Notizen in der Leitung oder die Grundrisse.',scope:'world',config:true,type:Boolean,default:true,onChange:an=>{if(!an&&!game.user.isGM)offen()?.close()}});
   game.settings.register(ID,'datum',{scope:'world',config:false,type:String,default:'2080-12-24',onChange:()=>{melde();offen()?.kopfOhneKarte()}});
   game.settings.register(ID,'notizen',{scope:'world',config:false,type:Object,default:{},onChange:melde});
@@ -252,7 +266,7 @@ Hooks.once('init',()=>{
 // Der Knopf steht bei den Token-Werkzeugen, die auch Spieler sehen
 Hooks.on('getSceneControlButtons',c=>{
   const T=c.tokens?.tools;if(T)T.schattenBerlin={name:'schattenBerlin',title:'Schatten-Berlin öffnen',icon:'fa-solid fa-city',order:Object.keys(T).length,button:true,visible:true,onChange:()=>{knopf()}};
-  if(T&&game.user?.isGM)T.schattenBerlinBeleben={name:'schattenBerlinBeleben',title:'Karte beleben: Gäste und Passanten verteilen oder wegräumen',icon:'fa-solid fa-people-group',order:Object.keys(T).length,button:true,visible:true,onChange:()=>{BELEBEN()}};
+  if(T&&game.user?.isGM)T.schattenBerlinBeleben={name:'schattenBerlinBeleben',title:'Karte beleben: Gäste und Passanten verteilen oder wegräumen',icon:'fa-solid fa-people-group',order:Object.keys(T).length,button:true,visible:true,onChange:()=>{belebe()}};
   if(T&&game.user?.isGM)T.schattenBerlinAnsichten={name:'schattenBerlinAnsichten',title:'Astral und Matrix: Ansichten aufdecken und einstellen',icon:'fa-solid fa-hat-wizard',order:Object.keys(T).length,button:true,visible:true,onChange:()=>{ANSICHTEN.oeffnen()}};
   if(T&&game.user?.isGM)MITSICHT.knopf(T);
 });
@@ -275,4 +289,5 @@ Hooks.on('renderActorDirectory',(app,el)=>{
     li.draggable=true;li.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',JSON.stringify({type:'Actor',uuid:a.uuid})));
   }
 });
-Hooks.once('ready',()=>{try{EMPFANG.start()}catch(e){console.error(ID,e)}POST.start();KARTEN.LAGER.start().then(()=>SZENEN.melde()).catch(e=>console.error(ID,e));const m=game.modules.get(ID);if(m)m.api={oeffnen,grundrisse,karten:alleKarten,akteure:alleAkteure,licht:()=>KARTEN.einstellen(),verstauen:()=>makro(()=>KARTEN.LAGER.raeume(true)),beleben:BELEBEN,ansicht:ANSICHTEN.schalte,gemeinsam:MITSICHT.schalte}});
+// Acht Sekunden später, wenn der Browser nichts zu tun hat, liegt das Fenster schon bereit
+Hooks.once('ready',()=>{try{EMPFANG.start()}catch(e){console.error(ID,e)}POST.start();setTimeout(()=>(globalThis.requestIdleCallback??setTimeout)(()=>{for(const f of['./heim.js','./emojis.js'])hol(f).catch(()=>{})}),8000);KARTEN.LAGER.start().then(()=>SZENEN.melde()).catch(e=>console.error(ID,e));const m=game.modules.get(ID);if(m)m.api={oeffnen,grundrisse,karten:alleKarten,akteure:alleAkteure,licht:()=>KARTEN.einstellen(),verstauen:()=>makro(()=>KARTEN.LAGER.raeume(true)),beleben:belebe,ansicht:ANSICHTEN.schalte,gemeinsam:MITSICHT.schalte}});

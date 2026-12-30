@@ -156,7 +156,6 @@ export function heim(ID,{COMMLINK,EMPFANG,POST,runde,figuren,karte,ladeKarte,gel
   }
   const haenge=I=>{if(B&&I){I.prepend(B.E);I.append(B.nav)}};
   function anmelden(){
-    game.settings.register(ID,'app',{scope:'client',config:false,type:String,default:'start'}); // zuletzt benutzte App
     for(const h of['updateUser','updateActor','createItem','updateItem','deleteItem'])Hooks.on(h,bald);Hooks.on('clientSettingChanged',k=>{if(String(k).startsWith(ID+'.'))bald()});
   }
   return{anmelden,baue:sicher(baue),haenge,zeige:sicher(zeige),bald,fort(){B=null;alt='';weg=[]}};

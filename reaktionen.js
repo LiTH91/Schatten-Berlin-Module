@@ -1,9 +1,12 @@
 // Emoji-Reaktionen auf Nachrichten. Jeder schreibt sie an den eigenen Benutzer: reakt.<Nachricht>.<wer>={e:Kennung aus emojis.js,z:Zeit}
 //   wer: u-<Benutzer>, in Gruppen beim GM der NSC, als der er spricht, in privaten Verläufen beim GM g.
 // Sie sind keine Nachrichten: kein Ton, keine Meldung, kein Zähler, und der Verlauf rückt in der Liste nicht nach oben.
-import{EMOJIS,GRUPPEN}from'./emojis.js';
+import{hol,da}from'./spaeter.js';
 import{proLauf}from'./lauf.js';
 const FACE='<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="16"/><path d="M14 26c2 4 5 6 8 6s6-2 8-6M16 17v2M28 17v2"/></svg>';
+
+// Welche Kennungen es gibt. Die Bilder dazu (emojis.js) kommen erst mit dem Fenster.
+const KENNT=new Set('daumen runter lachen herz staunen wut schaedel frage grinsen zwinkern cool spoettisch verlegen weinen schreck gruebeln augenrollen schlafen uebel clown johnson drache funkstille ghul baer augen okay faust sieg winken bitte stark handschlag ja nein moment unterwegs auto uhr geld wuerfel cyberdeck drohne pistole messer bombe pille btl feuer bier kaffee drek karoshi'.split(' '));
 
 export function reaktionen(ID,{el,knopf,zeit,gm,flagge,netz,stumm,warn,klage,geaendert}){
   let offen='', mehr=false, ziel='', taste='', frisch=false;const VIELE=500; // so viele bleiben je Benutzer gespeichert, die ältesten fallen weg
@@ -14,7 +17,7 @@ export function reaktionen(ID,{el,knopf,zeit,gm,flagge,netz,stumm,warn,klage,gea
   const nachNachricht=proLauf(()=>{const A=new Map();for(const u of game.users)for(const[k,W]of Object.entries(flagge(u,'reakt')))for(const[wer,r]of Object.entries(W??{})){if(!A.has(k))A.set(k,[]);A.get(k).push([u,wer,r])}return A});
   function lies(m,werIst){
     const M=new Map(), R=nachNachricht().get(schluessel(m));if(!R)return M;const J=new Map();for(const[u,wer,r]of R){
-      if(!Object.hasOwn(EMOJIS,r?.e)||(wer==='g'||wer.startsWith('n-'))!==u.isGM||!u.isGM&&wer!=='u-'+u.id||u!==game.user&&stumm(game.user,+r.z||0))continue;
+      if(!KENNT.has(r?.e)||(wer==='g'||wer.startsWith('n-'))!==u.isGM||!u.isGM&&wer!=='u-'+u.id||u!==game.user&&stumm(game.user,+r.z||0))continue;
       const n=werIst(wer,u,m);if(n&&!(J.get(wer)?.z>=(+r.z||0)))J.set(wer,{e:r.e,z:+r.z||0,n,fremd:u!==game.user});
     }
     for(const[wer,{e,z,n,fremd}]of[...J].sort((a,b)=>a[1].z-b[1].z)){if(!M.has(e))M.set(e,[]);M.get(e).push({wer,n,z,fremd})}return M;
@@ -27,11 +30,13 @@ export function reaktionen(ID,{el,knopf,zeit,gm,flagge,netz,stumm,warn,klage,gea
     geaendert();
   }
   // Die Bilder stammen aus dem Modul, nie aus gespeicherten Daten
-  function bild(d,k){const x=el(d,'span','sb-emo');x.innerHTML=EMOJIS[k][1];x.setAttribute('aria-hidden','true');return x}
+  function bild(d,k){const x=el(d,'span','sb-emo');x.innerHTML=da('./emojis.js').EMOJIS[k][1];x.setAttribute('aria-hidden','true');return x}
   const stand=(Z,werIst)=>[offen,mehr,Z.map(m=>[...lies(m,werIst)].map(([e,W])=>[e,W.map(w=>[w.wer,w.n])]))];
   // davor: was vor dem Reagieren zu speichern ist, etwa dass ein Kommcode stimmt
   // Hängt Knopf und Reaktionen an eine Nachricht. ich: Kennung, unter der man hier reagiert; null: nur lesen
+  let geklagt=false;const holeBilder=()=>hol('./emojis.js').then(()=>geaendert(),e=>{if(!geklagt){geklagt=true;klage(e)}});
   function male(d,p,m,ich,werIst,davor){
+    if(!da('./emojis.js')){holeBilder();return[]}const{EMOJIS,GRUPPEN}=da('./emojis.js');
     const L=lies(m,werIst), k=schluessel(m), R=el(d,'span','sb-reakt');
     for(const[e,W]of L){W.sort((a,b)=>(b.wer===ich)-(a.wer===ich));const mein=W.some(w=>w.wer===ich), b=knopf(d,'sb-rk','',()=>ich===null||setze(m,ich,e,davor).catch(klage)), N=W.map(w=>w.wer===ich?'Du':w.n).join(', ')+(W.every(w=>w.z<(m.e??0))?' (vor der Bearbeitung)':'');b.classList.toggle('sb-vorher',W.every(w=>w.z<(m.e??0)));b.append(bild(d,e),...W.length>1?[String(W.length)]:[]);b.title=N;b.setAttribute('aria-label',`${EMOJIS[e][0]}: ${N}`);b.setAttribute('aria-pressed',String(mein));b.disabled=ich===null;R.append(b)}
     if(L.size)p.append(R);if(ich===null)return[];

@@ -1,7 +1,10 @@
 // Astral- und Matrixansicht für Karten. Jeder schaltet nur bei sich um, die Szene selbst bleibt unverändert.
 // Der GM legt je Figur fest, wer was kann, und deckt je Karte auf. Vorher ist der Knopf gesperrt.
 // Szenenflagge `ansicht`: {astral, matrix: aufgedeckt, geraete: [[Ebene, x, y, Art], …], zeichen: [{id, art, ebene, x, y, b?, h?, offen}, …]}. Tokenflagge `sicht`: {aura, cyber, matrix}.
-import {boden,aura,persona,zeichen,AUREN,ZEICHEN,PERSONAS,FARBE,FIGUR,FELD} from './ansichtbild.js';
+import {hol} from './spaeter.js';
+// Das Zeichnen kommt erst, wenn jemand eine Ansicht einschaltet oder der GM das Fenster dazu öffnet
+let boden,aura,persona,zeichen,AUREN,ZEICHEN,PERSONAS,FARBE,FELD;
+const zeichner=async()=>{({boden,aura,persona,zeichen,AUREN,ZEICHEN,PERSONAS,FARBE,FELD}=await hol('./ansichtbild.js'))};
 
 const NAME={normal:'Normal',astral:'Astral',matrix:'Matrix'}, ZEICHENSATZ={normal:'fa-eye',astral:'fa-hat-wizard',matrix:'fa-network-wired'}, ARTEN=['astral','matrix'];
 const MATRIX={an:'Persona',leise:'Schleichfahrt, unentdeckt',entdeckt:'Schleichfahrt, entdeckt',aus:'Kein Signal',drohne:'Drohne oder Gerät'};
@@ -19,7 +22,7 @@ export function ansichten(ID,{karten,gewechselt}){
   const lade=src=>new Promise(ja=>{if(!src||/\.(webm|mp4|m4v|ogv)(\?|$)/i.test(src))return ja(null);const i=new Image;i.crossOrigin='anonymous';i.onload=()=>ja(i);i.onerror=()=>ja(null);i.src=src});
   const quelle=()=>canvas.level?.background?.src??canvas.scene.background?.src??null;
   async function grund(art){
-    const s=canvas.scene, e=ebene(), k=`${s.id} ${e} ${art}`;if(lebt(boeden.get(k)))return boeden.get(k);
+    await zeichner();    const s=canvas.scene, e=ebene(), k=`${s.id} ${e} ${art}`;if(lebt(boeden.get(k)))return boeden.get(k);
     const d=canvas.dimensions, X=d.sceneX??0, Y=d.sceneY??0, r=canvas.grid?.size??s.grid.size, waende=[], glas=[], tueren=[], dinge=[], bild=await lade(quelle());
     for(const w of s.walls){
       if(!gilt(w.levels,e))continue;const [a,b,c,f]=w.c, c0=[a-X,b-Y,c-X,f-Y];
@@ -185,6 +188,6 @@ export function ansichten(ID,{karten,gewechselt}){
   Hooks.on('updateUser',sicher((u,d)=>{if('character' in (d??{}))pruefe()}));
   return{
     anmelden:()=>game.settings.register(ID,'sicht',{scope:'world',config:false,type:Object,default:{},onChange:sicher(pruefe)}), // Figur oder Benutzer → {astral, matrix}
-    jetzt:()=>jetzt, schalte, async oeffnen(){if(!gm())return meldung('Das Fenster gehört der Spielleitung.','warn');const da=tafel();if(da)return da.close();return new(klasse())().render({force:true})}
+    jetzt:()=>jetzt, schalte, async oeffnen(){if(!gm())return meldung('Das Fenster gehört der Spielleitung.','warn');const da=tafel();if(da)return da.close();try{await zeichner()}catch(e){return meldung(e.message,'error')}return new(klasse())().render({force:true})}
   };
 }
