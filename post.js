@@ -16,7 +16,7 @@ const TEXT=1000, NAME=60, MAX=150, KLINGELN=25000, ALT=60000, LANGE=12*3600e3, E
 const kennung=n=>'k'+[...n.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()].map(c=>/[a-z0-9]/.test(c)?c:'_'+c.codePointAt(0).toString(36)+'_').join('');
 const RISS={abgerissen:'Die Verbindung ist abgerissen'}, SYS={ein:{...RISS,verpasst:'Verpasster Anruf',abgelehnt:'Anruf abgelehnt',beendet:'Anruf beendet'},aus:{...RISS,verpasst:'Anruf fehlgeschlagen',abgelehnt:'Anruf fehlgeschlagen',beendet:'Anruf beendet'}};
 
-export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung,karte,position,decke,eigene}){
+export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung,karte,ladeKarte,position,decke,eigene}){
   const gm=()=>game.user.isGM, zufall=()=>foundry.utils.randomID(8);
   const name=u=>figur(u)?.name??u.name, bildFigur=u=>u?figur(u)?.img:undefined, spieler=()=>game.users.filter(u=>!u.isGM);
   const bild=p=>{try{const u=p?new URL(p,document.baseURI):null;return u&&/^https?:$/.test(u.protocol)?u.href:''}catch{return''}};
@@ -26,7 +26,7 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung,karte,position,de
   const kachel=(d,n,b)=>{const k=el(d,'span','sb-kachel',[...(n||'?').trim()][0]?.toUpperCase()??'?'), u=bild(b);k.setAttribute('aria-hidden','true');if(u){const i=el(d,'img');i.alt='';i.addEventListener('error',()=>i.remove());i.src=u;k.append(i)}return k};
   const klage=e=>sageFehler(ID,e);
 
-  const ORT=standort(ID,{el,knopf,karte,eigene,gehe,oeffne:id=>waehle(id),leitung,decke,ich:()=>position(),name:()=>name(game.user),faden:()=>wahl,klage,geaendert:()=>{if(B){B.stand='';male()}}});
+  const ORT=standort(ID,{el,knopf,karte,ladeKarte,eigene,gehe,oeffne:id=>waehle(id),leitung,decke,ich:()=>position(),name:()=>name(game.user),faden:()=>wahl,klage,geaendert:()=>{if(B){B.stand='';male()}}});
   /* ---------- Lesen ---------- */
   const flagge=(u,k)=>u.getFlag(ID,k)??{};
   const stumm=(u,z)=>!u.isGM&&!netz(u).da&&z>(+u.getFlag(ID,'da')||0);

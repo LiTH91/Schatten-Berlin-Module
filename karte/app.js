@@ -653,5 +653,5 @@ if(BRUECKE){if(BRUECKE.start&&!BRUECKE.start.zu)falten(false);BRUECKE.stand=()=>
 let breit=0;new ResizeObserver(()=>{const m=mass();if(m.w<10||(m.w===breit&&!sicht))return;const voll=sicht.w>=GEO.w*.98||sicht.h>=GEO.h*.98;breit=m.w;voll?setzSicht(GEO.w/2,GEO.h/2,99):setzSicht(sicht.cx,sicht.cy,sicht.z)}).observe($('karte'));
 document.fonts?.ready.then(beschriften);
 // Erst steht die Karte, dann geht das Licht an. Danach wechseln alle paar Sekunden ein paar Fenster.
-setTimeout(async()=>{await LICHT.bau(GEO,BEZIRKE);leuchte();if(!ruhig.matches)setInterval(()=>{if(document.hidden||flug||druckt)return;if(minuten++%2)leuchte();zugfaehrt()},3000)},30);
+setTimeout(async()=>{await LICHT.bau(GEO,BEZIRKE);leuchte();if(!ruhig.matches)setInterval(()=>{if(document.hidden||flug||druckt||BRUECKE?.verdeckt?.())return;if(minuten++%2)leuchte();zugfaehrt()},3000)},30);
 }

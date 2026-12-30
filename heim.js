@@ -7,9 +7,11 @@ const PFEIL='M27 8L13 22l14 14', HAUS='M6 21L22 7l16 14M11 18v19h22V18M18 37V26h
 const KARTE={x:104,y:133,k:1.6129}; // Ausschnitt von bilder/stadt.webp: linke obere Ecke in Karteneinheiten, Pixel je Einheit (stadtbild.js)
 const APPS=['karte','post','notizen','kontakte','geraet'], TEXT=4000;
 
-export function heim(ID,{COMMLINK,EMPFANG,POST,runde,figuren,karte,geladen}){
+export function heim(ID,{COMMLINK,EMPFANG,POST,runde,figuren,karte,ladeKarte,geladen}){
   const{el,knopf,kachel,name,spieler}=POST.teile, gm=()=>game.user.isGM, titel=k=>({karte:'Karte',post:'Nachrichten',notizen:'Notizen',kontakte:'Kontakte',geraet:gm()?'Empfang':'Gerät'})[k];
   const klage=e=>sageFehler(ID,e);
+  // Holt die Karte nach vorn und tut dort etwas, sobald sie da ist. Wer inzwischen woanders ist, wird nicht zurückgeholt.
+  const aufKarte=f=>{zeige('karte');ladeKarte().then(K=>{if(K&&jetzt==='karte')f(K)},()=>{}).catch(klage)}; // dass die Karte nicht lädt, hat zeige() schon gemeldet
   let weg=[]; // zuletzt benutzte Apps, für „Zurück“
   let B=null, jetzt='karte', alt='', wartet=false, filter='alle', suche='', E={t:'',id:null,ich:false}; // E: die Notiz, an der gerade geschrieben wird, übersteht das Schließen
   const kurzTag=d=>/^\d{4}-\d\d-\d\d$/.test(d)?d.split('-').reverse().join('.'):'';
@@ -40,7 +42,7 @@ export function heim(ID,{COMMLINK,EMPFANG,POST,runde,figuren,karte,geladen}){
     const kasten=(k,h,X,tu,bild=k)=>{const b=knopf(d,'sb-kasten','',tu);b.dataset.k=k;b.append(el(d,'b','',h),...X.map(x=>{if(!Array.isArray(x))return el(d,'span','',x);const z=el(d,'span',x[2]?'sb-frisch':'');z.append(el(d,'i','',x[0]),el(d,'u','',': '),el(d,'q','',x[1]));return z}));if(ui)b.prepend(bildchen(bild));neu.append(b);return b};
     const pk=kasten('post',offen?offen===1?'1 neue Nachricht':`${offen} neue Nachrichten`:'Letzte Nachrichten',!offenbar()&&n.length?['Zum Lesen „Nachrichten“ öffnen.']:n.length?n.map(n=>[n.n,(n.ich&&!gm()?'Du: ':'')+n.t,n.neu]):['Noch keine. Hier meldet sich zum Beispiel dein Schmidt.'],()=>{if(n[0])POST.waehle(n[0].id);zeige('post')});if(offen){pk.classList.add('sb-frisch');if(ui)pk.append(el(d,'span','sb-zahl',offen>99?'99+':offen))}
     kasten('notizen','Letzte Notizen',z.length?z.map(z=>z.t.replace(/\s+/g,' ')):['Noch keine. Schreib auf, was ihr euch merken wollt.'],()=>zeige('notizen'));
-    const f=eigene(a), G=gruppe(), hin=f=>()=>{zeige('karte');try{karte()?.flieg(f.x,f.y,.2)}catch(e){klage(e)}};
+    const f=eigene(a), G=gruppe(), hin=f=>()=>aufKarte(K=>K.flieg(f.x,f.y,.2));
     const ok=!gm()?kasten('ort','Standort',f?[ortVon(f),l.r>=KEINS?l.da?'Kaum Signal':'Kein Signal':l.r?`Rauschen ${l.r}, Gerätestufe ${l.s}`:'Voller Empfang',EMPFANG.regel()==='zier'?'Nur Anzeige, ohne Abzug':!l.da||l.r>=KEINS?'Matrixproben nur per Kabel':l.r?`Matrixproben: ${l.r} Würfel weniger`:'Matrixproben ohne Abzug']:[!a?'Dir ist noch kein Charakter zugewiesen. Das stellt die Spielleitung in Foundry ein.':'Deine Figur steht noch nicht auf der Karte. Setz sie an einen Ort, dann siehst du hier Gegend und Empfang.'],f?hin(f):()=>zeige('karte'),'karte'):ui?kasten('ort','Karte',['Ganz Berlin','In „Leitung“ auch mit Geheimnissen'],()=>zeige('karte'),'karte'):null;
     if(ok&&!f)ok.classList.add('sb-ortlos');if(ok&&f&&ui==='erika_elite'){const h=kachel(d,g.wer,a.img);h.classList.add('sb-hier');ok.append(h)}
     kasten('runde','Team',G.length?[...G.slice(0,G.length>4?3:4).map(g=>[g.n,g.ort]),...G.length>4?[`und ${G.length-3} weitere`]:[]]:['Noch niemand sonst da'],()=>zeige('kontakte'),'kontakte');
@@ -60,7 +62,7 @@ export function heim(ID,{COMMLINK,EMPFANG,POST,runde,figuren,karte,geladen}){
     return L.slice(0,200).map(z=>{
       const n=el(d,'article','sb-notiz'), f=el(d,'footer'), o=woZu(z);if(/^#[0-9a-f]{6}$/i.test(z.farbe))n.style.setProperty('--f',z.farbe);n.append(el(d,'p','',z.t));
       f.append(el(d,'span','',[z.mein&&!gm()?'Du':z.name,kurzTag(z.d),z.ich?'nur für dich':''].filter(Boolean).join(', ')));
-      if(o)f.append(knopf(d,'sb-mini',o==='Stecknadel'?'Auf der Karte zeigen':`${o} auf der Karte`,()=>{zeige('karte');try{karte()?.zeigNotiz(z)}catch(e){klage(e)}}));
+      if(o)f.append(knopf(d,'sb-mini',o==='Stecknadel'?'Auf der Karte zeigen':`${o} auf der Karte`,()=>aufKarte(K=>K.zeigNotiz(z))));
       if(z.mein)f.append(knopf(d,'sb-mini','Bearbeiten',()=>{E={t:z.t,id:z.id,ich:z.ich};schreibfeld();B.feld.focus()}));
       if(z.weg){const b=knopf(d,'sb-mini','Löschen',()=>zweimal(b,()=>runde.wirfWeg(z.von,z.id).catch(klage)));f.append(b)}
       n.append(f);return n});
@@ -75,6 +77,7 @@ export function heim(ID,{COMMLINK,EMPFANG,POST,runde,figuren,karte,geladen}){
     catch(e){klage(e)}finally{b.geht=false}
   }
   function notizSeite(d){
+    if(!karte()&&notizen().some(z=>z.o&&z.o!=='frei'))ladeKarte().then(()=>bald(),klage); // die Namen der Orte kennt nur die Karte
     const kopf=el(d,'div','sb-filter');for(const[k,t]of[['alle','Alle'],['runde','Team'],['ich','Nur für mich']]){const b=knopf(d,'',t,()=>{filter=k;for(const x of kopf.querySelectorAll('button'))x.setAttribute('aria-pressed',String(x===b));liste()});b.setAttribute('aria-pressed',String(filter===k));kopf.append(b)}
     const s=el(d,'input');s.type='search';s.placeholder='Suchen';s.setAttribute('aria-label','Notizen durchsuchen');s.value=suche;s.addEventListener('input',()=>{suche=s.value;liste()});kopf.append(s);
     const F=B.form=el(d,'form','sb-notizform');B.feld=el(d,'textarea');B.feld.rows=3;B.feld.maxLength=TEXT;B.feld.placeholder='Neue Notiz';B.feld.setAttribute('aria-label','Notiz');B.feld.addEventListener('input',()=>{E.t=B.feld.value});
@@ -142,14 +145,14 @@ export function heim(ID,{COMMLINK,EMPFANG,POST,runde,figuren,karte,geladen}){
   function zeige(k,rueck){
     if(!B)return;if(k!=='start'&&!APPS.includes(k))k='start';if(!rueck&&k!==jetzt&&B.da){weg.push(jetzt);if(weg.length>20)weg.shift()}B.da=true;if(k!=='karte')karte()?.waehleAb?.();jetzt=k;const d=B.E.ownerDocument, vorher=d.activeElement;
     B.zurueck.disabled=!weg.length&&k==='start';for(const b of B.nav.querySelectorAll('[data-nav]'))b.setAttribute('aria-pressed',String(b.dataset.nav===k));
-    B.E.hidden=k==='karte'||k==='post';B.E.dataset.app=k;B.wurzel.dataset.app=k;POST.schalte(k==='post');malen(true);
+    B.E.hidden=k==='karte'||k==='post';B.E.dataset.app=k;B.wurzel.dataset.app=k;if(k==='karte'&&!karte()){B.app.laden().catch(klage);if(rueck!=='neu')COMMLINK.schalteEin(B.wurzel.querySelector('.window-content'),B.app)}POST.schalte(k==='post');malen(true);
     if(vorher&&vorher!==d.body&&(!vorher.isConnected||B.wurzel.contains(vorher)&&(!vorher.offsetParent||vorher.disabled)))([...B.wurzel.querySelectorAll('.sb-rueck')].find(e=>k==='post'&&e.offsetParent)??B.nav.querySelector(`[data-nav=${k}]`))?.focus({preventScroll:true}); // die benutzte Taste ist weg, die Tastatur macht in der Leiste weiter
     if(B.gemerkt!==k)game.settings.set(ID,'app',B.gemerkt=k);
   }
   function baue(app){
     const L=app.element?.querySelector('.sb-leiste');if(!L)return;const d=L.ownerDocument, H=el(d,'div','sb-heim');H.hidden=true;B={app,E:H,wurzel:app.element};
     L.querySelector('.sb-start-knopf').addEventListener('click',()=>{if(!app.minimized)zeige('start')});B.nav=leiste(d);haenge(app.element.querySelector('.window-content'));
-    const zuletzt=B.gemerkt=game.settings.get(ID,'app');zeige(gm()&&!geladen()?'karte':gm()&&zuletzt==='post'?'start':zuletzt); // ohne Paket zeigt die Karte dem GM, wie er es lädt
+    const zuletzt=B.gemerkt=game.settings.get(ID,'app');zeige(gm()&&!geladen()?'karte':gm()&&zuletzt==='post'?'start':zuletzt,'neu'); // ohne Paket zeigt die Karte dem GM, wie er es lädt
   }
   const haenge=I=>{if(B&&I){I.prepend(B.E);I.append(B.nav)}};
   function anmelden(){

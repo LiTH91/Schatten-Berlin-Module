@@ -6,7 +6,7 @@ const BILD={x:104,y:133,k:1.6129,w:1600,h:1100}; // Ausschnitt von bilder/stadt.
 const NADEL='<svg viewBox="0 0 44 44" aria-hidden="true"><path d="M22 4a13 13 0 0 0-13 13c0 9 13 23 13 23s13-14 13-23A13 13 0 0 0 22 4zM22 22a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg>';
 const norm=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss');
 
-export function standort(ID,{el,knopf,karte,eigene,ich,gehe,oeffne,name,leitung,decke,faden,klage,geaendert}){
+export function standort(ID,{el,knopf,karte,ladeKarte,eigene,ich,gehe,oeffne,name,leitung,decke,faden,klage,geaendert}){
   // Je Verlauf ein Entwurf {mit,auf,suche}. reise: Verlauf, in dem ein auf der Karte geteilter Ort gerade liegt. Er zieht mit, bis er in einem anderen landet oder raus ist.
   const E=new Map(), jetzt=(k=faden())=>{if(!E.has(k))E.set(k,{mit:null,auf:false,suche:''});return E.get(k)};let reise=null;
   const rund=v=>Math.round(v*100)/100, gegend=(x,y)=>{const g=stelle(x,y);return BEZIRKE[g.bez]?.[0]??'außerhalb der Stadt'};
@@ -32,9 +32,8 @@ export function standort(ID,{el,knopf,karte,eigene,ich,gehe,oeffne,name,leitung,
     if(!l.b){const n=el(d,'span','sb-onadel');n.innerHTML=NADEL;b.append(n)}return b;
   }
   const namen=(d,l)=>{const t=el(d,'span','sb-otext');t.append(el(d,'b','',l.n),el(d,'small','',l.s));return t};
-  // Gleich nach dem Öffnen lädt die Karte noch
   async function zeige(l){
-    gehe('karte');let K;for(let i=0;i<100&&!(K=karte())?.ping;i++)await new Promise(r=>setTimeout(r,100));if(!K?.ping)return;
+    gehe('karte');const K=await ladeKarte().catch(()=>null);if(!K?.ping)return;
     const B=l.b&&['bezirk/','zone/'].map(a=>a+l.b).find(k=>K.gibt(k));if(B)return K.geh(B);
     if(l.o&&K.gibt('ort/'+l.o))K.geh('ort/'+l.o);else K.flieg(l.x,l.y,.14);K.ping(l);
   }
@@ -51,12 +50,14 @@ export function standort(ID,{el,knopf,karte,eigene,ich,gehe,oeffne,name,leitung,
     const Z=jetzt(), k=faden(), W=el(d,'div','sb-ortwahl'), p=ich(), oben=el(d,'div','sb-ortweg'), L=el(d,'div','sb-ortliste'), i=el(d,'input');
     const gross=(t,s,tu)=>{const b=knopf(d,'','',tu);b.append(el(d,'b','',t),el(d,'small','',s));return b};
     if(p&&!game.user.isGM)oben.append(gross('Meine Position',gegend(p.x,p.y),()=>{const q=ich();if(q)nimm(ausPunkt(q,'Position von '+name(),', Momentaufnahme'),k)})); // der GM spricht als NSC, seine eigene Figur geht niemanden etwas an
-    oben.append(gross('Punkt auf der Karte','Stelle anklicken',()=>{const K=karte();if(!K?.waehleStelle)return;gehe('karte');K.waehleStelle('Klicke auf die Stelle, die du schicken willst.',q=>{gehe('post');if(q)nimm(ausPunkt(q,'Treffpunkt'),k);if(faden()!==k)oeffne(k)})}));
+    oben.append(gross('Punkt auf der Karte','Stelle anklicken',async()=>{gehe('karte');const K=await ladeKarte().catch(()=>null);if(!K?.waehleStelle)return;K.waehleStelle('Klicke auf die Stelle, die du schicken willst.',q=>{gehe('post');if(q)nimm(ausPunkt(q,'Treffpunkt'),k);if(faden()!==k)oeffne(k)})}));
     i.type='search';i.placeholder='Ort suchen';i.value=Z.suche;i.autocomplete='off';i.setAttribute('aria-label','Ort suchen');
     i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(Z.suche.trim())L.querySelector('button')?.click()}});
     W.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();const f=W.closest('form');Z.auf=false;geaendert();f?.querySelector('.sb-ortknopf')?.focus()}});
     const fuelle=()=>{const q=Z.suche, O=liste(q);L.replaceChildren(...!q.trim()&&O.length?[el(d,'small','sb-nah','In deiner Nähe')]:[],...O.map(o=>{const l=ausOrt(o), b=knopf(d,'sb-ortzeile','',()=>nimm(l,k));b.append(el(d,'b','',l.n),el(d,'small','',l.s+(l.verborgen?', für Spieler verborgen':'')));return b}),...q.trim()&&!O.length?[el(d,'small','sb-nah','Dazu gibt es keinen Ort.')]:[])};
-    i.addEventListener('input',()=>{Z.suche=i.value;fuelle()});fuelle();W.append(oben,i,L);return W;
+    i.addEventListener('input',()=>{Z.suche=i.value;fuelle()});
+    if(karte())fuelle();else{const wort=el(d,'small','sb-nah','Orte werden geladen …');L.append(wort);ladeKarte().then(fuelle,e=>{wort.textContent='Die Orte ließen sich nicht laden. Schließ die Suche und öffne sie noch einmal.';klage(e)})} // die Orte kennt nur die Karte
+    W.append(oben,i,L);return W;
   }
   function anhang(d){
     const{mit}=jetzt(), k=faden(), A=el(d,'div','sb-anhang'), weg=knopf(d,'sb-weg','×',()=>nimm(null,k));weg.title='Standort entfernen';weg.setAttribute('aria-label','Standort entfernen');const T=namen(d,mit);A.append(bildchen(d,mit,84,52),T,weg);

@@ -2,6 +2,7 @@
 // Reiner Schmuck am Fensterrahmen: nichts läuft dauernd, nichts wird gespeichert oder verschickt. Fällt hier etwas aus, bleibt das Fenster ohne Rahmen benutzbar.
 // Die Zeichen der Hersteller sind selbst gezeichnet, keine Logos aus den Büchern.
 import {proBenutzer} from './lauf.js';
+import {klage} from './klartext.js';
 const MODELLE={
   meta_link:{n:'Meta Link',h:'Meta Link',s:1,f:'#ffa04d',z:'<path d="M9 6H6a6 6 0 0 0 0 12h3v-3H6a3 3 0 0 1 0-6h3zM15 6h3a6 6 0 0 1 0 12h-3v-3h3a3 3 0 0 0 0-6h-3zM8 10.6h8v2.8H8z"/>'},
   sony_emperor:{n:'Sony Emperor',h:'Sony',s:2,f:'#dfe6ee',z:'<path d="M2 18V7l5.5 4.5L12 4l4.5 7.5L22 7v11zM2 20h20v1.5H2z"/>'},
@@ -76,29 +77,37 @@ export function commlink(ID,{netz}){
   // Datum und Ansicht kommen aus der Karte, die ihre eigene Kopfzeile hier nicht zeigt
   function kopf(k){
     if(!B)return;B.datum.textContent=k.text;B.datum.hidden=!k.text;B.datum.disabled=k.fest;B.datum.title=k.fest?'':'Datum ändern';
-    modus=k.modus;if(B.wahl)for(const b of B.wahl.children){b.setAttribute('aria-pressed',String(b.dataset.v===k.modus));b.textContent=b.dataset.v==='leit'?'Leitung':'Spiel'}
+    modus=k.modus;if(B.wahl)for(const b of B.wahl.children){b.setAttribute('aria-pressed',String(b.dataset.v===k.modus));if(!b.dataset.sicher)b.textContent=b.dataset.v==='leit'?'Leitung':'Spiel'}
   }
   function baue(a){
     app=a;alt='';const E=a.element, d=E.ownerDocument, H=E.querySelector('.window-header'), I=E.querySelector('.window-content');if(!H||!I)return;
-    const klick=w=>app?.bruecke?.klick?.(w), L=el(d,'div','sb-leiste'), start=knopf(d,'sb-start-knopf','Zum Startbildschirm');start.append(logo(d));
+    // Datum und Ansicht wechselt die Karte. Ist sie noch nicht da, lädt sie erst.
+    const klick=async(w,b)=>{if(b.classList.contains('sb-wartet'))return;if(!app?.bruecke?.klick){b.classList.add('sb-wartet');try{await app?.laden()}catch(e){klage(ID,e)}finally{b.classList.remove('sb-wartet')}}return app?.bruecke?.klick?.(w)}, L=el(d,'div','sb-leiste'), start=knopf(d,'sb-start-knopf','Zum Startbildschirm');start.append(logo(d));
     B={datum:knopf(d,'sb-datum','Datum ändern'),pan:el(d,'span','sb-pan'),netz:el(d,'span','sb-netz'),zier:el(d,'div','sb-zier'),glas:knopf(d,'sb-glas','Glasfarbe wechseln','M9 2.5c2.6 3 4.5 5.3 4.5 8a4.5 4.5 0 0 1-9 0c0-2.7 1.9-5 4.5-8z'),klein:knopf(d,'sb-klein','Einklappen','M3 14h12'),voll:knopf(d,'sb-voll','Rahmen ausblenden','M3 7V3h4M11 3h4v4M15 11v4h-4M7 15H3v-4')};
     B.datum.removeAttribute('aria-label');B.datum.hidden=true;B.netz.innerHTML='<i></i><i></i><i></i><i></i>';B.netz.setAttribute('role','img');B.kein=el(d,'span','sb-kein','Kein Netz');B.kein.hidden=true;B.stoer=el(d,'div','sb-stoer');B.stoer.hidden=true;B.riss=el(d,'div','sb-riss');B.zier.setAttribute('aria-hidden','true');
-    B.datum.addEventListener('click',()=>klick('#datum'));
-    if(game.user.isGM){B.wahl=el(d,'span','sb-wahl');for(const[v,n]of[['spiel','Spiel'],['leit','Leitung']]){const b=knopf(d,'',n==='Spiel'?'Geheimnisse, Notizen und Grundrisse sind ausgeblendet':'Zeigt auch, was nur die Leitung wissen darf');b.removeAttribute('aria-label');b.textContent=n;b.dataset.v=v;b.setAttribute('aria-pressed',String(v==='spiel'));b.addEventListener('click',()=>{const t=klick(`[data-tu=modus][data-v=${v}]`);if(t&&t!==n){b.textContent=t;setTimeout(()=>{b.textContent=n},2500)}});B.wahl.append(b)}}
+    B.datum.addEventListener('click',()=>klick('#datum',B.datum));
+    if(game.user.isGM){B.wahl=el(d,'span','sb-wahl');for(const[v,n]of[['spiel','Spiel'],['leit','Leitung']]){const b=knopf(d,'',n==='Spiel'?'Geheimnisse, Notizen und Grundrisse sind ausgeblendet':'Zeigt auch, was nur die Leitung wissen darf');b.removeAttribute('aria-label');b.textContent=n;b.dataset.v=v;b.setAttribute('aria-pressed',String(v==='spiel'));b.addEventListener('click',async()=>{
+      const w=`[data-tu=modus][data-v=${v}]`, sag=t=>{b.textContent=t;clearTimeout(b.sbUhr);b.sbUhr=setTimeout(()=>{b.textContent=n;delete b.dataset.sicher},2500)};
+      // Solange die Karte noch lädt, fragt die Leiste selbst nach, statt den Klick liegen zu lassen
+      if(v==='leit'&&!b.dataset.sicher&&!app?.bruecke?.klick){if(b.classList.contains('sb-wartet'))return;b.dataset.sicher='1';sag('Nochmal tippen');app?.laden().catch(e=>klage(ID,e));return}
+      const schon=b.dataset.sicher;if(schon){delete b.dataset.sicher;clearTimeout(b.sbUhr);b.textContent=n}
+      let t=await klick(w,b);if(schon&&t&&t!==n)t=await klick(w,b);if(t&&t!==n)sag(t)});B.wahl.append(b)}}
     B.klein.addEventListener('click',()=>app?.minimized?app.maximize():app?.minimize());
     B.voll.addEventListener('click',()=>{game.settings.set(ID,'rahmen',!an())});
     B.glas.addEventListener('click',()=>{const K=Object.keys(GLAS);game.settings.set(ID,'glas',K[(K.indexOf(glas())+1)%K.length])});
     L.append(start,B.datum,...(B.wahl?[B.wahl]:[]),el(d,'span','sb-luecke'),B.pan,B.kein,B.netz,B.glas,B.klein,B.voll);
     L.addEventListener('dblclick',e=>{if(!e.target.closest('button,.sb-wahl'))return;e.stopPropagation();if(app?.minimized&&e.target.closest('.sb-start-knopf'))app.maximize()});start.addEventListener('pointerenter',()=>{start.title=app?.minimized?'Doppelklick öffnet das Fenster':'Zum Startbildschirm'}); // sonst klappt Foundry das Fenster ein, sobald jemand zügig zweimal auf eine Taste der Leiste drückt, etwa auf „Leitung“
     H.querySelector('.window-title')?.after(L);if(!L.parentNode)H.prepend(L);
-    const R=el(d,'div','sb-rand');R.setAttribute('aria-hidden','true');R.append(...[1,2,3,4].map(n=>el(d,'i','sb-r'+n)));E.append(R,B.zier);E.classList.add('sb-commlink');I.append(B.stoer,B.riss);kleideSpaeter(I);kleide();schalteEin(I);
+    const R=el(d,'div','sb-rand');R.setAttribute('aria-hidden','true');R.append(...[1,2,3,4].map(n=>el(d,'i','sb-r'+n)));E.append(R,B.zier);E.classList.add('sb-commlink');I.append(B.stoer,B.riss);kleideSpaeter(I);kleide();schalteEin(I,a);
   }
-  // Startbild liegt nur so lange über der Karte, wie sie lädt, beim ersten Öffnen mindestens gut eine Sekunde. Ein Klick überspringt es.
-  function schalteEin(I){
-    const d=I.ownerDocument, g=geraet(), S=el(d,'div','sb-start'), i=I.querySelector('iframe'), da=performance.now(), min=erst?1300:0;erst=false;
-    S.append(...(g.h&&an()?[zeichen(d,g)]:[]),logo(d),el(d,'u'),el(d,'span','sb-zeile',g.n&&an()?`${g.n} verbunden`:'Karte wird geladen'));I.append(S);
+  // Startbild liegt nur so lange über dem Fenster, wie die Karte lädt, beim ersten Öffnen mindestens gut eine Sekunde. Ein Klick überspringt es.
+  function schalteEin(I,a){
+    I.querySelector('.sb-start')?.remove();
+    const d=I.ownerDocument, g=geraet(), S=el(d,'div','sb-start'), zeile=el(d,'span','sb-zeile',g.n&&an()?`${g.n} verbunden`:'Karte wird geladen'), da=performance.now(), min=erst?1300:0;erst=false;
+    S.append(...(g.h&&an()?[zeichen(d,g)]:[]),logo(d),el(d,'u'),zeile);I.append(S);
     let weg=false;const fort=()=>{if(weg)return;weg=true;S.classList.add('sb-fort');setTimeout(()=>S.remove(),260)};
-    S.addEventListener('click',fort);const bereit=()=>setTimeout(fort,Math.max(0,min-(performance.now()-da)));if(i?.contentWindow?.KARTE&&i.contentDocument.readyState==='complete')bereit();else i?.addEventListener('load',bereit,{once:true});setTimeout(fort,8000);
+    S.addEventListener('click',fort);const bereit=()=>setTimeout(fort,Math.max(0,min-(performance.now()-da)));setTimeout(fort,8000);
+    queueMicrotask(()=>{if(a.laedt)return a.laedt.then(bereit,fort);if(!(g.n&&an()))zeile.textContent='Kommlink wird gestartet';bereit()}); // ob die Karte gebraucht wird, steht erst fest, wenn die erste App offen ist
   }
   const meins=a=>app&&a&&a===figur(game.user);
   function anmelden(){
@@ -111,5 +120,5 @@ export function commlink(ID,{netz}){
   }
   const farbe=()=>{const k=glas(), g=geraet();return(k==='geraet'?g.f:GLAS[k][1])||g.f};
   const setzeGlas=k=>game.settings.set(ID,'glas',k);
-  return{anmelden,kopf,figur,farbe,schalteEin,geraet,kleide,GLAS,glas,setzeGlas,ui,an,modus:()=>modus,haenge(I){if(B&&I){I.append(B.stoer,B.riss);kleideSpaeter(I)}},baue:(...a)=>{try{baue(...a)}catch(e){console.error(ID,e);a[0].element?.classList.remove('sb-commlink')}},stoere,fort(){clearTimeout(uhr);ruhe();stoerung=0;app=B=null;alt='';modus='spiel'}};
+  return{anmelden,kopf,kleideKarte(){try{kleideKarte()}catch(e){console.error(ID,e)}},figur,farbe,schalteEin,geraet,kleide,GLAS,glas,setzeGlas,ui,an,modus:()=>modus,haenge(I){if(B&&I){I.append(B.stoer,B.riss);kleideSpaeter(I)}},baue:(...a)=>{try{baue(...a)}catch(e){console.error(ID,e);a[0].element?.classList.remove('sb-commlink')}},stoere,fort(){clearTimeout(uhr);ruhe();stoerung=0;app=B=null;alt='';modus='spiel'}};
 }
