@@ -8,15 +8,18 @@ const stimmt=async(f,b)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256'
 async function lade(f){
   const C=await oeffne(), a=adresse(f);
   try{const r=await C?.match(a);if(r)return{text:await r.text(),liegt:true}}catch{}
-  const r=await fetch(ORT+f);if(!r.ok)throw new Error(`${f}: ${r.status}`);const b=await r.arrayBuffer();let liegt=false;
-  if(C&&globalThis.crypto?.subtle)try{ // nur aufheben, was wirklich zu dieser Fassung gehört
-    if(await stimmt(f,b)){await C.put(a,new Response(b,{headers:{'content-type':'text/javascript; charset=utf-8'}}));liegt=true;for(const k of await C.keys())if(k.url!==a&&k.url.startsWith(ORT+f+'?'))await C.delete(k)}
-  }catch(e){console.warn(NAME,e)}
-  return{text:new TextDecoder().decode(b),liegt};
+  const r=await fetch(ORT+f);if(!r.ok)throw new Error(`${f}: ${r.status}`);const b=await r.arrayBuffer();
+  return{text:new TextDecoder().decode(b),liegt:C&&globalThis.crypto?.subtle?hebeAuf(C,f,a,b):false}; // Prüfen und Aufheben laufen nebenher, die Karte wartet nicht darauf
+}
+async function hebeAuf(C,f,a,b){
+  try{ // nur aufheben, was wirklich zu dieser Fassung gehört
+    if(!await stimmt(f,b))return false;
+    await C.put(a,new Response(b,{headers:{'content-type':'text/javascript; charset=utf-8'}}));for(const k of await C.keys())if(k.url!==a&&k.url.startsWith(ORT+f+'?'))await C.delete(k);return true;
+  }catch(e){console.warn(NAME,e);return false}
 }
 /** Text einer Datei aus karte/. Fragen zwei zugleich, lädt sie nur einmal. Was der Browser aufgehoben hat, bleibt nicht noch einmal im Speicher. */
 export function hole(f){
   if(!STEMPEL[f])return Promise.reject(new Error('Keine Prüfsumme für '+f));
-  if(!da.has(f))da.set(f,lade(f).then(({text,liegt})=>{if(liegt)da.delete(f);return text},e=>{da.delete(f);throw e}));
+  if(!da.has(f))da.set(f,lade(f).then(({text,liegt})=>{Promise.resolve(liegt).then(l=>{if(l)da.delete(f)});return text},e=>{da.delete(f);throw e}));
   return da.get(f);
 }

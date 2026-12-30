@@ -11,7 +11,7 @@ import {empfang} from './empfang.js';
 import {eigeneTasten,klartext,klage} from './klartext.js';
 import {hol} from './spaeter.js';
 // Von hier aus gerufen, laden alle Teile für den Start gleichzeitig statt einer nach dem anderen. Was erst später gebraucht wird, holt spaeter.js:
-// heim.js und emojis.js mit dem Fenster, vorrat.js und seite.js mit der Karte, ansichtbild.js mit Astral und Matrix, paket.js, akteure.js und beleben.js nur beim GM.
+// heim.js, vorrat.js und seite.js, sobald der Browser nach dem Anmelden Luft hat, emojis.js kurz danach, ansichtbild.js mit Astral und Matrix, paket.js, akteure.js und beleben.js nur beim GM.
 import './gruppen.js';import './nummern.js';import './standort.js';import './reaktionen.js';import './aufraeumen.js';import './aendern.js';import './uhr.js';import './lauf.js';
 import './gebiete.js';import './ausgaenge.js';import './lager.js';import './stimmung.js';
 
@@ -47,7 +47,7 @@ const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), SZENE
 // Startbildschirm und Apps, erst mit dem Fenster
 let HEIM=null;
 async function apps(){
-  const [{heim}]=await Promise.all([hol('./heim.js'),hol('./emojis.js').catch(()=>{})]); // ohne die Bilder der Reaktionen geht das Fenster trotzdem auf
+  hol('./emojis.js').catch(()=>{});const {heim}=await hol('./heim.js'); // die Bilder der Reaktionen dürfen etwas später kommen
   if(!HEIM){HEIM=heim(ID,{COMMLINK,EMPFANG,POST,runde:RUNDE.fuerKarte,figuren:FIGUREN.fuerKarte,karte:()=>offen()?.karte,ladeKarte:()=>ladeKarte(),geladen:()=>!!paket()});HEIM.anmelden()}
 }
 // Figuren aus dem Paket und „Karte beleben“, nur für die Spielleitung
@@ -115,16 +115,22 @@ class Karte extends ApplicationV2{
     catch(e){console.error(ID,e);if(game.user.isGM)ui.notifications.warn('Texte und Bilder der Karte sind nicht mehr lesbar. Bitte lade das Paket noch einmal.');return{P:null}}
   }
   async #fuelle(i){
-    const [{SEITE,SKRIPTE},{hole}]=await Promise.all([hol('./karte/seite.js'),hol('./vorrat.js')]), [{P,daten},netz]=await Promise.all([this.#texte(),hole(NETZ).catch(e=>{console.warn(ID,e);return null})]);if(this.rahmen!==i)return;
-    // Was der Browser schon hat, kommt als Text hinein. Fehlt es, lädt die Seite die Datei wie jede andere.
-    const vorrat={[NETZ]:netz}, skript=f=>vorrat[f]?`<script>{const s=document.createElement('script');s.textContent=BRUECKE.vorrat['${f}'];BRUECKE.vorrat={};document.currentScript.after(s)}<\/script>`:`<script src="${ORT}karte/${f}"><\/script>`;
-    this.bruecke={spiel:!game.user.isGM,vor:`${game.world.id}.`,use:async n=>n==='db'?speicher:null,paket:P?.stand??null,start:this.stand,daten,vorrat,hole,lade,figuren:FIGUREN.fuerKarte,szenen:game.user.isGM?SZENEN.fuerKarte:null,runde:RUNDE.fuerKarte,teile:o=>POST.teileOrt(o),kopf:k=>{COMMLINK.kopf(k);HEIM?.bald();POST.bald()},
+    const teile=Promise.all([hol('./karte/seite.js'),hol('./vorrat.js')]), texte=this.#texte(), [{SEITE,SKRIPTE},{hole}]=await teile, netz=hole(NETZ).catch(e=>{console.warn(ID,e);return null});if(this.rahmen!==i)return;
+    let P=null;const B=this.bruecke={spiel:!game.user.isGM,vor:`${game.world.id}.`,use:async n=>n==='db'?speicher:null,paket:null,start:this.stand,daten:undefined,hole,lade,figuren:FIGUREN.fuerKarte,szenen:game.user.isGM?SZENEN.fuerKarte:null,runde:RUNDE.fuerKarte,teile:o=>POST.teileOrt(o),kopf:k=>{COMMLINK.kopf(k);HEIM?.bald();POST.bald()},
       verdeckt:()=>{const a=this.element?.dataset.app;return!!this.minimized||!!a&&a!=='karte'}};
-    i.sbBruecke=this.bruecke;
+    i.sbBruecke=B;
     i.sbBilder=new Proxy({},{get:(_,f)=>typeof f==='string'&&P?adresse(P.dateien[f.includes('/')?f:'bilder/'+f]??''):undefined});
-    await new Promise(ja=>{
-      const da=()=>{if(i.contentDocument?.URL!=='about:srcdoc')return;i.removeEventListener('load',da);ja()};i.addEventListener('load',da);this.bruecke.fertig=ja; // Firefox meldet auch den leeren Rahmen als geladen. fertig: alle Skripte sind durch, Bilder dürfen noch kommen
-      i.srcdoc=SEITE.replaceAll('{{ORT}}',`${ORT}karte/`).replace('{{SKRIPTE}}',()=>'<script>window.BRUECKE=frameElement.sbBruecke;window.BILDER=frameElement.sbBilder<\/script>'+SKRIPTE.map(skript).join('')+'<script>BRUECKE.fertig()<\/script>');
+    await new Promise((ja,nein)=>{
+      // Die Seite und ihre kleinen Skripte laden, während die Straßen noch unterwegs sind. Danach laufen alle Skripte in ihrer Reihenfolge.
+      // Die Straßen kommen als Text hinein, wenn der Browser sie schon hat. Fehlen sie, lädt die Seite die Datei wie jede andere.
+      B.los=async d=>{
+        try{
+          const [T,text]=await Promise.all([texte,netz]);if(!d.defaultView)return;P=T.P;B.paket=P?.stand??null;B.daten=T.daten;
+          let letztes;for(const f of SKRIPTE){const s=d.createElement('script');if(f===NETZ&&text)s.textContent=text;else{s.async=false;s.src=`${ORT}karte/${f}`;letztes=s}d.body.append(s);if(f===NETZ&&text)s.remove()}
+          letztes.onload=letztes.onerror=()=>ja(); // Bilder dürfen danach noch kommen
+        }catch(e){nein(e)}
+      };
+      i.srcdoc=SEITE.replaceAll('{{ORT}}',`${ORT}karte/`).replace('</head>',()=>SKRIPTE.filter(f=>f!==NETZ).map(f=>`<link rel="preload" as="script" href="${ORT}karte/${f}">`).join('')+'</head>').replace('{{SKRIPTE}}',()=>'<script>window.BRUECKE=frameElement.sbBruecke;window.BILDER=frameElement.sbBilder;BRUECKE.los(document)<\/script>');
     });
   }
   // Nach einem neuen Paket: dieselbe Karte noch einmal, jetzt mit Texten. Ansicht (Spiel oder Leitung) und Seite bleiben. War die Karte noch nicht offen, gibt es nichts zu tun.
@@ -294,4 +300,6 @@ Hooks.on('renderActorDirectory',(app,el)=>{
   }
 });
 // Acht Sekunden später, wenn der Browser nichts zu tun hat, liegt das Fenster schon bereit
-Hooks.once('ready',()=>{try{EMPFANG.start()}catch(e){console.error(ID,e)}POST.start();setTimeout(()=>(globalThis.requestIdleCallback??setTimeout)(()=>{for(const f of['./heim.js','./emojis.js'])hol(f).catch(()=>{})}),8000);KARTEN.LAGER.start().then(()=>SZENEN.melde()).catch(e=>console.error(ID,e));const m=game.modules.get(ID);if(m)m.api={oeffnen,messen,messwerte,grundrisse,karten:alleKarten,akteure:alleAkteure,licht:()=>KARTEN.einstellen(),verstauen:()=>makro(()=>KARTEN.LAGER.raeume(true)),beleben:belebe,ansicht:ANSICHTEN.schalte,gemeinsam:MITSICHT.schalte}});
+// Kleine Teile für das Fenster, sobald der Browser nach dem Anmelden Luft hat. So geht es auch beim ersten Mal sofort auf.
+const vorweg=(...F)=>(globalThis.requestIdleCallback??setTimeout)(()=>{for(const f of F)hol(f).catch(()=>{})});
+Hooks.once('ready',()=>{try{EMPFANG.start()}catch(e){console.error(ID,e)}POST.start();vorweg('./heim.js','./karte/seite.js','./vorrat.js');setTimeout(vorweg,3000,'./emojis.js');KARTEN.LAGER.start().then(()=>SZENEN.melde()).catch(e=>console.error(ID,e));const m=game.modules.get(ID);if(m)m.api={oeffnen,messen,messwerte,grundrisse,karten:alleKarten,akteure:alleAkteure,licht:()=>KARTEN.einstellen(),verstauen:()=>makro(()=>KARTEN.LAGER.raeume(true)),beleben:belebe,ansicht:ANSICHTEN.schalte,gemeinsam:MITSICHT.schalte}});
