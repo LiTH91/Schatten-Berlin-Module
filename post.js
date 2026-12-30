@@ -11,6 +11,7 @@ import {reaktionen} from './reaktionen.js';
 import {aufraeumen} from './aufraeumen.js';
 import {aendern,fassung,felder,markiert,markiere,kopierbar} from './aendern.js';
 import {zeit,stelleUhr,folge} from './uhr.js';
+import {proLauf} from './lauf.js';
 const TEXT=1000, NAME=60, MAX=150, KLINGELN=25000, ALT=60000, LANGE=12*3600e3, ENG=820; // ENG: Unter dieser Breite steht die Liste oder der Verlauf da, nicht beides
 const kennung=n=>'k'+[...n.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase()].map(c=>/[a-z0-9]/.test(c)?c:'_'+c.codePointAt(0).toString(36)+'_').join('');
 const RISS={abgerissen:'Die Verbindung ist abgerissen'}, SYS={ein:{...RISS,verpasst:'Verpasster Anruf',abgelehnt:'Anruf abgelehnt',beendet:'Anruf beendet'},aus:{...RISS,verpasst:'Anruf fehlgeschlagen',abgelehnt:'Anruf fehlgeschlagen',beendet:'Anruf beendet'}};
@@ -30,9 +31,10 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung,karte,position,de
   const flagge=(u,k)=>u.getFlag(ID,k)??{};
   const stumm=(u,z)=>!u.isGM&&!netz(u).da&&z>(+u.getFlag(ID,'da')||0);
   const zeilen=(f,ich,...U)=>folge(f?.m).filter(([,m])=>m?.v&&(typeof m.t==='string'||m.v==='sys')).map(([id,m])=>({m,id,wartet:!!m.w&&U.some(u=>stumm(u,+m.z||0))})).map(({m,id,wartet})=>({m,id,wartet,F:fassung(m,e=>m.v===ich||!stumm(game.user,e))})).map(({m,id,wartet,F})=>({id,rid:id,q:m,e:F.e,ez:m.alt?.length?F.e:0,w:!!m.w,wartet,z:+m.z||0,d:m.d??'',t:m.v==='sys'?m.r==='paar'?GR.paarzeile(m).t:(gm()&&m.r==='aus'?SYS.ein:SYS[m.r])?.[m.c]??'Anruf':F.t||(ORT.lies(m.l)?ORT.kurz(ORT.lies(m.l)):''),l:ORT.lies(m.l),nurOrt:!F.t,art:m.v==='sys'?'sys':m.v===ich?'ich':'er',neu:!wartet&&(m.v==='sys'?m.r==='paar'?GR.paarzeile(m).neu:m.f===(gm()?'g':'s'):m.v!==ich)}));
-  const einmal=Z=>Z.sort((a,b)=>a.z-b.z).filter((m,i)=>m.art!=='sys'||Z.findIndex(x=>x.id===m.id)===i);
-  // Alle Verläufe aus der Sicht dieses Browsers, der jüngste zuerst
-  function faeden(){
+  const einmal=Z=>{const da=new Set();return Z.sort((a,b)=>a.z-b.z).filter(m=>{const neu=!da.has(m.id);da.add(m.id);return m.art!=='sys'||neu})};
+  // Alle Verläufe aus der Sicht dieses Browsers, der jüngste zuerst. Im selben Durchlauf bekommen alle dieselbe Liste, darum verändert sie niemand.
+  const faeden=proLauf(alleFaeden);
+  function alleFaeden(){
     const L=[], ich=game.user, G=flagge(ich,'gelesen');
     const dazu=(id,u,k,n,b,zu,Z,o)=>{if(!Z.length)return;Z.sort((a,b)=>a.z-b.z);const g=+G[id]||0;L.push({id,u,k,n:String(n??'Unbekannt').slice(0,NAME),b,zu,Z,o,offen:Z.filter(m=>m.neu&&m.z>g).length,z:Z.at(-1).z})};
     if(gm()){for(const u of spieler())for(const[k,f]of Object.entries(flagge(u,'faeden')))if(f&&!k.startsWith('u-'))dazu(u.id+'_'+k,u,k,f.n,f.b,name(u),NR.von(u,k)?.ok===false?zeilen(f,'er',u).map(m=>({...m,neu:false})):zeilen(f,'er',u));
@@ -211,7 +213,7 @@ export function post(ID,{figur,farbe,oeffnen,netz,gehe,leitung,karte,position,de
   function male(L){malen(L??faeden());platz()}
   const rgelesen=new Map(); // bis wann Reaktionen hier schon gesehen sind, solange die Flagge noch unterwegs ist
   function malen(L){
-    if(!B)return;const n=L.reduce((s,f)=>s+f.offen,0);B.zahl.textContent=n>99?'99+':n;B.zahl.hidden=!n;B.knopf.setAttribute('aria-label',n?`Nachrichten, ${n} neu`:'Nachrichten');
+    if(!B)return;L=L.map(f=>({...f}));const n=L.reduce((s,f)=>s+f.offen,0);B.zahl.textContent=n>99?'99+':n;B.zahl.hidden=!n;B.knopf.setAttribute('aria-label',n?`Nachrichten, ${n} neu`:'Nachrichten');
     if(B.E.hidden)return;const eng=istEng();if(eng!==B.eng){B.eng=eng;B.E.toggleAttribute('data-eng',eng)}B.E.dataset.sicht=sicht;const d=B.E.ownerDocument, da=new Set(L.map(f=>f.id)), A=gm()?L:[...L,...kontakte(da)];
     if(wahl!=='neu'&&wahl!=='gneu'&&!A.some(f=>f.id===wahl)){const alt=wahl, tippt=d.activeElement===B.feld;if(alt)entwurf.set(alt,B.feld.value);wahl=L[0]?.id??(gm()?'neu':A[0]?.id??null);B.feld.value=entwurf.get(wahl)??'';B.stand=B.fuer='';if(tippt)B.verlauf.focus({preventScroll:true});if(eng)B.E.dataset.sicht=sicht='liste'} // der Verlauf ist weg: Was dafür getippt war, darf nicht an den nächsten gehen
     const RG=flagge(game.user,'reaktgelesen');for(const f of A){const z=f.o?0:RK.neueste(f.Z,werRk(f));f.rneu=z>Math.max(+RG[f.id]||0,rgelesen.get(f.id)??0)?z:0}

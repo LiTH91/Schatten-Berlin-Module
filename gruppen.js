@@ -7,6 +7,7 @@
 // Mitglieder: u-<Benutzer> oder n-<Benutzer oder g>-<Kennung> für NSC
 import {folge} from './uhr.js';
 import {fassung,felder} from './aendern.js';
+import {proLauf} from './lauf.js';
 export const KLINGELN=25000, LANGE=12*3600e3, MAX=150;
 
 // Rechnet aus allen Ereignissen, wer wann dabei war. U: Benutzer mit id, isGM
@@ -59,7 +60,7 @@ export function gruppen(ID,H){
 
   /* ---------- Lesen ---------- */
   const G_=/^g[A-Za-z0-9]{8}$/;
-  function sammle(){const A=new Map();for(const u of alle())for(const[g,x]of Object.entries(flagge(u,'gruppen')))if(G_.test(g)&&x){if(!A.has(g))A.set(g,{E:[],M:[]});const a=A.get(g);for(const[id,e]of folge(x.e))if(e&&+e.z)a.E.push({...e,id,u:e.als&&u.isGM?{id:e.als,isGM:!!e.alsGM}:u});for(const[id,m]of folge(x.m))if(m&&+m.z&&typeof m.t==='string'&&!a.M.some(y=>y.id===id))a.M.push({...m,id,hier:u,u:m.als&&u.isGM?{id:m.als,isGM:!!m.alsGM}:u})}return A}
+  function sammle(){const A=new Map();for(const u of alle())for(const[g,x]of Object.entries(flagge(u,'gruppen')))if(G_.test(g)&&x){if(!A.has(g))A.set(g,{E:[],M:[],da:new Set()});const a=A.get(g);for(const[id,e]of folge(x.e))if(e&&+e.z)a.E.push({...e,id,u:e.als&&u.isGM?{id:e.als,isGM:!!e.alsGM}:u});for(const[id,m]of folge(x.m))if(m&&+m.z&&typeof m.t==='string'&&!a.da.has(id)&&a.da.add(id))a.M.push({...m,id,hier:u,u:m.als&&u.isGM?{id:m.als,isGM:!!m.alsGM}:u})}return A}
   const gibts=id=>!id.startsWith('u-')||!!nutzer(id), da=G=>[...G.M.values()].filter(m=>m.s==='da'&&gibts(m.id)), nsc=G=>da(G).filter(m=>!m.id.startsWith('u-')), ein=G=>[...G.M.values()].filter(m=>m.s==='ein');
   const ohne=G=>{const o=da(G).map(m=>nutzer(m.id)).filter(u=>u&&!netz(u).da).map(u=>u.id);return o.length?{o}:{}};
   function sagt(G,e,verpasst){
@@ -74,7 +75,8 @@ export function gruppen(ID,H){
       case'ruf':{const r=e.a&&e.u.isGM?heisst(G,e.a):w??'Jemand';return verpasst?`Verpasster Gruppenanruf von ${r}`:`${r} ${r==='Du'?'hast':'hat'} die Gruppe angerufen`}
       case'aus':return e.c==='niemand'?'Gruppenanruf fehlgeschlagen':'Gruppenanruf beendet';
     }return''}
-  function faeden(){
+  const faeden=proLauf(alleFaeden); // im selben Durchlauf für alle dieselbe Liste
+  function alleFaeden(){
     const L=[], gelesen=flagge(ich(),'gelesen'), I=mich();
     for(const[id,A]of sammle()){
       const G=rechne(A.E,gibts);if(!G)continue;const m=G.M.get(I);if(!gm()&&(!m||m.s==='weg'&&m.selbst))continue;

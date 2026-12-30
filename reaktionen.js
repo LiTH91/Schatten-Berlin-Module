@@ -2,6 +2,7 @@
 //   wer: u-<Benutzer>, in Gruppen beim GM der NSC, als der er spricht, in privaten Verläufen beim GM g.
 // Sie sind keine Nachrichten: kein Ton, keine Meldung, kein Zähler, und der Verlauf rückt in der Liste nicht nach oben.
 import{EMOJIS,GRUPPEN}from'./emojis.js';
+import{proLauf}from'./lauf.js';
 const FACE='<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="16"/><path d="M14 26c2 4 5 6 8 6s6-2 8-6M16 17v2M28 17v2"/></svg>';
 
 export function reaktionen(ID,{el,knopf,zeit,gm,flagge,netz,stumm,warn,klage,geaendert}){
@@ -9,8 +10,10 @@ export function reaktionen(ID,{el,knopf,zeit,gm,flagge,netz,stumm,warn,klage,gea
   const schluessel=m=>m.rid??m.id;
   // werIst: Kennung, Benutzer, Nachricht → Name, wie ihn dieser Browser kennt; leer, wenn derjenige die Nachricht nicht sehen konnte.
   // Je Kennung zählt nur die neueste Reaktion, falls zwei Browser der Leitung für denselben NSC reagieren.
+  // Einmal je Durchlauf nach Nachricht sortiert, sonst ginge jede Nachricht alle Benutzer durch
+  const nachNachricht=proLauf(()=>{const A=new Map();for(const u of game.users)for(const[k,W]of Object.entries(flagge(u,'reakt')))for(const[wer,r]of Object.entries(W??{})){if(!A.has(k))A.set(k,[]);A.get(k).push([u,wer,r])}return A});
   function lies(m,werIst){
-    const M=new Map(), J=new Map();for(const u of game.users)for(const[wer,r]of Object.entries(flagge(u,'reakt')[schluessel(m)]??{})){
+    const M=new Map(), R=nachNachricht().get(schluessel(m));if(!R)return M;const J=new Map();for(const[u,wer,r]of R){
       if(!Object.hasOwn(EMOJIS,r?.e)||(wer==='g'||wer.startsWith('n-'))!==u.isGM||!u.isGM&&wer!=='u-'+u.id||u!==game.user&&stumm(game.user,+r.z||0))continue;
       const n=werIst(wer,u,m);if(n&&!(J.get(wer)?.z>=(+r.z||0)))J.set(wer,{e:r.e,z:+r.z||0,n,fremd:u!==game.user});
     }
@@ -43,6 +46,6 @@ export function reaktionen(ID,{el,knopf,zeit,gm,flagge,netz,stumm,warn,klage,gea
   function merke(V){const a=V.ownerDocument.activeElement, w=V.contains(a)&&a.closest('.sb-rwahl');if(w&&!ziel&&offen){ziel=offen;taste=a.dataset.e??''}}
   function fokus(V){const t=taste;taste='';if(!ziel)return;const b=[...V.querySelectorAll('.sb-rknopf')].find(b=>b.dataset.k===ziel);ziel='';if(!b)return;const w=offen&&b.closest('.sb-n').nextElementSibling;(w&&w.matches('.sb-rwahl')?w.querySelector(`[data-e="${t}"]`)??w.firstChild:b).focus({preventScroll:true})}
   // Zeit der neuesten Reaktion, die hier zu sehen ist: Sie gilt als angekommen und bleibt im Funkloch stehen
-  const neueste=(Z,werIst)=>Math.max(0,...Z.flatMap(m=>[...lies(m,werIst).values()].flat().filter(r=>r.fremd).map(r=>r.z)));
+  function neueste(Z,werIst){let z=0;if(nachNachricht().size)for(const m of Z)for(const L of lies(m,werIst).values())for(const r of L)if(r.fremd&&r.z>z)z=r.z;return z}
   return{male,stand,merke,fokus,neueste};
 }

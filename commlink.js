@@ -1,6 +1,7 @@
 // Das Kartenfenster als Kommlink. Welches Gerät es ist, entscheidet das Kommlink am eigenen Charakter: Stufe 1 und 2 Straße, 3 und 4 Glas, 5 und 6 AR.
 // Reiner Schmuck am Fensterrahmen: nichts läuft dauernd, nichts wird gespeichert oder verschickt. Fällt hier etwas aus, bleibt das Fenster ohne Rahmen benutzbar.
 // Die Zeichen der Hersteller sind selbst gezeichnet, keine Logos aus den Büchern.
+import {proBenutzer} from './lauf.js';
 const MODELLE={
   meta_link:{n:'Meta Link',h:'Meta Link',s:1,f:'#ffa04d',z:'<path d="M9 6H6a6 6 0 0 0 0 12h3v-3H6a3 3 0 0 1 0-6h3zM15 6h3a6 6 0 0 1 0 12h-3v-3h3a3 3 0 0 0 0-6h-3zM8 10.6h8v2.8H8z"/>'},
   sony_emperor:{n:'Sony Emperor',h:'Sony',s:2,f:'#dfe6ee',z:'<path d="M2 18V7l5.5 4.5L12 4l4.5 7.5L22 7v11zM2 20h20v1.5H2z"/>'},
@@ -19,16 +20,16 @@ const istKommlink=g=>g?.type==='gear'&&(g.system?.subtype==='COMMLINK'||!g.syste
 const stufe=g=>{const e=Number(g.system?.matrix?.deviceRating??g.system?.devRating)||0, m=modellVon(g)?.s;return m&&(!e||e===2&&g.system?.matrix)?m:e};
 
 export function commlink(ID,{netz}){
-  const figur=u=>{if(u.character||u.isGM)return u.character??null;const E=game.actors.filter(a=>a.type==='Player'&&(a.ownership?.[u.id]??a.ownership?.default)===3);return E.length===1?E[0]:null};
+  const figur=proBenutzer(u=>{if(u.character||u.isGM)return u.character??null;const E=game.actors.filter(a=>a.type==='Player'&&(a.ownership?.[u.id]??a.ownership?.default)===3);return E.length===1?E[0]:null});
   // Das eingeschaltete Kommlink zählt, sonst das beste
-  const geraet=(u=game.user)=>{
+  const geraet=(u=game.user)=>geraetVon(u), geraetVon=proBenutzer(u=>{
     const a=figur(u);if(!a)return{...OHNE,rahmen:u.isGM?'glas':'strasse',wer:u.name};
     // Technomancer brauchen kein Kommlink: Die Gerätestufe ihrer Lebenden Persona ist die Resonanz (Grundregelwerk S. 188)
     const res=a.system?.mortype==='technomancer'?Number(a.system.attributes?.res?.pool)||0:0;
     const L=[...(a.items??[])].filter(istKommlink), [g]=(L.some(g=>g.system?.usedForPool)?L.filter(g=>g.system?.usedForPool):L).sort((x,y)=>stufe(y)-stufe(x));
     if(!g)return{...OHNE,rahmen:'strasse',wer:a.name,res};
     const s=stufe(g);return{...(modellVon(g)??{...OHNE,n:g.name}),s,d:Number(g.system?.d)||0,f2:Number(g.system?.f)||0,slots:Number(g.system?.progSlots)||0,rahmen:rahmenVon(s),wer:a.name,res};
-  };
+  });
   // Oberfläche des Modells (modelle.css). Leer heißt schlichte Ansicht: ohne Kommlink, bei unbekanntem Modell oder wenn man sie abschaltet.
   const ui=(g=geraet())=>game.settings.get(ID,'oberflaeche')&&g.id||'';
   const an=()=>game.settings.get(ID,'rahmen'), glas=()=>{const k=game.settings.get(ID,'glas');return GLAS[k]?k:'klar'};

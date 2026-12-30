@@ -28,7 +28,14 @@ export function aufraeumen(ID,{flagge,warte=10000}){
   }
   async function los(){
     if(laeuft||!dran())return;laeuft=true;
-    try{for(const[u,k]of reste())if(game.users.get(u.id)&&dran())await u.unsetFlag(ID,k)}finally{laeuft=false}
+    try{
+      const J=new Map();for(const[u,k]of reste())J.has(u)?J.get(u).push(k):J.set(u,[k]);
+      for(const[u,K]of J){
+        if(!game.users.get(u.id)||!dran())continue;
+        if(globalThis._del)await u.update({flags:{[ID]:Object.fromEntries(K.map(k=>[k,_del]))}}); // wie unsetFlag in Foundry 14, nur alles auf einmal: jede Speicherung geht an alle Browser
+        else for(const k of K)if(dran())await u.unsetFlag(ID,k);
+      }
+    }finally{laeuft=false}
   }
   const bald=()=>{if(!dran())return;clearTimeout(uhr);uhr=setTimeout(()=>los().catch(e=>console.error(ID,e)),warte)};
   return{los,bald,reste};
