@@ -6,6 +6,7 @@ const TEMPO=[70,50,46,40,28,14], ZUFUSS=[.1,5,5,5,5,5], RASTER=32, ZELLE=4, ort=
 let N=null, laedt=null;
 const lade=()=>laedt??=(async()=>{
   const text=await window.BRUECKE?.hole?.('wegenetz.js').catch(()=>null);
+  if(!document.defaultView)return new Promise(()=>{}); // das Fenster ist inzwischen zu, niemand wartet mehr
   if(text){const s=document.createElement('script');s.textContent=text;document.head.append(s);s.remove()}
   else await new Promise((gut,schlecht)=>{const s=document.createElement('script');s.src=ort+'wegenetz.js';s.onload=gut;s.onerror=()=>schlecht(Error('Das Straßennetz ließ sich nicht laden.'));document.head.append(s)});
   const b=Uint8Array.from(atob(window.WEGENETZ),c=>c.charCodeAt(0));delete window.WEGENETZ;
