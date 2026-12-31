@@ -42,7 +42,7 @@ const speicher={
   doc(pfad){const id=pfad.split('/')[1];return{set:d=>id==='stand'?schreibe(()=>game.settings.set(ID,'datum',d.datum)):notiz(id,d),delete:()=>notiz(id,null)}}
 };
 
-const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),bildpaket:()=>game.settings.get(ID,'stimmung'),fenster:()=>offen(),stadt:ort=>zeigeOrt(ort)}), RUNDE=runde(ID,schreibe,{folge:(...a)=>SZENEN.folge(...a)}), COMMLINK=commlink(ID,{netz:()=>EMPFANG.lage()}), EMPFANG=empfang(ID,{figur:u=>COMMLINK.figur(u),geraet:u=>COMMLINK.geraet(u)}), POST=post(ID,{leitung:()=>COMMLINK.modus()==='leit',figur:COMMLINK.figur,farbe:COMMLINK.farbe,oeffnen:()=>oeffnen(),netz:u=>EMPFANG.lage(u),gehe:k=>HEIM?.zeige(k),karte:()=>offen()?.karte,ladeKarte:()=>ladeKarte(),decke:(id,zu)=>RUNDE.fuerKarte.verbirg(id,zu),eigene:()=>RUNDE.fuerKarte.orte(),position:()=>{const a=COMMLINK.figur(game.user);return a&&FIGUREN.fuerKarte.liste().find(f=>f.id==='a-'+a.id&&f.da)}}), ANSICHTEN=ansichten(ID,{karten:KARTEN,gewechselt:()=>MITSICHT.wechsel()}), MITSICHT=mitsicht(ID,{normal:()=>ANSICHTEN.jetzt()==='normal'});
+const FIGUREN=figuren(ID,schreibe), KARTEN=karten(ID,{paket:()=>paket()}), SZENEN=szenen(ID,schreibe,{figuren:FIGUREN,karten:KARTEN,paket:()=>paket(),bildpaket:()=>game.settings.get(ID,'stimmung'),fenster:()=>offen(),stadt:ort=>zeigeOrt(ort),vorrat:{figurenFehlen:async()=>{await figurenpaket();return AKTEURE.geladen()?AKTEURE.fehlen():null},figurenAnlegen:()=>alleAkteure(),veraltetes:()=>frageNeustand(true)}}), RUNDE=runde(ID,schreibe,{folge:(...a)=>SZENEN.folge(...a)}), COMMLINK=commlink(ID,{netz:()=>EMPFANG.lage()}), EMPFANG=empfang(ID,{figur:u=>COMMLINK.figur(u),geraet:u=>COMMLINK.geraet(u)}), POST=post(ID,{leitung:()=>COMMLINK.modus()==='leit',figur:COMMLINK.figur,farbe:COMMLINK.farbe,oeffnen:()=>oeffnen(),netz:u=>EMPFANG.lage(u),gehe:k=>HEIM?.zeige(k),karte:()=>offen()?.karte,ladeKarte:()=>ladeKarte(),decke:(id,zu)=>RUNDE.fuerKarte.verbirg(id,zu),eigene:()=>RUNDE.fuerKarte.orte(),position:()=>{const a=COMMLINK.figur(game.user);return a&&FIGUREN.fuerKarte.liste().find(f=>f.id==='a-'+a.id&&f.da)}}), ANSICHTEN=ansichten(ID,{karten:KARTEN,gewechselt:()=>MITSICHT.wechsel()}), MITSICHT=mitsicht(ID,{normal:()=>ANSICHTEN.jetzt()==='normal'});
 
 // Startbildschirm und Apps, erst mit dem Fenster
 let HEIM=null;
@@ -53,6 +53,11 @@ async function apps(){
 // Figuren aus dem Paket und „Karte beleben“, nur für die Spielleitung
 let AKTEURE=null, BELEBEN=null;
 const figurenpaket=async()=>AKTEURE??=(await hol('./akteure.js')).akteure(ID);
+// Veraltete Szenen und Figuren, nach jedem Laden und auf Knopfdruck
+let NEUSTAND=null;
+async function frageNeustand(alles=false){
+  try{const [A,{neustand}]=await Promise.all([figurenpaket(),hol('./neustand.js')]);NEUSTAND??=neustand(ID,{karten:KARTEN,akteure:A,nacheinander:schreibe});return await NEUSTAND(alles)}catch(e){klage(ID,e);return 0}
+}
 async function belebe(...a){
   try{const [A,{beleben}]=await Promise.all([figurenpaket(),hol('./beleben.js')]);BELEBEN??=beleben(ID,{karten:KARTEN,akteure:A})}catch(e){return void klage(ID,e)}
   return BELEBEN(...a);
@@ -187,7 +192,7 @@ const alleKarten=()=>makro(()=>SZENEN.alleKarten());
 async function frage(id,text,ja,nein,tu,danach){
   const D=foundry.applications.api.DialogV2;await foundry.applications.instances.get(id)?.close({animate:false});
   let gewaehlt=false;const d=new D({id,window:{title:'Schatten-Berlin',icon:'fa-solid fa-city'},position:{width:440},content:text,buttons:[
-    {action:'ja',label:ja,icon:'fa-solid fa-map',default:true,callback:()=>{gewaehlt=true;tu().then(danach)}},{action:'nein',label:nein,callback:()=>{gewaehlt=true;danach?.()}}]});
+    {action:'ja',label:ja,icon:'fa-solid fa-map',default:true,callback:()=>{gewaehlt=true;tu().then(()=>danach?.())}},{action:'nein',label:nein,callback:()=>{gewaehlt=true;danach?.()}}]});
   d.addEventListener?.('close',()=>{if(!gewaehlt)danach?.()});d.render({force:true}); // auch das Kreuz oben ist ein Nein
 }
 const neueKarten=async()=>(await KARTEN.liste()).filter(k=>!k.vorlage&&!KARTEN.szene(k.id)&&!KARTEN.LAGER.finde(k.id)).length;
@@ -200,12 +205,14 @@ async function hinweisVorlagen(){
 }
 async function frageKarten(){
   if(!(game.release.generation>=14))return;
+  await SZENEN.eigeneOrte();
   if(paket()){await hinweisKarten();await hinweisVorlagen();return frageTexte()}
 }
+// Danach geht es mit veralteten Szenen und Figuren weiter
 async function frageTexte(){
-  const V=await KARTEN.veraltet();if(!V.length)return;
+  const V=await KARTEN.veraltet();if(!V.length)return frageNeustand();
   await frage('sb-texte',`<p>Das Paket bringt andere Texte für ${V.length===1?'das Journal':V.length>5?V.length+' Journale':'die Journale'} ${V.length>5?'':new Intl.ListFormat('de').format(V.map(v=>v.name))+' '}mit. Sollen sie ersetzt werden?</p><p>Die Bücher auf den Karten werden dabei neu gesetzt. Was du in diesen Seiten selbst geändert hast, geht verloren. Eigene zusätzliche Seiten und ihre Bücher bleiben, ebenso Figuren, Wände und Licht.</p>`,'Texte ersetzen','Behalten',
-    async()=>{try{if(V.length>5)ui.notifications.info(`Die Texte von ${V.length} Karten werden ersetzt. Das dauert einen Moment.`);for(const v of V)await KARTEN.erneuere(v.id);ui.notifications.info('Die Texte der Karten sind auf dem neuen Stand.')}catch(e){console.error(ID,e);ui.notifications.error(e.message)}});
+    async()=>{try{if(V.length>5)ui.notifications.info(`Die Texte von ${V.length} Karten werden ersetzt. Das dauert einen Moment.`);for(const v of V)await KARTEN.erneuere(v.id);ui.notifications.info('Die Texte der Karten sind auf dem neuen Stand.')}catch(e){console.error(ID,e);ui.notifications.error(e.message)}},frageNeustand);
 }
 const alleBilder=()=>makro(()=>SZENEN.alleBilder()), BILD=n=>n===1?'ein Stimmungsbild':n+' Stimmungsbilder', FRAGT='<p>Kommt an so einem Ort die Figur eines Spielers an, fragt dich Foundry, ob das Bild aufgehen soll. Wo du schon eine Szene gewählt hast, bleibt sie.</p>';
 async function frageBilder(){
@@ -214,19 +221,19 @@ async function frageBilder(){
   await frage('sb-bilder',`<p>Neu ${n===1?'ist':'sind'} ${BILD(n)}. Jetzt als Szene anlegen und mit dem Ort verknüpfen?</p>${FRAGT}`,n===1?'Anlegen':'Alle anlegen','Später',alleBilder,()=>{});
 }
 // Nach dem Laden des Figurenpakets: ein Klick legt die Akteure an, die es in dieser Welt noch nicht gibt
-const ORTE_AKTEURE='Passanten kommen in den Ordner „Schatten-Berlin Passanten“, Gegner in „Schatten-Berlin Gegner“.', AUSRUESTUNG=o=>o?`<p>${o===1?'Eine Figur, die du schon hast, bekommt':o+' Figuren, die du schon hast, bekommen'} außerdem ihre Ausrüstung aus dem Buch. Deine Änderungen daran bleiben.</p>`:'';
-async function frageAkteure(){
-  await figurenpaket();  const n=(await AKTEURE.fehlen()).length, o=await AKTEURE.offen();if(!n&&!o){ui.notifications.info('Alle Figuren aus dem Paket gibt es in dieser Welt schon.');return}
-  if(!n)return frage('sb-akteure',`<p>${o===1?'Für eine Figur':'Für '+o+' Figuren'} in dieser Welt bringt das Paket Ausrüstung aus dem Buch mit. Soll sie ergänzt werden?</p><p>Was du an den Figuren geändert hast, bleibt.</p>`,'Ergänzen','Später',alleAkteure,()=>{});
-  await frage('sb-akteure',`<p>${n===1?'Eine Figur aus dem Paket fehlt':n+' Figuren aus dem Paket fehlen'} noch in dieser Welt. ${n===1?'Soll sie':'Sollen sie alle'} jetzt als Akteur angelegt werden, mit Bild und Werten?</p>${AUSRUESTUNG(o)}<p>${ORTE_AKTEURE} Auf den Karten stehen sie noch nicht, und Spieler sehen sie dort nicht.</p>`,n===1?'Anlegen':'Alle anlegen','Später',alleAkteure,()=>{});
+const ORTE_AKTEURE='Passanten kommen in den Ordner „Schatten-Berlin Passanten“, Gegner in „Schatten-Berlin Gegner“, Leute mit Namen in „Schatten-Berlin NSC“.', AUSRUESTUNG=o=>o?`<p>${o===1?'Eine Figur, die du schon hast, bekommt':o+' Figuren, die du schon hast, bekommen'} außerdem ihre Ausrüstung aus dem Buch. Deine Änderungen daran bleiben.</p>`:'';
+async function frageAkteure(danach=frageNeustand){
+  await figurenpaket();  const n=(await AKTEURE.fehlen()).length, o=await AKTEURE.offen();if(!n&&!o){ui.notifications.info('Alle Figuren aus dem Paket gibt es in dieser Welt schon.');return danach()}
+  if(!n)return frage('sb-akteure',`<p>${o===1?'Für eine Figur':'Für '+o+' Figuren'} in dieser Welt bringt das Paket Ausrüstung aus dem Buch mit. Soll sie ergänzt werden?</p><p>Was du an den Figuren geändert hast, bleibt.</p>`,'Ergänzen','Später',alleAkteure,danach);
+  await frage('sb-akteure',`<p>${n===1?'Eine Figur aus dem Paket fehlt':n+' Figuren aus dem Paket fehlen'} noch in dieser Welt. ${n===1?'Soll sie':'Sollen sie alle'} jetzt als Akteur angelegt werden, mit Bild und Werten?</p>${AUSRUESTUNG(o)}<p>${ORTE_AKTEURE} Auf den Karten stehen sie noch nicht, und Spieler sehen sie dort nicht.</p>`,n===1?'Anlegen':'Alle anlegen','Später',alleAkteure,danach);
 }
 // Nach einem Sammelpaket: eine Frage für alles, was es in dieser Welt noch nicht gibt
 async function frageAlles(){
-  await figurenpaket();  const V14=game.release.generation>=14, bereit=!!paket(), b=bereit?(await SZENEN.neueBilder()).length:0, a=(await AKTEURE.fehlen()).length, o=await AKTEURE.offen(), texte=()=>V14&&bereit?frageTexte().catch(e=>console.error(ID,e)):null;
+  await figurenpaket();await SZENEN.eigeneOrte();const V14=game.release.generation>=14, bereit=!!paket(), b=bereit?(await SZENEN.neueBilder()).length:0, a=(await AKTEURE.fehlen()).length, o=await AKTEURE.offen(), texte=()=>V14&&bereit?frageTexte().catch(e=>console.error(ID,e)):frageNeustand();
   if(!bereit)ui.notifications.warn('Für die Karten fehlt noch das Paket mit Texten und Bildern. Lade es in der Karte, danach stehen sie an ihren Orten bereit.',{permanent:true});
   else if(!V14)ui.notifications.warn('Die spielbaren Karten brauchen Foundry 14.');
   else{await hinweisKarten();await hinweisVorlagen()}
-  if(!a&&!b)return o?frageAkteure().then(texte):texte();
+  if(!a&&!b)return o?frageAkteure(texte):texte();
   const was=[b&&BILD(b),a&&(a===1?'eine Figur':a+' Figuren')].filter(Boolean), eins=a+b===1;
   await frage('sb-alles',`<p>Neu ${eins?'ist':'sind'} ${new Intl.ListFormat('de').format(was)}. Soll jetzt ${eins?'das':'alles'} angelegt werden?</p>${b?FRAGT:''}${a?`<p>Aus Figuren werden Akteure mit Bild und Werten. ${ORTE_AKTEURE} Auf den Karten stehen sie noch nicht.</p>`:''}${AUSRUESTUNG(o)}`,eins?'Anlegen':'Alles anlegen','Später',
     async()=>{if(b)await alleBilder();if(a||o)await alleAkteure()},texte);
@@ -262,6 +269,7 @@ Hooks.once('init',()=>{
   game.settings.register(ID,'szenen',{scope:'world',config:false,type:Object,default:{},onChange:()=>SZENEN.melde()}); // Ort: Szene
   game.settings.register(ID,'orte',{scope:'world',config:false,type:Object,default:{},onChange:()=>{RUNDE.melde();POST.bald()}}); // eigene Orte der Spielleitung
   game.settings.register(ID,'vorgemerkt',{scope:'world',config:false,type:Array,default:[]}); // Karten, die schon einmal an ihrem Ort vorgemerkt waren
+  game.settings.register(ID,'behalten',{scope:'world',config:false,type:Object,default:{}}); // Szene oder Figur → Fassung, bei der der GM sie nicht erneuern wollte
   game.settings.register(ID,'verstauen',{name:'Verlassene Karten verstauen',hint:'Spielbare Karten, auf denen niemand mehr ist, wandern nach fünf Minuten in ein Kompendium. So bleibt das Anmelden schnell. Beim Öffnen am Ort kommen sie zurück, mit allem, was dort steht.',scope:'world',config:true,type:Boolean,default:true,onChange:an=>{if(an)KARTEN.LAGER.frage().catch(e=>console.error(ID,e))}});
   game.settings.register(ID,'sperre',{scope:'world',config:false,type:Object,default:{}}); // welcher Browser gerade Karten verstaut oder holt, und bis wann das gilt
   game.settings.register(ID,'davor',{scope:'world',config:false,type:Array,default:[]}); // die letzten aktiven Szenen, die keine spielbare Karte sind, neueste zuerst

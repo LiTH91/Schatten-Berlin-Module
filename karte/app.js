@@ -390,7 +390,7 @@ const wiki=t=>t?marke2('quelle','Nicht offiziell, nach Fan-Wiki und Autoren-Blog
 const bezirkZu=p=>p.b&&!p.r.includes(BEZIRKE[p.b].n.replace(/^(Aztech-|\S+ )/,''))?BEZIRKE[p.b].n:''; // nur, wenn die Rolle ihn nicht schon nennt
 // zettel zählt im Foundry-Fenster die Notizen der Runde zu einer Seite
 const mitNotiz=k=>{const n=(leit()&&S.notiz[k.replace('/',':')]?1:0)+(KARTE.zettel?.(k)??0);return n?`<em>${n>1?n+' Notizen':'Notiz'}</em>`:''};
-const EIGEN=o=>o.verborgen?'Eigener Ort, für Spieler verborgen':'Eigener Ort', artUndGebiet=o=>KAT[o.kat]+(o.geb?', '+gebiet(o.geb):'');
+const EIGEN=o=>o.verborgen?'Eigener Ort eurer Runde, nicht offiziell, für Spieler verborgen':'Eigener Ort eurer Runde, nicht offiziell', artUndGebiet=o=>KAT[o.kat]+(o.geb?', '+gebiet(o.geb):'');
 const zeile=(k,n,sub='',fund='',such)=>link(k,`${daumen(k)}${mitNotiz(k)}<b>${such?hell(n):esc(n)}</b>${sub?`<span>${such?hell(sub):esc(sub)}</span>`:''}${fund?`<small>${fund}</small>`:''}`,'zeile');
 const ortZeile=(o,mitGebiet=true)=>zeile('ort/'+o.id,o.n,(mitGebiet?artUndGebiet(o):KAT[o.kat])+(o.eigen?' · '+EIGEN(o):''));
 const personZeile=(p,mitBezirk=true)=>zeile('person/'+p.n,p.n,p.r+(mitBezirk&&bezirkZu(p)?' · '+bezirkZu(p):''));

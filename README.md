@@ -36,6 +36,7 @@ Der Knopf mit den Hochhäusern steht links bei den Token-Werkzeugen und ein zwei
 - Figuren (System Shadowrun 6th Edition): NPC-Akteure für Passanten, Arbeiter, Gäste und Gegner, je Token einer. Auch sie kommen aus einem eigenen Paket, das nicht hier liegt.
 - Karte beleben: Ein Knopf für die Spielleitung verteilt passende Figuren auf der offenen spielbaren Karte und räumt sie wieder weg.
 - Sammelpaket: Karten und Figuren lassen sich auch in einer einzigen ZIP-Datei laden.
+- Neue Fassungen: Nach dem Laden eines neueren Pakets zeigt das Modul, welche Karten und Figuren der Welt veraltet sind. Erneuert wird, was die Spielleitung anhakt. Token bleiben dabei stehen. Pakete können auch eigene Orte der Runde mitbringen. Makros braucht es dafür keine.
 - Datum für alle und eigene Notizen der Spielleitung, gespeichert in der Welt
 
 Texte, Bilder und Grundrisse aus den Quellenbüchern sind **nicht** enthalten und werden hier auch nicht angeboten. Sie kommen aus einem eigenen Paket, das die Spielleitung in der Karte über „Paket laden“ einspielt. Ohne Paket zeigt die Karte Namen, Lage und Farben.

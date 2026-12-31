@@ -1,4 +1,4 @@
-Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.31.0, Stufe 4)
+Schatten-Berlin 2080, Modul für Foundry VTT 13 und 14 (Fassung 3.32.0, Stufe 4)
 
 Ein Knopf öffnet die Karte von Berlin in einem Fenster, für die Spielleitung und für die Spieler.
 Von selbst legt das Modul keine Szenen und keine Journale an.
@@ -165,7 +165,7 @@ Fenster und Ansicht (seit Fassung 3.24.1)
 - Schnelles Doppelklicken auf "Leitung" oder andere Tasten der Leiste klappt das Fenster nicht mehr ein. Ein Doppelklick auf eine freie
   Stelle der Titelleiste tut das weiterhin, das ist bei Foundry so.
 
-Schneller öffnen (seit Fassung 3.31.0)
+Schneller öffnen (seit Fassung 3.30.0)
 - Das Kommlink geht sofort auf. Die Stadtkarte lädt erst, wenn sie jemand braucht, etwa beim ersten Klick auf "Karte" oder "Leitung".
   Straßen und Wegenetz hebt der Browser auf und holt sie erst nach einer Änderung neu.
 - Wer wissen will, was bei ihm langsam ist: im Browser F12 drücken, in der Konsole
@@ -267,6 +267,9 @@ Eigene Orte der Spielleitung
   Karte, in der Liste und in der Suche. "Verbergen" nimmt ihn wieder weg.
 - Figuren rasten an eigenen Orten ein wie an allen anderen, und auch sie lassen sich mit einer Szene verknüpfen.
 - Eigene Orte sind als solche gekennzeichnet. Die Orte aus dem Buch bleiben, wie sie sind.
+- Ein Kartenpaket kann einen eigenen Ort der Runde mitbringen (seit Fassung 3.32.0). Er steht nach dem Laden von selbst auf der
+  Stadtkarte, sichtbar für alle, und ist mit seiner Karte verknüpft. Was die Spielleitung an ihm ändert, bleibt. Löscht sie ihn, bleibt er
+  weg, bis sie ihn in "Leitung" unter "Stadt" mit "Wieder auf die Karte setzen" zurückholt.
 
 Szenen an Orten
 - Die Spielleitung kann jeden Ort mit einer Szene ihrer Welt verknüpfen: in "Leitung" den Ort öffnen und unter
@@ -278,8 +281,7 @@ Szenen an Orten
 - Nach "Nur wer dort ist" bleibt die aktive Szene, wie sie war. Lädt ein Spieler seine Seite neu, landet er wieder in ihr.
 - Zu zehn Orten gibt es im Paket einen Grundriss. "Grundriss als Szene anlegen" macht daraus eine Szene im richtigen
   Maßstab, ohne Raster und ohne Wände. Alle auf einmal: "Leitung", "Stadt", "Grundrisse", "Alle Grundrisse als Szenen
-  anlegen", oder mit diesem Skript-Makro der Spielleitung:
-      game.modules.get('schatten-berlin-karte').api.grundrisse();
+  anlegen".
   Vorhandene Szenen und Verknüpfungen bleiben dabei, wie sie sind.
 - Auf den Plänen stehen Legende und Beschriftung aus dem Buch. Bitte ansehen, bevor die Spieler sie sehen.
 
@@ -289,8 +291,6 @@ Spielbare Karten (brauchen Foundry 14)
 - Eine Karte wird erst dann zur Szene, wenn sie jemand braucht (seit Fassung 3.27.0). Nach dem Laden ist jede an ihrem Ort
   vorgemerkt. Öffnet die Spielleitung sie dort oder kommt eine Figur an, legt Foundry sie an, das dauert ein paar Sekunden.
   Der Grund: Foundry schickt bei jeder Anmeldung alle Szenen der Welt an alle, und viele Karten machen das Anmelden langsam.
-- Alle auf einmal anlegen geht weiter mit diesem Skript-Makro, nötig ist es nicht:
-  game.modules.get('schatten-berlin-karte').api.karten();
 - Angelegt werden eine Szene mit einer Ebene je Etage, mit Wänden, Türen und Licht, und ein Journal mit Originalplan und
   Legende. Das Journal sieht nur die Spielleitung. Was die ganze Karte betrifft, hängt daraus als Pin auf der Karte.
 - Manche Karten bringen auch Bücher für die Spieler mit, mit dem gewohnten Buchzeichen: kurze Erklärungen, was die Dinge im
@@ -307,19 +307,35 @@ Spielbare Karten (brauchen Foundry 14)
   Die Karten haben ein Grundlicht: Eine Figur sieht den ganzen Raum, in dem sie steht, nicht nur den Schein der Lampen.
 - Beides stellt die Spielleitung in "Leitung" unter "Stadt" mit "Licht, Türen, Ausgänge" um, für die offene Karte oder für
   alle. Karten aus Fassungen bis 3.12.0 stellt das Modul beim ersten Start einmal von selbst um. Wo die Spielleitung das Licht
-  schon selbst geändert hat, bleibt es. Als Skript-Makro: game.modules.get('schatten-berlin-karte').api.licht();
+  schon selbst geändert hat, bleibt es.
 - Enthalten sind Schrapnell, Blauer Engel, Kasbah, Das Babylon und das Vesuv-Automatencasino, dazu drei ganze Gelände mit
   mehreren Karten: die Emma-Goldman-Schule (4), der Spreeland Funpark (5) und die Osramhöfe (10).
 - Bei einem Gelände stehen alle Karten in "Leitung" auf der Seite des Orts zum Aufklappen, jede mit "Für mich" und
   "Für alle" zum Öffnen. Kommt dort eine Figur an, geht die Übersichtskarte auf: Schulhof, Platz des Funparks oder Hof I.
 - Das Kartenpaket braucht mindestens Fassung 3.15.0 des Moduls, also zuerst das Modul aktualisieren und dann das Paket laden.
-- Vorhänge versperren den Blick, aber nicht den Weg. Geheimtüren sieht nur die Spielleitung, sie öffnet sie mit einem
+- Vorhänge versperren den Blick, aber nicht den Weg, außer sie haben ein Türzeichen. Geheimtüren sieht nur die Spielleitung, sie öffnet sie mit einem
   Klick auf das Türzeichen. Milchglas lässt Licht durch, aber keinen Blick.
-  Vorhänge öffnen genauso: Der Stoff schiebt sich zur Seite zusammen (seit Fassung 3.31.0, für neu angelegte Szenen).
+  Vorhänge mit Türzeichen öffnen genauso: Der Stoff schiebt sich zur Seite zusammen (seit Fassung 3.31.0, für neu angelegte Szenen).
 - Im Ordner "Schatten-Berlin" steht hinter dem Namen "(spielbar)" oder "(Grundriss)". Szenen aus älteren Fassungen, die
   noch gleich heißen, bekommen den Zusatz, sobald die Spielleitung die Karte öffnet.
-- Ein Feld ist ein Meter. Eine geänderte Szene überschreibt das Modul nie. Für eine frische Fassung die alte Szene löschen
-  und die Karte am Ort wieder öffnen.
+- Ein Feld ist ein Meter. Eine vorhandene Szene ändert das Modul nur, wenn die Spielleitung es bestätigt, siehe "Neue Fassungen".
+
+Neue Fassungen von Karten und Figuren (seit Fassung 3.32.0)
+- Nach dem Laden eines Pakets vergleicht das Modul die Karten und Figuren der Welt damit, auch die verstauten Karten. Ist etwas veraltet,
+  zeigt es eine Liste mit Haken. Erneuert wird nur, was angehakt ist. Vorher am besten die Welt sichern, zurück geht es nicht.
+- Karten: Alle Wände, Türen und Lampen werden ersetzt, auch selbst gesetzte, ebenso die Felder an Treppen und Ausgängen. Token, Türzustände,
+  eigene Zeichnungen, Kacheln und eigene Kartenbilder bleiben, ebenso alles, was für Astral und Matrix aufgedeckt ist. Eigene Notizen
+  bleiben auch. Nur auf Karten von vor Fassung 3.32.0 setzt das Modul Notizen zu Seiten aus dem Paket beim ersten Mal neu.
+- Figuren: Werte, Ausrüstung aus dem Paket und die Notiz im Bogen werden ersetzt. Schaden, ausgegebenes Edge, Munition, Namen, eigene Bilder
+  und zusätzliche Ausrüstung bleiben.
+- Der Haken sitzt nur dort, wo das Modul sicher ist, dass niemand etwas geändert hat. Das weiß es erst bei allem, was mit Fassung 3.32.0
+  oder später angelegt oder erneuert wurde. Beim ersten Mal hakt die Spielleitung also selbst an, was sie nicht umgebaut hat, einzeln
+  oder mit "Alle anhaken". Was gerade offen ist oder in einem Kampf steckt, bleibt ebenfalls ohne Haken.
+- Figuren, die es im Paket nicht mehr gibt, stehen darunter einzeln zum endgültigen Löschen, immer zuerst ohne Haken.
+- Verstaute Karten holt das Modul kurz und legt sie danach wieder zurück.
+- Was nach "Übernehmen" ohne Haken bleibt, meldet das Modul erst bei der nächsten Fassung wieder. "Später" fragt beim nächsten Laden noch
+  einmal. Selbst nachsehen geht jederzeit in "Leitung" unter "Stadt" mit "Nach Veraltetem suchen".
+- Die früheren Makros zu Schatten-Berlin braucht es nicht mehr, sie können gelöscht werden. Was sie angelegt haben, erkennt das Modul wieder.
 
 Verlassene Karten werden verstaut (seit Fassung 3.27.0)
 - Ist fünf Minuten lang niemand auf einer spielbaren Karte, wandert sie von den Szenen ins Kompendium "Schatten-Berlin: verstaute
@@ -337,7 +353,7 @@ Verlassene Karten werden verstaut (seit Fassung 3.27.0)
   bleiben das Original und die Kopie als Szenen da.
 - In einer Welt, in der schon Karten liegen, fragt Foundry vorher einmal. Das erste Verstauen dauert einige Minuten. Vorher am besten die Welt
   sichern. Aus- und einschalten: in den Einstellungen von Schatten-Berlin mit "Verlassene Karten verstauen".
-- Verstaut wird nur, solange eine Spielleitung angemeldet ist. Makro: game.modules.get('schatten-berlin-karte').api.verstauen();
+- Verstaut wird nur, solange eine Spielleitung angemeldet ist.
 
 Ein- und Ausgänge (seit Fassung 3.14.0)
 - Die spielbaren Karten haben pinke Felder an den Ausgängen. Zieht ein Spieler das Token seines Charakters darauf, wird er gefragt:
@@ -362,7 +378,6 @@ Karte beleben (seit Fassung 3.15.0)
   alle, die in einem laufenden Kampf sind.
 - Manche Karten bleiben mit Absicht leer, das sagt der Knopf dann. Leute mit Namen setzt er nie, die stellt die Spielleitung selbst hin.
 - Es braucht das Figurenpaket und ein Kartenpaket ab Dezember 2026 mit den Plätzen, siehe unten "schatten-berlin-nachtrag.zip".
-  Als Skript-Makro: game.modules.get('schatten-berlin-karte').api.beleben();
 
 Ein Buch je Raum (seit Fassung 3.15.0)
 - Jeder Raum und jedes Lokal hat nur noch ein Buch. Spieler lesen darin die kurze Erklärung. Die Spielleitung sieht darunter zusätzlich
@@ -415,23 +430,26 @@ Figuren für die Szenen: Passanten, Arbeiter, Gäste, Musiker
   "Stadt", "Neues Paket laden". Karten, Texte und Bilder bleiben dabei, wie sie sind.
 - Danach fragt Foundry, ob alle Figuren angelegt werden sollen. Je Token entsteht ein NPC-Akteur mit Bild und einfachen Werten,
   alle im Ordner "Schatten-Berlin Passanten". Auf Karten kommen sie durch Ziehen oder mit "Karte beleben".
-  Später geht es mit diesem Skript-Makro: game.modules.get('schatten-berlin-karte').api.akteure();
+  Später geht es in "Leitung" unter "Stadt" mit "Figuren anlegen".
 - Eine Figur kann mehrmals auf eine Karte. Jeder Token hat seinen eigenen Zustand, Schaden trifft nur ihn.
-- Umbenennen, verschieben und ändern ist erlaubt. Beim nächsten Laden kommt nur dazu, was fehlt, Vorhandenes bleibt unverändert.
+- Umbenennen, verschieben und ändern ist erlaubt. Beim nächsten Laden kommt dazu, was fehlt. Vorhandenes ändert
+  das Modul nur nach Rückfrage, siehe "Neue Fassungen".
 - Die Werte sind für das System "Shadowrun 6th Edition" (geprüft am Quelltext der Fassung 4.0.11). Welche Vorlage aus welchem Buch
   dahintersteckt, steht in den Notizen des Akteurs.
 - Neuere Figurenpakete bringen auch Ausrüstung aus den Büchern mit, dazu Gegner im Ordner "Schatten-Berlin Gegner". Figuren, die es in
   der Welt schon gibt, bekommen ihre Ausrüstung einmal dazu. Was die Spielleitung geändert oder gelöscht hat, bleibt so.
+- Leute mit Namen kommen in den Ordner "Schatten-Berlin NSC" (seit Fassung 3.32.0). Ihre Token sind mit dem Akteur verknüpft, und
+  "Karte beleben" stellt sie nie auf. Wer sie schon hat, bekommt sie nicht doppelt.
 - Ist ein Porträt in einem neueren Paket überarbeitet, bekommen es auch vorhandene Figuren (seit Fassung 3.16.0). Ein Bild, das die
   Spielleitung selbst gewählt hat, bleibt. Token, die schon auf einer Karte stehen, behalten das alte.
-- Das Figurenpaket braucht mindestens Fassung 3.10.0 des Moduls, Gegner und Ausrüstung brauchen 3.15.0.
+- Das Figurenpaket braucht mindestens Fassung 3.10.0 des Moduls, Gegner und Ausrüstung brauchen 3.15.0, das Paket mit Leuten mit Namen 3.32.0.
 
 Alles auf einmal: das Sammelpaket
 - "schatten-berlin-karten-und-figuren.zip" enthält alle spielbaren Karten, alle Figuren und die Stimmungsbilder in einer Datei.
-  Geladen wird es wie die anderen: "Leitung", "Stadt", "Neues Paket laden", ohne die ZIP zu entpacken. Es braucht mindestens Fassung 3.22.0 des Moduls.
-- Danach kommt eine einzige Frage: "Alles anlegen" legt die Stimmungsbilder und NPC-Akteure an, die es in der Welt noch nicht gibt.
+  Geladen wird es wie die anderen: "Leitung", "Stadt", "Neues Paket laden", ohne die ZIP zu entpacken. Es braucht mindestens Fassung 3.32.0 des Moduls.
+- Danach fragt Foundry nacheinander nur, was nötig ist: Fehlendes anlegen, neue Texte und neue Fassungen. "Alles anlegen" legt die Stimmungsbilder und NPC-Akteure an, die es in der Welt noch nicht gibt.
   Die spielbaren Karten stehen dann an ihren Orten bereit und entstehen beim ersten Öffnen.
-  Vorhandenes bleibt, wie es ist.
+  Vorhandenes ändert sich nur, wenn die Spielleitung es anhakt.
 - Das Paket mit Texten und Bildern der Stadt, "schatten-berlin-paket.zip", muss schon geladen sein, sonst lassen sich nur
   die Figuren anlegen.
 - Bricht das Hochladen ab, einfach noch einmal laden. Bilder, die schon auf dem Server liegen, werden dabei übersprungen.

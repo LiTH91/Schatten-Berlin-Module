@@ -2,10 +2,10 @@
 const ARTEN={
   'schatten-berlin':{passt:/^(?:spiel\.json|leitung\.json|(?:bilder|plaene)\/[\w-]+\.webp)$/,muss:['spiel.json','leitung.json'],ordner:['bilder','plaene'],unter:''},
   'schatten-berlin-karten':{passt:/^(?:karten\.json|(?:karten|tueren)\/[\w-]+\.webp)$/,muss:['karten.json'],ordner:['karten','tueren'],unter:'/karten',format:7},
-  'schatten-berlin-figuren':{passt:/^(?:akteure\.json|akteure\/[\w-]+\.webp)$/,muss:['akteure.json'],ordner:['akteure'],unter:'/akteure'},
+  'schatten-berlin-figuren':{passt:/^(?:akteure\.json|akteure\/[\w-]+\.webp)$/,muss:['akteure.json'],ordner:['akteure'],unter:'/akteure',format:2},
   'schatten-berlin-stimmung':{passt:/^(?:stimmung\.json|stimmung\/[\w-]+\.webp)$/,muss:['stimmung.json'],ordner:['stimmung'],unter:'/stimmung'},
   'schatten-berlin-logos':{passt:/^(?:logos\.json|logos\/[\w-]+\.webp)$/,muss:['logos.json'],ordner:['logos'],unter:'/logos'}
-}, GROESSTE=12e6, SAMMLUNG=9; // höchstes Format eines Sammelpakets
+}, GROESSTE=12e6, SAMMLUNG=10; // höchstes Format eines Sammelpakets
 const nein=t=>{throw new Error(t)};
 
 // Liest das Verzeichnis am Ende der ZIP-Datei. Liefert Name → Funktion, die den Inhalt entpackt.

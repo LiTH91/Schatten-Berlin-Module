@@ -17,8 +17,8 @@ export function lager(ID,{texte}){
     await P.configure({ownership:{PLAYER:'NONE',TRUSTED:'NONE',ASSISTANT:'OWNER',GAMEMASTER:'OWNER'}}); // Spieler sollen dort keine Orte lesen
     await verzeichnis();return P;
   })().finally(()=>{bau=null}));
-  const verzeichnis=()=>pack()?.getIndex({fields:['karte','kopie'].map(f=>`flags.${ID}.${f}`)});
-  const liste=()=>[...pack()?.index??[]].filter(e=>!game.scenes.get(e._id)).map(e=>({id:e._id,name:e.name,karte:e.flags?.[ID]?.karte??null,kopie:e.flags?.[ID]?.kopie??null}));
+  const verzeichnis=()=>pack()?.getIndex({fields:['karte','kopie','stand'].map(f=>`flags.${ID}.${f}`)});
+  const liste=()=>[...pack()?.index??[]].filter(e=>!game.scenes.get(e._id)).map(e=>({id:e._id,name:e.name,karte:e.flags?.[ID]?.karte??null,kopie:e.flags?.[ID]?.kopie??null,stand:e.flags?.[ID]?.stand??null}));
 
   // Immer nur einer: im eigenen Browser über eine Reihe, zwischen mehreren Browsern der Spielleitung über eine Sperre in der Welt.
   // Sonst löscht der eine die Kopie, auf die sich der andere gerade verlässt. Die Sperre läuft ab, falls ein Browser mittendrin zugeht.
@@ -120,5 +120,6 @@ export function lager(ID,{texte}){
   async function start(){
     if(!game.user.isGM)return;await verzeichnis();setInterval(()=>{if(an())raeume().catch(e=>console.error(ID,e))},TAKT);await frage();
   }
-  return{start,frage,verstaue,hole,verwirf,raeume,liste,allein,kampf,eindeutig,bereit:verzeichnis,gesperrt:()=>!!pack()?.locked,brauche:id=>zuletzt.set(id,Date.now()),hat:id=>liste().some(e=>e.id===id),finde:(karte,kopie=null)=>liste().find(e=>e.karte===karte&&e.kopie===kopie)??null};
+  const lies=id=>frisch(id).catch(()=>null); // eine verstaute Karte samt Inhalt, nur zum Ansehen. Das dauert je Karte spürbar, also nie alle auf Verdacht
+  return{start,lies,frage,verstaue,hole,verwirf,raeume,liste,allein,kampf,eindeutig,bereit:verzeichnis,gesperrt:()=>!!pack()?.locked,brauche:id=>zuletzt.set(id,Date.now()),hat:id=>liste().some(e=>e.id===id),finde:(karte,kopie=null)=>liste().find(e=>e.karte===karte&&e.kopie===kopie)??null};
 }

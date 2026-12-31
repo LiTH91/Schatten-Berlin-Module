@@ -11,7 +11,7 @@ const NAH=.5; // so weit darf eine Figur vom Ort entfernt stehen, in Karteneinhe
 const MASS={babylon:21.5,engel:52.5,funpark:6.45,hauergasse:13.4,kasbah:36.5,keller:13.4,osram:5.6,schrapnell:43.5,schule:11.3,vesuv:21.75};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`), und=L=>L.length<2?L.join():`${L.slice(0,-1).join(', ')} und ${L.at(-1)}`;
 
-export function szenen(ID,nacheinander,{figuren,karten,paket,bildpaket,fenster,stadt}){
+export function szenen(ID,nacheinander,{figuren,karten,paket,bildpaket,fenster,stadt,vorrat}){
   const AUS=ausgaenge(ID);
   const hoerer=new Set(), stand=new Map(); // stand: wo jede Figur zuletzt war, damit nur eine Ankunft zählt und nicht jede Änderung am Akteur
   const alle=()=>game.settings.get(ID,'szenen')??{};
@@ -221,6 +221,23 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,bildpaket,fenster,s
     if(Object.keys(neu).length)await nacheinander(()=>game.settings.set(ID,'szenen',{...alle(),...neu}));
     if(W.size>game.settings.get(ID,'vorgemerkt').length)await nacheinander(()=>game.settings.set(ID,'vorgemerkt',[...W]));
   }
+  // Ein Kartenpaket kann einen eigenen Ort der Runde mitbringen: eigenerOrt = {n, k, x, y, b, t, g, bild, alt?: {t: [frühere Texte], g: […]}}. Er kommt einmal von selbst auf die Stadtkarte.
+  // Steht seine Karte schon in vorgemerkt, hat der GM ihn gelöscht, dann bleibt er weg, bis er ihn unter „Stadt“ zurückholt. Was der GM an ihm ändert, bleibt.
+  async function eigeneOrte(nochmal=false){
+    if(!bereit14()||!game.user.isGM)return;const L=(await karten.liste()).filter(k=>k.eigen);if(!L.length)return;
+    const neu=[], setze=(k,v)=>JSON.stringify(v)===JSON.stringify(game.settings.get(ID,k))?null:game.settings.set(ID,k,v);
+    await nacheinander(async()=>{
+      const O={...game.settings.get(ID,'orte')}, V={...alle()}, W=new Set(game.settings.get(ID,'vorgemerkt'));
+      for(const {id,nr,name,eigen:{alt={},...e}} of L){
+        const da=O[nr];
+        if(da){const D=O[nr]={...da};for(const f of['t','g'])if(alt[f]?.includes(da[f]))D[f]=e[f];if(e.bild&&da.bild?.includes(`/${ID}/karten/`)&&da.bild.split('/').pop()===e.bild.split('/').pop())D.bild=e.bild;continue}
+        if(W.has(id)&&!nochmal)continue;
+        O[nr]={...e,v:false};W.add(id);V[nr]??={n:e.n,x:e.x,y:e.y,k:id,kn:`${name} (spielbar)`};neu.push(e.n);
+      }
+      await setze('orte',O);await setze('szenen',V);await setze('vorgemerkt',[...W]); // vorgemerkt zuletzt: Bricht es vorher ab, kommt der Ort beim nächsten Mal
+    });
+    if(neu.length)ui.notifications.info(`${und(neu)} ${neu.length>1?'stehen':'steht'} jetzt als eigener Ort auf der Stadtkarte. Alle Spieler sehen den Ort, sein Bild und den Text für alle. Mit „Verbergen“ auf seiner Seite nimmst du ihn wieder weg.`,{permanent:true});
+  }
   // Wirft weg, was auf einer verstauten Karte passiert ist
   async function zuruecksetzen(ort){
     const v=alle()[ort];if(!v||!LAGER.hat(v.s))return;const D=foundry.applications.api.DialogV2, id='sb-neu';await foundry.applications.instances.get(id)?.close({animate:false});
@@ -273,8 +290,9 @@ export function szenen(ID,nacheinander,{figuren,karten,paket,bildpaket,fenster,s
 
   // Ein eigener Ort wurde umbenannt, versetzt oder gelöscht: die Verknüpfung zieht mit
   const folge=(id,o)=>{const v=alle()[id];if(v&&(!o||v.n!==o.n||v.x!==o.x||v.y!==o.y))return setzen(id,o?{...v,n:o.n,x:o.x,y:o.y}:null)};
-  return{melde,gerufen,bereit,folge,grundrisse,alleKarten,alleBilder,neueBilder,leeren(){hoerer.clear();plaene=[]},fuerKarte:{
-    plaene(P,O){plaene=P;orte=O;fertig?.();fertig=null;namen().then(vormerken).catch(e=>console.error(ID,e))}, grundrisse, raeumen:async()=>{const n=await LAGER.raeume(true);ui.notifications.info(n?`${n===1?'Eine Karte ist':n+' Karten sind'} verstaut.`:'Es gibt gerade nichts zu verstauen.')},
+  return{melde,gerufen,bereit,folge,grundrisse,alleKarten,alleBilder,neueBilder,eigeneOrte,leeren(){hoerer.clear();plaene=[]},fuerKarte:{
+    ...vorrat, holeOrte:()=>eigeneOrte(true), ohneOrt:()=>{const O=game.settings.get(ID,'orte');return karten.liste().then(L=>L.filter(k=>k.eigen&&!O[k.nr]).map(k=>k.eigen.n))},
+    plaene(P,O){plaene=P;orte=O;fertig?.();fertig=null;namen().then(()=>eigeneOrte()).then(vormerken).catch(e=>console.error(ID,e))}, grundrisse, raeumen:async()=>{const n=await LAGER.raeume(true);ui.notifications.info(n?`${n===1?'Eine Karte ist':n+' Karten sind'} verstaut.`:'Es gibt gerade nichts zu verstauen.')},
     karten:()=>karten.liste(), hatKarte:id=>!!karten.szene(id), verstaut:id=>!!LAGER.finde(id), verstaute:()=>LAGER.liste().map(e=>({id:e.id,name:e.name})).sort((a,b)=>a.name.localeCompare(b.name,'de')), raeumtAuf:()=>game.settings.get(ID,'verstauen')&&game.settings.get(ID,'verstautGefragt'), schliesse:ort=>schliesseOrt(szene(alle()[ort].s)), zuruecksetzen, licht:()=>karten.einstellen(), alleKarten, spielbar, vorlage,
     bild, alleBilder, bilder:()=>STIMMUNG.bilder(), hatBild:nr=>!!STIMMUNG.ausPaket(nr),
     // Weitere Szenen eines Orts neben der verknüpften

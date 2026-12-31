@@ -4,9 +4,14 @@ import {ausgaenge} from './ausgaenge.js';
 import {lager as lagerhaus} from './lager.js';
 
 // Vorhänge sind Türen, deren Blatt sich beim Öffnen zur Angel hin zusammenschiebt. Ohne das Modul zeigt Foundry sie als Schwenktür.
-const RAFFEN='schatten-berlin-raffen';
+export const RAFFEN='schatten-berlin-raffen';
 export const vorhaenge=()=>{const A=CONFIG.Wall?.animationTypes;if(A)A[RAFFEN]={label:'Vorhang (Schatten-Berlin)',duration:750,animate(offen){
   const {scaleX,scaleY}=this._closedPosition, parent=this._animatedPosition;return[{parent,attribute:'scaleX',to:scaleX*(offen?.24:1)},{parent,attribute:'scaleY',to:scaleY*(offen?1.1:1)}]}}};
+const BAUART=1; // erhöhen, wenn szene() aus demselben Paket etwas anderes baut. Dann gelten vorhandene Szenen als veraltet.
+export const stempel=L=>{let h=0;for(const c of JSON.stringify(L))h=Math.imul(h,31)+c.charCodeAt(0)|0;return(h>>>0).toString(36)}; // woran Journale, Szenen und Figuren erkennen, ob sie noch der Stand des Pakets sind
+// Was der GM an einer Szene geändert haben kann und beim Erneuern verlöre: Größe, Wände und Lampen. Ob eine Tür gerade offen ist, zählt nicht.
+export const abdruck=d=>stempel([d.width,d.height,d.grid.size,[...d.walls].map(w=>`${[...w.c].map(Math.round)} ${w.door||0} ${w.animation?.type===RAFFEN?1:0} ${w.sight??20} ${w.light??20} ${w.move??20}`).sort(),[...d.lights].map(l=>`${Math.round(l.x)} ${Math.round(l.y)} ${Math.round((l.config?.dim??0)*10)} ${String(l.config?.color??'').toLowerCase()}`).sort()]);
+const fassung=k=>stempel([BAUART,k.breite,k.hoehe,k.raster,k.start,k.uebergaenge,k.ebenen.map(({pins,...E})=>E)]), felder=k=>stempel(k.ausgaenge??0); // ohne Journal und Bücher, die ersetzt frageTexte. Die Ausgänge zählen einzeln, weil nachtragen() sie auch allein setzt
 export function karten(ID,{paket}){
   const AUS=ausgaenge(ID);
   // Neben dem Hauptpaket mit den Berliner Karten können Zusatzpakete liegen. Jedes steht unter seiner Kennung in `zusatz` und ersetzt nur sich selbst.
@@ -33,7 +38,6 @@ export function karten(ID,{paket}){
   const seiten=L=>L.map(([name,html],i)=>({name,type:'text',sort:(i+2)*1000,title:{show:true,level:1},text:{format:1,content:html}}));
   // Je Raum gibt es ein Buch. Was darin nur der GM lesen soll, steht als viertes in k.gast und wird ein geheimer Abschnitt, den Foundry Spielern nicht zeigt.
   const gastseiten=L=>seiten(L.map(([name,html,,gm])=>[name,gm?`${html}\n<section class="secret" id="secret-${stempel([name,gm]).padEnd(16,'0')}"><p><em>Nur für die Spielleitung</em></p>\n${gm}</section>`:html]));
-  const stempel=L=>{let h=0;for(const c of JSON.stringify(L))h=Math.imul(h,31)+c.charCodeAt(0)|0;return(h>>>0).toString(36)}; // woran ein Journal erkennt, ob seine Texte noch die des Pakets sind
   async function journal(k,ort,P){
     const da=heft(ort);if(da)return da;
     const plan=P.dateien[`karten/${k.plan}`]??paket()?.dateien[`plaene/${k.plan}`], S=seiten(k.journal); // ein Zusatzpaket bringt seinen Plan selbst mit
@@ -48,12 +52,12 @@ export function karten(ID,{paket}){
   }
   const gastpins=(k,ort,j)=>k.gast.flatMap(([name,,wo])=>{
     const s=j.pages.find(p=>p.name===name);
-    return s?wo.map(([e,x,y])=>({entryId:j.id,pageId:s.id,x,y,levels:[kennung(ort,e)],elevation:k.ebenen.find(E=>E.id===e).unten,iconSize:40,fontSize:24,text:name,texture:{src:'icons/svg/book.svg'}})):[];
+    return s?wo.map(([e,x,y])=>({entryId:j.id,pageId:s.id,x,y,levels:[kennung(ort,e)],elevation:k.ebenen.find(E=>E.id===e).unten,iconSize:40,fontSize:24,text:name,texture:{src:'icons/svg/book.svg'},flags:{[ID]:{buch:true}}})):[];
   });
   // Die Bücher des GM: E.pins = [[x, y, Name der Seite oder ihre Nummer aus der Legende], …]
   const gmpins=(k,ort,j)=>k.ebenen.flatMap(E=>E.pins.flatMap(([x,y,nr])=>{
     const s=j.pages.find(p=>p.name===nr)??j.pages.find(p=>p.name.startsWith(nr+' '));
-    return s?[{entryId:j.id,pageId:s.id,x,y,levels:[kennung(ort,E.id)],elevation:E.unten,iconSize:40,fontSize:24,text:s.name,texture:{src:'icons/svg/book.svg'}}]:[];
+    return s?[{entryId:j.id,pageId:s.id,x,y,levels:[kennung(ort,E.id)],elevation:E.unten,iconSize:40,fontSize:24,text:s.name,texture:{src:'icons/svg/book.svg'},flags:{[ID]:{buch:true}}}]:[];
   }));
   async function freigeben(s,wer){
     const ort=s?.getFlag(ID,'karte'), j=ort&&heft(ort,true);if(!j)return;
@@ -115,6 +119,7 @@ export function karten(ID,{paket}){
     if(alt.length)await s.deleteEmbeddedDocuments('Drawing',alt);
     if(neu.length)await s.createEmbeddedDocuments('Drawing',neu);
     if(!s.getFlag(ID,'ausgaenge'))await s.setFlag(ID,'ausgaenge',true);
+    const f=s.getFlag(ID,'stand');if(k&&f&&f[2]!==felder(k))await s.setFlag(ID,'stand',[f[0],f[1],felder(k)]);
   }
   // Szenen aus Fassungen bis 3.7.1 bekommen die Markierung der Treppen einmal nachträglich, die bis 3.12.0 das Licht und die Türstreifen; löscht der GM sie, bleiben sie weg.
   // Das Licht ändert sich nur, wo noch das alte des Moduls eingestellt ist.
@@ -138,9 +143,10 @@ export function karten(ID,{paket}){
     if(n)ui.notifications.info(`${n===1?'Eine spielbare Karte hat':n+' spielbare Karten haben'} jetzt pinke Felder an den Ausgängen. Geht die Figur eines Spielers darauf, wird er gefragt, ob sie den Ort verlässt.`);
   }
   // Bringt die Bücher einer Szene auf den Stand der Journale, auch wenn deren Seiten inzwischen ersetzt sind
+  const unser=s=>[...s.notes].some(n=>n.flags?.[ID]?.buch)?n=>n.flags?.[ID]?.buch:()=>true; // Bücher tragen seit 3.32.0 eine Flagge, eigene Pins des GM auf dieselben Seiten bleiben dann stehen
   async function buecher(s,id,k){
     const j=heft(id), g=heft(id,true), eigene=new Set([...k.journal.map(([n])=>n),...(k.entfallen??[])]);
-    const alt=[...s.notes].filter(n=>j&&n.entryId===j.id&&(!j.pages.get(n.pageId)||eigene.has(j.pages.get(n.pageId).name))||g&&n.entryId===g.id).map(n=>n.id), neu=[...(j?gmpins(k,id,j):[]),...(g&&k.gast?gastpins(k,id,g):[])];
+    const alt=[...s.notes].filter(unser(s)).filter(n=>j&&n.entryId===j.id&&(!j.pages.get(n.pageId)||eigene.has(j.pages.get(n.pageId).name))||g&&n.entryId===g.id).map(n=>n.id), neu=[...(j?gmpins(k,id,j):[]),...(g&&k.gast?gastpins(k,id,g):[])];
     if(alt.length)await s.deleteEmbeddedDocuments('Note',alt);if(neu.length)await s.createEmbeddedDocuments('Note',neu);
   }
   const LAGER=lagerhaus(ID,{texte:s=>{const id=s.getFlag(ID,'karte');return`${heft(id)?.getFlag(ID,'texte')??''} ${heft(id,true)?.getFlag(ID,'texte')??''}`}});
@@ -175,7 +181,13 @@ export function karten(ID,{paket}){
     },
     // Welche Karten es gibt. nr ist die Nummer des Orts, bei Karten außerhalb Berlins passt sie zu keinem.
     // Allzweck-Karten haben keine, dafür in `vorlage` die Arten von Orten, zu denen sie passen
-    liste:async()=>Object.entries(await alle()).map(([id,{k}])=>({id,nr:k.ort??null,name:k.name,vorlage:k.vorlage??null})),
+    liste:async()=>Object.entries(await alle()).map(([id,{k,P}])=>({id,nr:k.ort??null,name:k.name,vorlage:k.vorlage??null,eigen:k.eigenerOrt?{...k.eigenerOrt,bild:P.dateien[`karten/${k.eigenerOrt.bild}`]??''}:null})),
+    // Für neustand.js: wie die Szene aus dem geladenen Paket aussähe. echt: mit den Büchern, dafür legt es fehlende Journale an
+    setzeAusgaenge,
+    async bauplan(id,echt=false){
+      const {k,P}=(await alle())[id]??{};if(!k)return null;const j=echt?await journal(k,id,P):{pages:[]}, g=echt&&k.gast?await gastheft(k,id):null;
+      let d;return{k,stand:fassung(k),felder:felder(k),paket:P.kennung,get d(){return d??=szene(k,id,j,g,null,P)},buecher:s=>buecher(s,id,k)};
+    },
     // Vorhandene Journale, deren Texte nicht die des geladenen Pakets sind
     veraltet:async()=>Object.entries(await alle()).filter(([id,{k}])=>{const j=heft(id);return j&&(j.getFlag(ID,'texte')!==stempel(k.journal)||k.gast&&heft(id,true)?.getFlag(ID,'texte')!==stempel(k.gast))}).map(([id,{k}])=>({id,name:k.name})),
     // Gleichnamige Seiten behalten ihre Kennung, damit eigene Pins des GM weiter stimmen. Gelöscht wird nur, was das Paket als entfallen nennt, eigene Seiten des GM bleiben.
@@ -194,14 +206,14 @@ export function karten(ID,{paket}){
         await j.setFlag(ID,'texte',stempel(L));
       };
       const paketseiten=new Set([...k.journal.map(([n])=>n),...(k.entfallen??[])]);
-      for(const s of S){const alt=[...s.notes].filter(n=>n.entryId===j.id&&paketseiten.has(j.pages.get(n.pageId)?.name)).map(n=>n.id);if(alt.length)await s.deleteEmbeddedDocuments('Note',alt)}
+      for(const s of S){const alt=[...s.notes].filter(unser(s)).filter(n=>n.entryId===j.id&&paketseiten.has(j.pages.get(n.pageId)?.name)).map(n=>n.id);if(alt.length)await s.deleteEmbeddedDocuments('Note',alt)}
       await abgleich(j,k.journal,k.entfallen??[]);
       for(const s of S)await s.createEmbeddedDocuments('Note',gmpins(k,id,j));
       if(!k.gast)return;
       // Die Bücher der Spieler setzt das Modul neu, in älteren Szenen also zum ersten Mal
       const g=await gastheft(k,id);await abgleich(g,k.gast,k.gastEntfallen??[],gastseiten(k.gast));
       for(const s of S){
-        const alt=[...s.notes].filter(n=>n.entryId===g.id).map(n=>n.id);if(alt.length)await s.deleteEmbeddedDocuments('Note',alt);
+        const alt=[...s.notes].filter(unser(s)).filter(n=>n.entryId===g.id).map(n=>n.id);if(alt.length)await s.deleteEmbeddedDocuments('Note',alt);
         await s.createEmbeddedDocuments('Note',gastpins(k,id,g));if(s.active)await freigeben(s);
       }
     },
@@ -218,6 +230,7 @@ export function karten(ID,{paket}){
       const da=suche();if(da)return{szene:da,neu:false};await LAGER.bereit();if(LAGER.finde(id,o?.id??null))return null;
       ui.notifications.info(`„${k.name}“ wird angelegt.`);const j=await journal(k,id,P), g=k.gast?await gastheft(k,id):null;const d=szene(k,id,j,g,(await ordner('Scene')).id,P);
       if(o){d.name=`${o.n}: ${k.name}`;d.flags[ID].kopie=o.id}
+      d.flags[ID].stand=[fassung(k),abdruck(d),felder(k)];
       return{szene:await getDocumentClass('Scene').create(d),neu:true};
       });return r??this.neu(id,o);
     }
