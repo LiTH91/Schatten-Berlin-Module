@@ -125,6 +125,7 @@ export function karten(ID,{paket}){
   // Das Licht ändert sich nur, wo noch das alte des Moduls eingestellt ist.
   async function nachtragen(){
     if(!(game.release.generation>=14)||game.users.activeGM?.id!==game.user.id)return;
+    for(const s of game.scenes)if(s.getFlag(ID,'karte'))await doppelte(s);
     for(const s of game.scenes)if(s.getFlag(ID,'karte')&&!s.getFlag(ID,'zonen')){
       const z=zonen(s.regions,s.levels);if(z.length)await s.createEmbeddedDocuments('Drawing',z);await s.setFlag(ID,'zonen',true);
     }
@@ -144,6 +145,11 @@ export function karten(ID,{paket}){
   }
   // Bringt die Bücher einer Szene auf den Stand der Journale, auch wenn deren Seiten inzwischen ersetzt sind
   const unser=s=>[...s.notes].some(n=>n.flags?.[ID]?.buch)?n=>n.flags?.[ID]?.buch:()=>true; // Bücher tragen seit 3.32.0 eine Flagge, eigene Pins des GM auf dieselben Seiten bleiben dann stehen
+  // 3.32.0 ließ beim Ersetzen der Texte in älteren Szenen die bisherigen Bücher der Spieler unter den neuen liegen
+  async function doppelte(s){
+    const wo=n=>[n.entryId,n.pageId,n.x,n.y,...n.levels??[]].join(), neu=new Set([...s.notes].filter(n=>n.flags?.[ID]?.buch).map(wo));if(!neu.size)return;
+    const weg=[...s.notes].filter(n=>!n.flags?.[ID]?.buch&&neu.has(wo(n))).map(n=>n.id);if(weg.length)await s.deleteEmbeddedDocuments('Note',weg);
+  }
   async function buecher(s,id,k){
     const j=heft(id), g=heft(id,true), eigene=new Set([...k.journal.map(([n])=>n),...(k.entfallen??[])]);
     const alt=[...s.notes].filter(unser(s)).filter(n=>j&&n.entryId===j.id&&(!j.pages.get(n.pageId)||eigene.has(j.pages.get(n.pageId).name))||g&&n.entryId===g.id).map(n=>n.id), neu=[...(j?gmpins(k,id,j):[]),...(g&&k.gast?gastpins(k,id,g):[])];
@@ -151,7 +157,7 @@ export function karten(ID,{paket}){
   }
   const LAGER=lagerhaus(ID,{texte:s=>{const id=s.getFlag(ID,'karte');return`${heft(id)?.getFlag(ID,'texte')??''} ${heft(id,true)?.getFlag(ID,'texte')??''}`}});
   async function hole(id){
-    const {szene:s,texte:t}=await LAGER.hole(id), karte=s.getFlag(ID,'karte');if(t==null||!karte||t===`${heft(karte)?.getFlag(ID,'texte')??''} ${heft(karte,true)?.getFlag(ID,'texte')??''}`)return s;
+    const {szene:s,texte:t}=await LAGER.hole(id), karte=s.getFlag(ID,'karte');await doppelte(s);if(t==null||!karte||t===`${heft(karte)?.getFlag(ID,'texte')??''} ${heft(karte,true)?.getFlag(ID,'texte')??''}`)return s;
     const k=(await alle())[karte]?.k;if(k)await buecher(s,karte,k);return s; // die Texte sind neu, seit die Karte im Lager liegt
   }
   const laufend=new Map(); // Kommen zwei zugleich an, entsteht trotzdem nur eine Szene
@@ -194,6 +200,7 @@ export function karten(ID,{paket}){
     // Die Bücher zu den Seiten des Pakets setzt das Modul neu, denn ein Paket kann Einträge zusammenlegen.
     async erneuere(id){
       const k=(await alle())[id]?.k, j=heft(id), S=vonKarte(id);if(!k||!j)return;
+      const U=new Map(S.map(s=>[s,unser(s)])); // vor dem ersten neuen Buch festhalten, danach gälten die alten ohne Flagge als Pins des GM
       const abgleich=async(j,L,entfallen,neu=seiten(L))=>{
         const da=new Map([...j.pages].filter(p=>p.type==='text').map(p=>[p.name,p.id])), weg=[...j.pages].filter(p=>p.type==='text'&&entfallen.includes(p.name)).map(p=>p.id); // auch, wenn ein Name mehrmals vorkommt
         const aendern=neu.filter(p=>da.has(p.name)).map(p=>({_id:da.get(p.name),...p})), dazu=neu.filter(p=>!da.has(p.name));
@@ -206,14 +213,14 @@ export function karten(ID,{paket}){
         await j.setFlag(ID,'texte',stempel(L));
       };
       const paketseiten=new Set([...k.journal.map(([n])=>n),...(k.entfallen??[])]);
-      for(const s of S){const alt=[...s.notes].filter(unser(s)).filter(n=>n.entryId===j.id&&paketseiten.has(j.pages.get(n.pageId)?.name)).map(n=>n.id);if(alt.length)await s.deleteEmbeddedDocuments('Note',alt)}
+      for(const s of S){const alt=[...s.notes].filter(U.get(s)).filter(n=>n.entryId===j.id&&paketseiten.has(j.pages.get(n.pageId)?.name)).map(n=>n.id);if(alt.length)await s.deleteEmbeddedDocuments('Note',alt)}
       await abgleich(j,k.journal,k.entfallen??[]);
       for(const s of S)await s.createEmbeddedDocuments('Note',gmpins(k,id,j));
       if(!k.gast)return;
       // Die Bücher der Spieler setzt das Modul neu, in älteren Szenen also zum ersten Mal
       const g=await gastheft(k,id);await abgleich(g,k.gast,k.gastEntfallen??[],gastseiten(k.gast));
       for(const s of S){
-        const alt=[...s.notes].filter(unser(s)).filter(n=>n.entryId===g.id).map(n=>n.id);if(alt.length)await s.deleteEmbeddedDocuments('Note',alt);
+        const alt=[...s.notes].filter(U.get(s)).filter(n=>n.entryId===g.id).map(n=>n.id);if(alt.length)await s.deleteEmbeddedDocuments('Note',alt);
         await s.createEmbeddedDocuments('Note',gastpins(k,id,g));if(s.active)await freigeben(s);
       }
     },
